@@ -303,12 +303,13 @@ private:
 				blob.assign(1, 0); // present but invalid
 				ok = true;
 			} else {
-				blob.resize(cb);
-				if (::RegQueryValueEx(hkey, ValueName(loc), nullptr, &type, blob.data(), &cb) == ERROR_SUCCESS) {
-					blob.resize(cb);
+				std::vector<BYTE> tmp(cb);
+				DWORD cb2 = cb;
+				if (::RegQueryValueEx(hkey, ValueName(loc), nullptr, &type, tmp.data(), &cb2) == ERROR_SUCCESS) {
+					if (cb2 < tmp.size())
+						tmp.resize(cb2);
+					blob.swap(tmp);
 					ok = true;
-				} else {
-					blob.clear();
 				}
 			}
 		}
