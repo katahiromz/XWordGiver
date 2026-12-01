@@ -185,7 +185,7 @@ static MStringW StripAiPreTextTag(PCWSTR pszLine) {
 
 // HTTPステータスコードを一言で説明する
 static MStringW HttpStatusDescription(DWORD status) {
-	bool jp = XgIsUserJapanese();
+	BOOL jp = XgIsUserJapanese();
 	switch (status) {
 	case 400: return jp ? L"リクエスト内容が不正です。" : L"Bad request. ";
 	case 401: return jp ? L"APIキーが無効か認証に失敗しました。" : L"Invalid API key or authentication failed. ";
@@ -220,7 +220,7 @@ static MStringW TrimApiMessage(const MStringW& raw) {
 
 // HTTPエラー応答全体を、ユーザーに見せやすい形に整形する
 static MStringW FormatApiError(const MStringW& provider, DWORD status, const MStringW& resp) {
-	bool jp = XgIsUserJapanese();
+	BOOL jp = XgIsUserJapanese();
 	MStringW out = L"[";
 	out += provider;
 	out += L"] ";
@@ -388,7 +388,7 @@ static bool GetApiKey(const ProviderInfo& info, const MStringW& provider, bool r
 					  MStringW& key, MStringW& err)
 {
 	key.clear();
-	bool jp = XgIsUserJapanese();
+	BOOL jp = XgIsUserJapanese();
 	if (info.envKey.empty()) {
 		if (!required)
 			return true;

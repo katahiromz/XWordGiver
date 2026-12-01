@@ -141,9 +141,9 @@ HRESULT __fastcall XgFinalizeBoard(MBoardDisplay& display, MDict& dict, MStringM
 }
 
 // 候補を取得する。
-bool __fastcall
+BOOL __fastcall
 XgGetCandidatesAddBlack(const MDict& dict, std::vector<MStringW>& cands, const MStringW& pattern, INT& nSkip,
-	bool left_black_check, bool right_black_check)
+    BOOL left_black_check, BOOL right_black_check)
 {
 	// パターンの長さ。
 	const INT patlen = INT(pattern.size());

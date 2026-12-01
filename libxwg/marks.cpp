@@ -177,7 +177,7 @@ void __fastcall XgSetStringOfMarks(MBoardDisplay& display, LPCWSTR psz) {
 }
 
 // 二重マス単語を取得する。
-bool __fastcall XgGetMarkWord(MBoardDisplay& display, MStringW& str) {
+BOOL __fastcall XgGetMarkWord(MBoardDisplay& display, MStringW& str) {
 	// 初期化する。
 	str.clear();
 
@@ -199,7 +199,7 @@ bool __fastcall XgGetMarkWord(MBoardDisplay& display, MStringW& str) {
 }
 
 // 二重マス単語候補を取得する。
-bool __fastcall XgGetMarkedCandidates(MBoardDisplay& display, MStringListW& cands, const MDict& dict) {
+BOOL __fastcall XgGetMarkedCandidates(MBoardDisplay& display, MStringListW& cands, const MDict& dict) {
 	// 初期化する。
 	cands.clear();
 
@@ -352,7 +352,7 @@ static double __fastcall XgScoreMarkLayout(const MBoard& board, const MMarkLayou
 }
 
 // 二重マスの配置候補を生成する。
-bool __fastcall XgGenerateMarkLayouts(const MBoardDisplay& display, const MStringW& word,
+BOOL __fastcall XgGenerateMarkLayouts(const MBoardDisplay& display, const MStringW& word,
                                       std::vector<MMarkLayout>& layouts,
                                       WCHAR *pchNotFound, size_t nMax)
 {
@@ -397,7 +397,7 @@ bool __fastcall XgGenerateMarkLayouts(const MBoardDisplay& display, const MStrin
 
 	std::vector<size_t> order(len);
 	for (INT t = 0; t < nTrials; ++t) {
-		const bool bFarthest = (t % 2 == 1); // 偶数回はランダム、奇数回は最遠点法。
+		const BOOL bFarthest = (t % 2 == 1); // 偶数回はランダム、奇数回は最遠点法。
 		MMarkLayout layout(len);
 		std::vector<MBoardPos> placed;
 		std::vector<char> used((size_t)nColumns * nRows, 0);

@@ -12,9 +12,9 @@ MStringSetW __fastcall XgWordsFromBoard(const MBoard& board);
 HRESULT __fastcall XgLookupDictForBoard(MBoard& board, const MDict& dict, MStringMapW& word2clue);
 HRESULT __fastcall XgFinalizeBoard(MBoardDisplay& display, MDict& dict, MStringMapW& word2clue);
 
-bool __fastcall XgGetCandidatesAddBlack(const MDict& dict,
+BOOL __fastcall XgGetCandidatesAddBlack(const MDict& dict,
 	std::vector<MStringW>& cands, const MStringW& pattern, int& nSkip,
-	bool left_black_check, bool right_black_check);
+	BOOL left_black_check, BOOL right_black_check);
 
 // パターン文字列に全角空白が含まれているか？
 inline BOOL __fastcall XgPatHasSpace(const MStringW& pat) noexcept {

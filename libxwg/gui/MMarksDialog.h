@@ -372,13 +372,13 @@ public:
 	}
 
 	// 二重マス単語候補を取得する。
-	bool __fastcall GetMarkedCandidates(MStringListW& cands) {
+	BOOL __fastcall GetMarkedCandidates(MStringListW& cands) {
 		// 解がなければ失敗。
 		if (!m_display.m_bSolved)
-			return false;
+			return FALSE;
 
 		// m_solutionから候補群を取得。
-		bool bRet = XgGetMarkedCandidates(m_display, cands, m_dict);
+		BOOL bRet = XgGetMarkedCandidates(m_display, cands, m_dict);
 
 		m_iMarkedCand = -1;
 		return bRet;
