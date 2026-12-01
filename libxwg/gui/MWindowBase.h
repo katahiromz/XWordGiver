@@ -7,6 +7,15 @@
 
 #include "resource.h"
 
+// Visual C++ 2015 does not support C++17 inline variables.
+#ifndef XWG_SELECTANY
+	#if defined(_MSC_VER) || defined(__MINGW32__)
+		#define XWG_SELECTANY __declspec(selectany)
+	#else
+		#define XWG_SELECTANY __attribute__((weak))
+	#endif
+#endif
+
 class MWindowBase;
 class MDialogBase;
 
@@ -608,7 +617,7 @@ public:
 class MDialogBase : public MWindowBase
 {
 public:
-	static inline MDialogBase *s_pTrapping = nullptr;
+	static MDialogBase *s_pTrapping;
 	BOOL    m_bModal;
 	HWND    m_hwndOwner;
 	LPCTSTR m_pDialogName;
@@ -755,6 +764,8 @@ public:
 		return hwnd;
 	}
 };
+
+XWG_SELECTANY MDialogBase *MDialogBase::s_pTrapping = nullptr;
 
 //////////////////////////////////////////////////////////////////////////////
 // public inline functions

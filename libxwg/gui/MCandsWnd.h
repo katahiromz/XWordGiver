@@ -21,8 +21,8 @@ public:
 	enum { c_nMaxCandidates = 256};
 
 	// 候補ウィンドウの位置とサイズ。
-	inline static INT s_nCandsWndX = CW_USEDEFAULT, s_nCandsWndY = CW_USEDEFAULT;
-	inline static INT s_nCandsWndCX = CW_USEDEFAULT, s_nCandsWndCY = CW_USEDEFAULT;
+	static INT s_nCandsWndX, s_nCandsWndY;
+	static INT s_nCandsWndCX, s_nCandsWndCY;
 
 	MDict&					 m_dict; // 辞書。
 	MBoardDisplay&			 m_display;
@@ -525,3 +525,8 @@ public:
 		XgApplyCandidate(board, m_jCandPos, m_iCandPos, cand, m_bCandVertical);
 	}
 };
+
+XWG_SELECTANY INT MCandsWnd::s_nCandsWndX = CW_USEDEFAULT;
+XWG_SELECTANY INT MCandsWnd::s_nCandsWndY = CW_USEDEFAULT;
+XWG_SELECTANY INT MCandsWnd::s_nCandsWndCX = CW_USEDEFAULT;
+XWG_SELECTANY INT MCandsWnd::s_nCandsWndCY = CW_USEDEFAULT;
