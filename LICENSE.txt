@@ -23,6 +23,13 @@ Copyright (c) 2022 Hiroshima.cw.
 
 ライセンスキーを購入した人にのみ、ソースコードを元にした本ソフトウェアの改造を許可します。
 
+本ソフトウェアは、明示的か黙示的かを問わず、商品性の保証、特定の目的への適合性の
+保証、および権利侵害の不存在の保証を含む（ただしこれらに限定されない）いかなる
+種類の保証も伴わない。本ソフトウェア、あるいは本ソフトウェアの使用やその他の
+取り扱いに起因または関連して生じるいかなる請求、損害、その他の責任（契約、不法
+行為、その他いかなる法的根拠に基づくかを問わない）についても、作成者または著作権者は
+一切の責任を負わないものとする。
+
 ---
 
 [The License Agreement for "XWordGiver"]
@@ -45,5 +52,12 @@ which appears when you launch the app, will remove the restrictions.
 
 Please purchase a quantity corresponding to the number of users.
 
-Modification of this software, based on its source code, is permitted only for those who
-have purchased a license key.
+Modification of this software, based on its source code, is permitted only for
+those who have purchased a license key.
+
+THIS SOFTWARE IS PROVIDED WITHOUT ANY KIND OF WARRANTY, WHETHER EXPRESS OR
+IMPLIED, INCLUDING — BUT NOT LIMITED TO — WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIMS, DAMAGES, OR OTHER
+LIABILITIES — WHETHER IN CONTRACT, TORT, OR OTHERWISE — ARISING FROM, OUT OF,
+OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
