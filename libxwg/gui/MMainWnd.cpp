@@ -2600,6 +2600,7 @@ LRESULT MMainWnd::OnNotify(HWND hwnd, INT idFrom, LPNMHDR pnmhdr) {
 		case ID_PRINTPROBLEM: ids = IDS_TT_PRINTPROBLEM; break;
 		case ID_PRINTANSWER: ids = IDS_TT_PRINTANSWER; break;
 		case ID_SOLVENOADDBLACK: ids = IDS_TT_SOLVENOADDBLACK; break;
+		case ID_OPENAIHELPER: ids = IDS_TT_AI; break;
 		default: return 0;
 		}
 		// ツールチップの情報をセットする。

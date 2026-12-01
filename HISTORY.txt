@@ -428,6 +428,7 @@
     - Updated TechNote.txt.
     - Enabled building using the XP toolset.
     - Even faster.
+    - Removed unused resource strings.
 
 # 開発履歴 (Japanese)
 
@@ -1172,3 +1173,4 @@
     - 技術文書「TechNote.txt」を更新。
     - XPツールセットでもビルドできるようにした。
     - さらに高速化。
+    - 使っていないリソース文字列を削除。
