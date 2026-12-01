@@ -426,6 +426,7 @@
     - Added an "AI" button to the toolbar.
     - Updated the section in the README regarding how to create a skeleton.
     - Updated TechNote.txt.
+    - Enabled building using the XP toolset.
 
 # 開発履歴 (Japanese)
 
