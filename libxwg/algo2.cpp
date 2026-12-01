@@ -15,6 +15,9 @@
 #include <atomic>
 #include <thread>
 #include <bitset>
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 
 namespace {
 
@@ -64,11 +67,15 @@ void XgEnumSlots(const MBoard& board, std::vector<MSlot>& slots) {
 
 // 単語長ごとの索引(ビット集合による候補検索用)。
 struct MWordIndex {
+	struct MPositionBits {
+		std::vector<uint64_t> bits;
+		size_t count = 0;
+	};
 	std::vector<MStringW> words;                 // 単語(シャッフル順)。
 	size_t nblocks = 0;                          // 64ビットブロック数。
 	size_t nPriority = 0;                        // 先頭にある優先単語の個数。
 	// pos[i][ch] = 「i文字目が ch である単語」の集合(ビット集合)。
-	std::vector<std::unordered_map<WCHAR, std::vector<uint64_t>>> pos;
+	std::vector<std::unordered_map<WCHAR, MPositionBits>> pos;
 	std::unordered_map<MStringW, size_t> word2idx; // 単語 → 添字。
 };
 
@@ -123,10 +130,11 @@ void XgBuildIndex(MFillDict& data, const MStringListW& word_list_in,
 		idx.pos.resize(len);
 		for (size_t k = 0; k < idx.words.size(); ++k) {
 			for (size_t p = 0; p < len; ++p) {
-				auto& v = idx.pos[p][idx.words[k][p]];
-				if (v.empty())
-					v.assign(idx.nblocks, 0);
-				v[k >> 6] |= (uint64_t)1 << (k & 63);
+				auto& entry = idx.pos[p][idx.words[k][p]];
+				if (entry.bits.empty())
+					entry.bits.assign(idx.nblocks, 0);
+				entry.bits[k >> 6] |= (uint64_t)1 << (k & 63);
+				++entry.count;
 			}
 		}
 	}
@@ -137,18 +145,36 @@ size_t XgCandBits(const MWordIndex& idx, const MStringW& pat,
                   const MStringSetW& used_words, std::vector<uint64_t>& bits)
 {
 	const size_t n = idx.words.size();
-	bits.assign(idx.nblocks, ~(uint64_t)0);
-	if (n & 63)
-		bits.back() = ((uint64_t)1 << (n & 63)) - 1;
+	const MWordIndex::MPositionBits* rarest = nullptr;
 	for (size_t p = 0; p < pat.size(); ++p) {
 		if (pat[p] == ZEN_SPACE)
 			continue;
 		auto it = idx.pos[p].find(pat[p]);
 		if (it == idx.pos[p].end())
 			return 0; // その文字を持つ単語がない。
-		const auto& v = it->second;
-		for (size_t b = 0; b < idx.nblocks; ++b)
-			bits[b] &= v[b];
+		if (!rarest || it->second.count < rarest->count)
+			rarest = &it->second;
+	}
+	if (rarest) {
+		bits = rarest->bits;
+		for (size_t p = 0; p < pat.size(); ++p) {
+			if (pat[p] == ZEN_SPACE)
+				continue;
+			const auto& entry = idx.pos[p].find(pat[p])->second;
+			if (&entry == rarest)
+				continue;
+			uint64_t any = 0;
+			for (size_t b = 0; b < idx.nblocks; ++b) {
+				bits[b] &= entry.bits[b];
+				any |= bits[b];
+			}
+			if (!any)
+				return 0;
+		}
+	} else {
+		bits.assign(idx.nblocks, ~(uint64_t)0);
+		if (n & 63)
+			bits.back() = ((uint64_t)1 << (n & 63)) - 1;
 	}
 	// 使用済みの単語を除く。
 	for (auto& w : used_words) {
@@ -173,6 +199,37 @@ size_t XgCountPriorityBits(const std::vector<uint64_t>& bits, size_t nPriority) 
 	if ((nPriority & 63) && full < bits.size())
 		count += std::bitset<64>(bits[full] & (((uint64_t)1 << (nPriority & 63)) - 1)).count();
 	return count;
+}
+
+// Set bits in ascending order, without scanning every dictionary entry.
+void XgAppendCandidateIndices(const std::vector<uint64_t>& bits, std::vector<size_t>& order) {
+	for (size_t block = 0; block < bits.size(); ++block) {
+		uint64_t remaining = bits[block];
+		while (remaining) {
+#if defined(_MSC_VER)
+			unsigned long offset;
+			if (static_cast<unsigned long>(remaining)) {
+				_BitScanForward(&offset, static_cast<unsigned long>(remaining));
+			} else {
+				_BitScanForward(&offset, static_cast<unsigned long>(remaining >> 32));
+				offset += 32;
+			}
+#elif defined(__GNUC__) || defined(__clang__)
+			const size_t offset = static_cast<size_t>(__builtin_ctzll(remaining));
+#else
+			uint64_t bit = remaining & (~remaining + 1);
+			size_t offset = 0;
+			if (!(bit & 0xFFFFFFFFULL)) { offset += 32; bit >>= 32; }
+			if (!(bit & 0xFFFFULL)) { offset += 16; bit >>= 16; }
+			if (!(bit & 0xFFULL)) { offset += 8; bit >>= 8; }
+			if (!(bit & 0xFULL)) { offset += 4; bit >>= 4; }
+			if (!(bit & 0x3ULL)) { offset += 2; bit >>= 2; }
+			if (!(bit & 0x1ULL)) { ++offset; }
+#endif
+			order.push_back(block * 64 + offset);
+			remaining &= remaining - 1;
+		}
+	}
 }
 
 // 1ワーカー分の探索状態(再起動・乱数・停止判定は MSolverBase が持つ)。
@@ -227,7 +284,8 @@ private:
 			if (count == 0)
 				return S_FALSE; // 候補 0 個。矛盾(早期枝刈り)。
 			// 優先単語の候補数(同数のときの tie-break に使う)。
-			const size_t prio = it->second.nPriority ? XgCountPriorityBits(bits, it->second.nPriority) : 0;
+			const size_t prio = (count <= bestCount && it->second.nPriority)
+				? XgCountPriorityBits(bits, it->second.nPriority) : 0;
 			if (count < bestCount || (count == bestCount && prio > bestPrio)) {
 				bestCount = count;
 				bestPrio = prio;
@@ -251,10 +309,7 @@ private:
 		const auto& idx = m_d.db.index.find(pats[bestSlot].size())->second;
 		std::vector<size_t> order;
 		order.reserve(bestCount);
-		for (size_t k = 0; k < idx.words.size(); ++k) {
-			if (bestBits[k >> 6] & ((uint64_t)1 << (k & 63)))
-				order.push_back(k);
-		}
+		XgAppendCandidateIndices(bestBits, order);
 		// 候補順をランダム化。ただし優先単語を先に試す(優先群・非優先群を別々にシャッフル)。
 		auto mid = std::lower_bound(order.begin(), order.end(), idx.nPriority);
 		std::shuffle(order.begin(), mid, m_rng);
@@ -365,25 +420,17 @@ HRESULT __fastcall XgAlgo2(const MDict& dict, const MBoard& board,
 
 		// 適合しない単語パターンがあるか？
 		auto word_list = dict.make_shuffled_list();
+		MFillDict fd;
+		XgBuildIndex(fd, word_list, dict.m_priority_words);
+		std::vector<uint64_t> bits;
 		for (auto& pat : pats) {
 			if (!XgPatHasSpace(pat))
 				continue; // すでに完成した単語だった
-			BOOL found = FALSE;
-			for (auto& word : word_list) {
-				if (XgPatMatch(pat, word) && used_words.count(word) == 0) {
-					found = TRUE;
-					break;
-				}
-			}
-			if (!found)
+			auto it = fd.index.find(pat.size());
+			if (it == fd.index.end() || XgCandBits(it->second, pat, used_words, bits) == 0)
 				throw MInvalidArgument { L"pattern" };
 		}
 
-		// 優先単語(テーマ)。
-		std::unordered_set<MStringW> priority_words = dict.m_priority_words;
-
-		MFillDict fd;
-		XgBuildIndex(fd, word_list, priority_words);
 		return XgFillImpl(fd, board, used_words, s_cancel, solutions, strError,
 			(max_solutions < 1) ? 1 : max_solutions, num_threads, 0);
 	});
@@ -391,6 +438,52 @@ HRESULT __fastcall XgAlgo2(const MDict& dict, const MBoard& board,
 
 // アルゴリズム 2 の単体テスト。
 void __fastcall XgAlgo2UnitTest(void) {
+#ifndef NDEBUG
+	{
+		MStringListW words;
+		std::unordered_set<MStringW> priority;
+		for (int i = 0; i < 130; ++i) {
+			MStringW word;
+			word += WCHAR(L'A' + i / 26);
+			word += WCHAR(L'A' + i % 26);
+			if (i == 129)
+				word = L"ZA";
+			words.push_back(word);
+			if (i % 2 == 0)
+				priority.insert(word);
+		}
+		MFillDict fd;
+		XgBuildIndex(fd, words, priority);
+		const auto& idx = fd.index.find(2)->second;
+		MStringSetW used;
+		used.insert(L"AA");
+		used.insert(L"ZZ");
+		used.insert(L"AAA");
+		const MStringW patterns[] = {
+			MStringW(2, ZEN_SPACE), MStringW(1, L'A') + WCHAR(ZEN_SPACE),
+			MStringW(1, WCHAR(ZEN_SPACE)) + L'Z', L"AZ", L"EZ", L"ZZ", L"AA"
+		};
+		for (const auto& pat : patterns) {
+			std::vector<uint64_t> bits;
+			const size_t count = XgCandBits(idx, pat, used, bits);
+			std::vector<size_t> expected, actual;
+			size_t expectedPriority = 0;
+			for (size_t i = 0; i < idx.words.size(); ++i) {
+				if (XgPatMatch(pat, idx.words[i]) && !used.count(idx.words[i])) {
+					expected.push_back(i);
+					if (i < idx.nPriority)
+						++expectedPriority;
+				}
+			}
+			assert(count == expected.size());
+			if (count) {
+				XgAppendCandidateIndices(bits, actual);
+				assert(actual == expected);
+				assert(XgCountPriorityBits(bits, idx.nPriority) == expectedPriority);
+			}
+		}
+	}
+#endif
 	enum {
 		test_rules = RULE_DONTDOUBLEBLACK | RULE_DONTCORNERBLACK | \
 		             RULE_DONTTRIDIRECTIONS | RULE_DONTDIVIDE |
