@@ -87,13 +87,13 @@ namespace {
 		const MLenStat& m_len; // 辞書の単語長の分布。
 
 		// 次のマスへ。
-		HRESULT Next(const MBoard& b, INT jCol, INT iRow) {
+		HRESULT __fastcall Next(const MBoard& b, INT jCol, INT iRow) {
 			if (jCol + 1 < b.Columns())
 				return Recurse(b, MAKELONG(jCol + 1, iRow));
 			return Recurse(b, MAKELONG(0, iRow + 1));
 		}
 		// 黒マスを置いて次へ(置けなければ S_FALSE)。
-		HRESULT PutBlack(const MBoard& b, INT jCol, INT iRow) {
+		HRESULT __fastcall PutBlack(const MBoard& b, INT jCol, INT iRow) {
 			if (!b.MaybeCanPutBlack(jCol, iRow))
 				return S_FALSE;
 			MBoard copy(b);
@@ -120,7 +120,7 @@ namespace {
 		}
 
 		// 再帰。スタックを節約するため、引数をまとめる。
-		HRESULT Recurse(const MBoard& board, INT jCol_iRow) {
+		HRESULT __fastcall Recurse(const MBoard& board, INT jCol_iRow) {
 			const INT jCol = LOWORD(jCol_iRow), iRow = HIWORD(jCol_iRow);
 
 			// 停止要求なら E_ABORT、ノード数が上限を超えたら XG_E_RESTART。
