@@ -10,9 +10,9 @@
 
 class MWordListDialog : public MDialogBase {
 public:
-	inline static std::vector<MStringW> s_word_list;
-	inline static std::unordered_set<MStringW> s_words;
-	inline static MStringW s_str_word_list;
+	static std::vector<MStringW> s_word_list;
+	static std::unordered_set<MStringW> s_words;
+	static MStringW s_str_word_list;
 	BOOL m_bUseAllWords = TRUE;
 
 	RECT m_rcBitmap;
@@ -226,3 +226,7 @@ public:
 		return DialogBoxDx(hwnd, IDD_WORDLIST);
 	}
 };
+
+XWG_SELECTANY std::vector<MStringW> MWordListDialog::s_word_list;
+XWG_SELECTANY std::unordered_set<MStringW> MWordListDialog::s_words;
+XWG_SELECTANY MStringW MWordListDialog::s_str_word_list;

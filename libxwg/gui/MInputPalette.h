@@ -27,10 +27,10 @@ public:
 	BOOL& m_bVerticalLayout;
 	BOOL& m_bShowInputPalette;
 	BOOL m_bUpdating = FALSE;
-	static inline HWND s_hwnd = nullptr;
-	static inline BOOL m_bShowInputPalatte = FALSE;
-	static inline INT s_nWindowX = CW_USEDEFAULT;
-	static inline INT s_nWindowY = CW_USEDEFAULT;
+	static HWND s_hwnd;
+	static BOOL m_bShowInputPalatte;
+	static INT s_nWindowX;
+	static INT s_nWindowY;
 
 	MInputPalette(MInputMode& imode, BOOL& bCharFeed, BOOL& bVertInput, BOOL& bVerticalLayout, BOOL& bShowInputPalette)
 		: m_imode(imode)
@@ -219,3 +219,8 @@ public:
 		return 0;
 	}
 };
+
+XWG_SELECTANY HWND MInputPalette::s_hwnd = nullptr;
+XWG_SELECTANY BOOL MInputPalette::m_bShowInputPalatte = FALSE;
+XWG_SELECTANY INT MInputPalette::s_nWindowX = CW_USEDEFAULT;
+XWG_SELECTANY INT MInputPalette::s_nWindowY = CW_USEDEFAULT;

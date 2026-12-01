@@ -28,14 +28,14 @@ public:
 	static constexpr INT cxCell3 = 2, cyCell3 = 2; // さらにさらに小さなセル。
 
 	// 黒マスパターンのデータ。
-	inline static std::vector<MBoard> s_patterns;
-	inline static LAYOUT_DATA *s_pLayout = nullptr;
+	static std::vector<MBoard> s_patterns;
+	static LAYOUT_DATA *s_pLayout;
 
 	// 「黒マスパターン」ダイアログの位置とサイズ。
-	inline static INT s_nWindowX = CW_USEDEFAULT;
-	inline static INT s_nWindowY = CW_USEDEFAULT;
-	inline static INT s_nWindowCX = CW_USEDEFAULT;
-	inline static INT s_nWindowCY = CW_USEDEFAULT;
+	static INT s_nWindowX;
+	static INT s_nWindowY;
+	static INT s_nWindowCX;
+	static INT s_nWindowCY;
 
 	explicit MPatternDialog(const MBoard& board) : m_selected(board) { }
 
@@ -508,3 +508,10 @@ public:
 		PrintfW(L"%s\n", text.c_str());
 	}
 };
+
+XWG_SELECTANY std::vector<MBoard> MPatternDialog::s_patterns;
+XWG_SELECTANY LAYOUT_DATA *MPatternDialog::s_pLayout = nullptr;
+XWG_SELECTANY INT MPatternDialog::s_nWindowX = CW_USEDEFAULT;
+XWG_SELECTANY INT MPatternDialog::s_nWindowY = CW_USEDEFAULT;
+XWG_SELECTANY INT MPatternDialog::s_nWindowCX = CW_USEDEFAULT;
+XWG_SELECTANY INT MPatternDialog::s_nWindowCY = CW_USEDEFAULT;
