@@ -29,9 +29,9 @@
 struct MInvalidArgument { MStringW m_error; };
 
 // 再起動(リスタート)制御。内部用。
-inline const HRESULT XG_E_RESTART = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x1000);
+static const HRESULT XG_E_RESTART = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x1000);
 // 制限時間を超えた。XgParallelSearch の戻り値(解が見つからなかった場合)。
-inline const HRESULT XG_E_TIMEOUT = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x1001);
+static const HRESULT XG_E_TIMEOUT = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x1001);
 
 // Luby 列(1,1,2,1,1,2,4,1,1,2,...)。i >= 1。
 inline size_t XgLuby(size_t i) {

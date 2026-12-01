@@ -1186,7 +1186,11 @@ static BOOL XgImportImageFile(MBoardDisplay& display, const MStringW& strFileNam
 	if (!XgLoadImage(filename.c_str(), hBitmap, hEMF))
 		return FALSE; // 読み込めなかった。
 
-	MBoardImage image = { strFileName, std::move(binary), hBitmap, hEMF };
+	MBoardImage image;
+	image.m_filename = strFileName;
+	image.m_binary = std::move(binary);
+	image.m_hBitmap = hBitmap;
+	image.m_hEMF = hEMF;
 	display.m_images.push_back(image);
 
 	return TRUE;
