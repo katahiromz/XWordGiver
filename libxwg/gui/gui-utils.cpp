@@ -9,6 +9,14 @@
 #include "utils.h"
 #include "resource.h"
 
+// GetTickCount64 is unavailable on Windows XP.
+ULONGLONG __fastcall XgGetTickCount64() noexcept {
+	using FnGetTickCount64 = ULONGLONG (WINAPI *)(void);
+	static const auto fn = reinterpret_cast<FnGetTickCount64>(
+		::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "GetTickCount64"));
+	return fn ? fn() : static_cast<ULONGLONG>(::GetTickCount());
+}
+
 // ポップアップメニューを読み込む。
 HMENU __fastcall XgLoadPopupMenu(HWND hwnd, INT nPos) noexcept {
 	return LoadMenuW(xg_hInstance, MAKEINTRESOURCE(2));
