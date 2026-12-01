@@ -141,7 +141,7 @@ void XgBuildIndex(MFillDict& data, const MStringListW& word_list_in,
 }
 
 // パターンに合う未使用の候補をビット集合で求め、個数を返す。
-size_t XgCandBits(const MWordIndex& idx, const MStringW& pat,
+size_t __fastcall XgCandBits(const MWordIndex& idx, const MStringW& pat,
                   const MStringSetW& used_words, std::vector<uint64_t>& bits)
 {
 	const size_t n = idx.words.size();
@@ -191,7 +191,7 @@ size_t XgCandBits(const MWordIndex& idx, const MStringW& pat,
 }
 
 // 候補ビット集合のうち、優先単語(先頭 nPriority 個)の個数を数える。
-size_t XgCountPriorityBits(const std::vector<uint64_t>& bits, size_t nPriority) {
+size_t __fastcall XgCountPriorityBits(const std::vector<uint64_t>& bits, size_t nPriority) {
 	size_t count = 0;
 	const size_t full = nPriority >> 6;
 	for (size_t b = 0; b < full && b < bits.size(); ++b)
@@ -202,7 +202,7 @@ size_t XgCountPriorityBits(const std::vector<uint64_t>& bits, size_t nPriority) 
 }
 
 // Set bits in ascending order, without scanning every dictionary entry.
-void XgAppendCandidateIndices(const std::vector<uint64_t>& bits, std::vector<size_t>& order) {
+void __fastcall XgAppendCandidateIndices(const std::vector<uint64_t>& bits, std::vector<size_t>& order) {
 	for (size_t block = 0; block < bits.size(); ++block) {
 		uint64_t remaining = bits[block];
 		while (remaining) {
@@ -246,7 +246,7 @@ private:
 	const MData& m_d;
 
 	// 再帰(MRV + ビット集合索引)。
-	HRESULT Recurse(const MBoard& board) {
+	HRESULT __fastcall Recurse(const MBoard& board) {
 		// 停止要求なら E_ABORT、ノード数が上限を超えたら XG_E_RESTART。
 		HRESULT hrTick = Tick();
 		if (FAILED(hrTick))

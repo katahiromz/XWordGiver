@@ -56,7 +56,7 @@ inline MStringW __fastcall XgGetPatFromBoard(const MBoard& board, INT jColumn, I
 
 // 盤面上にパターンを適用する。
 // bDownがTRUEのときは、タテ向き。bDownがFALSEのときは、ヨコ向き。
-inline void XgApplyCandidate(MBoard& board, INT jColumn, INT iRow, const MStringW& cand, BOOL bDown) {
+inline void __fastcall XgApplyCandidate(MBoard& board, INT jColumn, INT iRow, const MStringW& cand, BOOL bDown) {
 	if (bDown) {
 		while (board.GetCell(jColumn, iRow - 1) != ZEN_BLACK)
 			--iRow;

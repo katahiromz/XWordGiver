@@ -74,12 +74,12 @@ namespace {
 		static INT KeyX(uint32_t key) noexcept { return INT(key >> 16) - 0x8000; }
 		static INT KeyY(uint32_t key) noexcept { return INT(key & 0xFFFF) - 0x8000; }
 
-		WCHAR Get(INT x, INT y) const {
+		WCHAR __fastcall Get(INT x, INT y) const {
 			auto it = m_grid.find(Key(x, y));
 			return (it == m_grid.end()) ? WCHAR(ZEN_SPACE) : it->second;
 		}
 
-		void Set(INT x, INT y, WCHAR ch) {
+		void __fastcall Set(INT x, INT y, WCHAR ch) {
 			const uint32_t key = Key(x, y);
 			auto it = m_grid.find(key);
 			if (it == m_grid.end()) {
@@ -103,7 +103,7 @@ namespace {
 		}
 
 		// 単語を置けるか判定する。置けるなら交差する個数(0以上)、置けないなら -1。
-		INT Fits(const MStringW& word, INT sx, INT sy, BOOL vertical) const {
+		INT __fastcall Fits(const MStringW& word, INT sx, INT sy, BOOL vertical) const {
 			const INT dx = vertical ? 0 : 1, dy = vertical ? 1 : 0;
 			const INT n = INT(word.size());
 
@@ -141,7 +141,7 @@ namespace {
 		}
 
 		// 候補を置く。
-		void Place(const MCand& c) {
+		void __fastcall Place(const MCand& c) {
 			const MStringW& word = m_words[c.m_word];
 			const INT dx = c.m_vertical ? 0 : 1, dy = c.m_vertical ? 1 : 0;
 			const INT n = INT(word.size());
@@ -154,7 +154,7 @@ namespace {
 		}
 
 		// 未使用の単語を、既存の文字と交差させる候補をすべて集める。
-		void CollectCandidates(std::vector<MCand>& cands) const {
+		void __fastcall CollectCandidates(std::vector<MCand>& cands) const {
 			for (auto& kv : m_grid) {
 				const WCHAR ch = kv.second;
 				if (!XgIsLetter(ch))
@@ -196,7 +196,7 @@ namespace {
 		}
 
 		// 再帰探索。S_OK=必要な解が揃った / S_FALSE=この枝は失敗 / E_ABORT / XG_E_RESTART。
-		HRESULT Recurse(size_t nPlaced) {
+		HRESULT __fastcall Recurse(size_t nPlaced) {
 			HRESULT hr;
 			if (FAILED(hr = Tick()))
 				return hr;
