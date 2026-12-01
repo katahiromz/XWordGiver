@@ -3718,7 +3718,7 @@ void MMainWnd::OnPrint(HWND hwnd, BOOL bAnswer) {
 		const DWORD dwError = ::CommDlgExtendedError();
 		if (dwError != 0) {
 			WCHAR szText[128];
-			::wsprintfW(szText, L"PrintDlgW failed: CommDlgExtendedError = 0x%04lX", dwError);
+			StringCchPrintfW(szText, _countof(szText), L"PrintDlgW failed: CommDlgExtendedError = 0x%04lX", dwError);
 			::MessageBoxW(hwnd, szText, nullptr, MB_ICONERROR);
 		}
 		// 念のため、PrintDlgWが確保していたら解放する。
