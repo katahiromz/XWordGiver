@@ -133,7 +133,7 @@ public:
 
 		// 経過時間表示用のタイマーを開始する。
 		m_bCanceled = false;
-		m_nStartTick = ::GetTickCount64();
+		m_nStartTick = XgGetTickCount64();
 		::SetTimer(hwnd, TIMER_ID, INTERVAL, nullptr);
 
 		// 最後にスレッドを開始する。
@@ -164,7 +164,7 @@ public:
 			return;
 		// 経過時間を表示する。
 		WCHAR text[MAX_PATH];
-		DWORD dwElapsed = DWORD(::GetTickCount64() - m_nStartTick);
+		DWORD dwElapsed = DWORD(XgGetTickCount64() - m_nStartTick);
 		StringCchPrintfW(text, _countof(text), XgLoadString(IDS_NOWSOLVING).c_str(),
 		                 dwElapsed / 1000, dwElapsed / 100 % 10);
 		::SetDlgItemTextW(hwnd, stc1, text);

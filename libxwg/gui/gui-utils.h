@@ -7,6 +7,7 @@
 #include "board-image.h"
 
 HMENU __fastcall XgLoadPopupMenu(HWND hwnd, INT nPos) noexcept;
+ULONGLONG __fastcall XgGetTickCount64() noexcept;
 MStringW __fastcall XgUrlEncode(const MStringW& url);
 void __fastcall XgDoWebSearch(HWND hwnd, LPCWSTR str);
 BOOL XgCopyBoard(HWND hwnd, MBoardDisplay& display, BOOL bText, BOOL bDIB, BOOL bEMF);

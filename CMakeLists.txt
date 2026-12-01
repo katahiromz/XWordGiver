@@ -7,6 +7,12 @@ cmake_minimum_required(VERSION 3.10)
 # project name, version, and languages
 project(XWordGiver VERSION 5.4.4 LANGUAGES CXX RC)
 
+# Target Windows XP when using the Visual Studio 2017 XP toolset.
+if (MSVC AND CMAKE_VS_PLATFORM_TOOLSET STREQUAL "v141_xp")
+    set(XWORDGIVER_XP_TOOLSET ON)
+    add_compile_definitions(WINVER=0x0501 _WIN32_WINNT=0x0501 NTDDI_VERSION=0x06010000)
+endif()
+
 # XWORDGIVER_VERSION_A and XWORDGIVER_VERSION_W
 add_compile_definitions(XWORDGIVER_VERSION_A="${PROJECT_VERSION}")
 add_compile_definitions(XWORDGIVER_VERSION_W=L"${PROJECT_VERSION}")
@@ -76,6 +82,9 @@ add_executable(testmain testmain.cpp XWordGiver_res.rc)
 target_compile_definitions(testmain PRIVATE UNICODE _UNICODE)
 target_include_directories(testmain PRIVATE . libxwg libxwg/SaveBitmapToFile)
 target_link_libraries(testmain PRIVATE libxwg imm32 shlwapi gdiplus)
+if (XWORDGIVER_XP_TOOLSET)
+    target_link_options(testmain PRIVATE "/SUBSYSTEM:CONSOLE,5.01")
+endif()
 
 if (USE_GUI)
     # XWordGiver32.exe / XWordGiver64.exe
@@ -85,6 +94,9 @@ if (USE_GUI)
     target_link_libraries(XWordGiver${BITS} PRIVATE libxwg comctl32 imm32 shlwapi gdiplus winmm ole32 userenv)
     if(MSVC)
         target_link_options(XWordGiver${BITS} PRIVATE /MANIFEST:NO)
+        if (XWORDGIVER_XP_TOOLSET)
+            target_link_options(XWordGiver${BITS} PRIVATE "/SUBSYSTEM:WINDOWS,5.01")
+        endif()
     endif()
 endif()
 

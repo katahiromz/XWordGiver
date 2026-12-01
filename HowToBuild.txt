@@ -20,6 +20,19 @@
 6. cmakeが完了したら、生成されたソリューションファイルを開いて下さい。
 7. 「Debug」か「Release」を選んでビルドして下さい。
 
+### Windows XP向け (Visual Studio 2017)
+
+Visual Studio 2017と「Windows XP support for C++」をインストールし、
+「x86 Native Tools Command Prompt for VS 2017」から次のコマンドを実行します。
+
+```bat
+cmake -S . -B build-xp -G "Visual Studio 15 2017" -A Win32 -T v141_xp
+cmake --build build-xp --config Release
+```
+
+`v141_xp` ツールセットを使うとWindows XP向けのAPI定義と実行ファイルの
+サブシステムバージョンが設定されます。
+
 ## ビルドされるファイル名について
 
 x86の場合は、ビルドされるファイル名は `XWordGiver32.exe`になります。

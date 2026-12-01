@@ -436,18 +436,18 @@ void MMainWnd::Generate(HWND hwnd, INT nColumns, INT nRows, INT nRules, BOOL bCh
 			NumberingSave(hwnd, FALSE, bNoGUI);
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
-			ShowResult(IDS_MADEPROBLEM, GetTickCount64() - dialog1.m_nStartTick, 1);
+			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick, 1);
 	} else {
 		if (dialog1.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg) {
-				ShowResult(IDS_CANCELLED, GetTickCount64() - dialog1.m_nStartTick);
+				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog1.m_nStartTick);
 			}
 		} else if (dialog1.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
-				ShowResult(IDS_CANTMAKEPROBLEM, GetTickCount64() - dialog1.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick);
 			EndTaskbarProgress();
 		} else {
 			ErrorTaskbarProgress();
@@ -508,17 +508,17 @@ void MMainWnd::Solve(HWND hwnd, BOOL bNoGUI) {
 			NumberingSave(hwnd, FALSE, bNoGUI);
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
-			ShowResult(IDS_MADEPROBLEM, GetTickCount64() - dialog.m_nStartTick, 1);
+			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
-				ShowResult(IDS_CANCELLED, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog.m_nStartTick);
 		} else if (dialog.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
-				ShowResult(IDS_CANTMAKEPROBLEM, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
 		} else {
 			ErrorTaskbarProgress();
@@ -574,17 +574,17 @@ void MMainWnd::SolveNoAddBlack(HWND hwnd, BOOL bNoGUI) {
 			NumberingSave(hwnd, FALSE, bNoGUI);
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
-			ShowResult(IDS_MADEPROBLEM, GetTickCount64() - dialog.m_nStartTick, 1);
+			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
-				ShowResult(IDS_CANCELLED, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog.m_nStartTick);
 		} else if (dialog.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
-				ShowResult(IDS_CANTMAKEPROBLEM, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
 		} else {
 			ErrorTaskbarProgress();
@@ -645,19 +645,19 @@ void MMainWnd::GenerateBlacks(HWND hwnd, INT nMaxWordLen, BOOL bNoGUI) {
 			NumberingSave(hwnd, TRUE, bNoGUI);
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg) {
-			ShowResult(IDS_BLOCKSGENERATED, GetTickCount64() - dialog.m_nStartTick, 1);
+			ShowResult(IDS_BLOCKSGENERATED, XgGetTickCount64() - dialog.m_nStartTick, 1);
 		}
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg) {
-				ShowResult(IDS_CANCELLED, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog.m_nStartTick);
 			}
 		} else if (dialog.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
-				ShowResult(IDS_CANTMAKEPATTERN, GetTickCount64() - dialog.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPATTERN, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
 		} else {
 			ErrorTaskbarProgress();
@@ -3096,19 +3096,19 @@ void MMainWnd::GenerateFromWordList(const MStringListW& word_list, BOOL bUseAllW
 			NumberingSave(m_hwnd, FALSE, bNoGUI);
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
-			ShowResult(IDS_MADEPROBLEM, GetTickCount64() - dialog1.m_nStartTick, 1);
+			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick, 1);
 	}
 	else {
 		if (dialog1.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
-				ShowResult(IDS_CANCELLED, GetTickCount64() - dialog1.m_nStartTick);
+				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog1.m_nStartTick);
 		}
 		else if (dialog1.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
-				ShowResult(IDS_CANTMAKEPROBLEM, GetTickCount64() - dialog1.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick);
 			EndTaskbarProgress();
 		}
 		else {
@@ -3456,15 +3456,15 @@ void MMainWnd::OnOpenPatterns(HWND hwnd) {
 			SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, 0, 0);
 			MyPlaySound(MY_SOUND_SUCCESS);
 			if (!m_bNoGeneratedMsg)
-				ShowResult(IDS_MADEPROBLEM, GetTickCount64() - dialog1.m_nStartTick, 1);
+				ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick, 1);
 		} else {
 			if (dialog1.m_hr == E_ABORT) {
 				MyPlaySound(MY_SOUND_CANCELED);
 				if (!m_bNoCanceledMsg)
-					ShowResult(IDS_CANCELLED, GetTickCount64() - dialog1.m_nStartTick);
+					ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog1.m_nStartTick);
 			} else if (dialog1.m_hr == S_FALSE) {
 				MyPlaySound(MY_SOUND_FAILED);
-				ShowResult(IDS_CANTMAKEPROBLEM, GetTickCount64() - dialog1.m_nStartTick);
+				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick);
 			} else {
 				MyPlaySound(MY_SOUND_FAILED);
 				ShowError(dialog1.m_hr, strError);
