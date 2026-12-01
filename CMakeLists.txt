@@ -58,11 +58,6 @@ else()
     set(BITS 32)
 endif()
 
-# C++17
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-
 ##############################################################################
 
 # json
