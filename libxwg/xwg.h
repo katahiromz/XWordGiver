@@ -583,33 +583,33 @@ struct MBod {
 	void operator=(const MBod&) = delete;
 	void operator=(MBod&&) = delete;
 
-	static void operator delete(void* ptr) {
+	static void operator delete(void* ptr) noexcept {
 		HeapFree(xg_hHeap, 0, ptr);
 	}
-	static void operator delete[](void* ptr) {
+	static void operator delete[](void* ptr) noexcept {
 		HeapFree(xg_hHeap, 0, ptr);
 	}
 
 	// MBodのサイズ。
-	static size_t __fastcall size(INT columns, INT rows) {
+	static size_t __fastcall size(INT columns, INT rows) noexcept {
 		return sizeof(MBod) + (columns * rows) * sizeof(WCHAR);
 	}
-	size_t __fastcall size() const {
+	size_t __fastcall size() const noexcept {
 		return size(m_columns, m_rows);
 	}
 
 	// マスの個数。
-	size_t __fastcall count() const {
+	size_t __fastcall count() const noexcept {
 		return m_columns * m_rows;
 	}
 
 	// 比較。
-	bool __fastcall operator==(const MBod& another) const {
+	bool __fastcall operator==(const MBod& another) const noexcept {
 		size_t cb1 = size();
 		size_t cb2 = another.size();
 		return (cb1 == cb2 && memcmp(this, &another, cb1) == 0);
 	}
-	bool __fastcall operator!=(const MBod& another) const {
+	bool __fastcall operator!=(const MBod& another) const noexcept {
 		return !(*this == another);
 	}
 
@@ -731,10 +731,10 @@ struct MBoard {
 	///////////////////////////////////////////////////////////////////
 	// 比較。
 
-	bool __fastcall operator==(const MBoard& another) const {
+	bool __fastcall operator==(const MBoard& another) const noexcept {
 		return *m_ptr == *another.m_ptr;
 	}
-	bool __fastcall operator!=(const MBoard& another) const {
+	bool __fastcall operator!=(const MBoard& another) const noexcept {
 		return *m_ptr != *another.m_ptr;
 	}
 

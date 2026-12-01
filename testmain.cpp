@@ -15,6 +15,7 @@
 #include "pat-file-io.h"
 #include "flip-board.h"
 #include "utils.h"
+#include "MPointSizeRect.h"
 #include "gui/MColorBox.h"
 #include "gui/MJumpDialog.h"
 #include "gui/MNewDialog.h"
@@ -25,6 +26,19 @@
 #include "gui/MUILanguageDialog.h"
 #include "gui/MWordListDialog.h"
 #include "gui/MCluesWnd.h"
+#include <type_traits>
+#include <utility>
+
+static_assert(std::is_nothrow_constructible<MPoint, INT, INT>::value, "MPoint construction must not throw");
+static_assert(std::is_nothrow_constructible<MSize, POINT>::value, "MSize construction must not throw");
+static_assert(std::is_nothrow_constructible<MRect, POINT, SIZE>::value, "MRect construction must not throw");
+static_assert(noexcept(std::declval<MPoint>() + std::declval<SIZE>()), "point arithmetic must not throw");
+static_assert(noexcept(std::declval<MRect&>().NormalizeRect()), "rectangle normalization must not throw");
+static_assert(noexcept(std::declval<MRect&>().IntersectRect(nullptr, nullptr)), "rectangle intersection must not throw");
+static_assert(noexcept(MBod::size(1, 1)), "board size calculation must not throw");
+static_assert(noexcept(std::declval<const MBoard&>() == std::declval<const MBoard&>()),
+              "board comparison must not throw");
+static_assert(!noexcept(MBod::create(1, 1, 0)), "board allocation can throw");
 
 int main(void) {
 	try {
