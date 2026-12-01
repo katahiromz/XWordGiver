@@ -427,6 +427,7 @@
     - Updated the section in the README regarding how to create a skeleton.
     - Updated TechNote.txt.
     - Enabled building using the XP toolset.
+    - Even faster.
 
 # 開発履歴 (Japanese)
 
@@ -1170,3 +1171,4 @@
     - READMEの「スケルトンを作りたい場合」の記述を修正。
     - 技術文書「TechNote.txt」を更新。
     - XPツールセットでもビルドできるようにした。
+    - さらに高速化。
