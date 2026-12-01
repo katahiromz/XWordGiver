@@ -83,7 +83,9 @@ BOOL RefreshEnvironment(BOOL overwriteAppChanges/* = FALSE*/) {
 		return FALSE;
 
 	// 1) 削除された変数: 旧スナップショットにあって新ブロックにないもの
-	for (const auto& [name, oldValue] : g_snapshot) {
+	for (const auto& oldPair : g_snapshot) {
+		const std::wstring& name = oldPair.first;
+		const std::wstring& oldValue = oldPair.second;
 		if (fresh.find(name) != fresh.end()) continue;
 
 		std::wstring cur;
@@ -93,7 +95,9 @@ BOOL RefreshEnvironment(BOOL overwriteAppChanges/* = FALSE*/) {
 	}
 
 	// 2) 追加・変更された変数
-	for (const auto& [name, newValue] : fresh) {
+	for (const auto& newPair : fresh) {
+		const std::wstring& name = newPair.first;
+		const std::wstring& newValue = newPair.second;
 		auto it = g_snapshot.find(name);
 		std::wstring cur;
 		BOOL exists = GetProcessVar(name, cur);
