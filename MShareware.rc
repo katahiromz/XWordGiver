@@ -22,14 +22,14 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 STRINGTABLE
 {
-    32731, "Password mismatched! Please enter the correct password."
-    32732, "This software is a shareware. The deadline of trial period comes in %u days and %u hours. To continue using it, you have to register the shareware password."
-    32733, "This software is a shareware. The deadline of trial period comes in %u hours and %u minutes. To continue using it, you have to register the shareware password."
-    32734, "The deadline of trial period has come. To continue using it, you have to register the shareware password."
-    32735, "The shareware password was registered. Thanks!"
-    32736, "The registry is broken or inaccessible."
-    32737, "Sorry, this command requires registering the shareware password."
-    32738, "The system clock appears to have been set back. Please correct the date and time of your computer."
+    32731, "Sorry, that password doesn't match. Please double-check it and try again."
+    32732, "Thank you for trying XWordGiver! This software is shareware, and your trial period ends in %u days and %u hours. If you enjoy it, please register the shareware password to keep using it."
+    32733, "Thank you for trying XWordGiver! This software is shareware, and your trial period ends in %u hours and %02u minutes. If you enjoy it, please register the shareware password to keep using it."
+    32734, "Your trial period has ended. Thank you for giving it a try! To keep using this software, please register the shareware password."
+    32735, "The shareware password was registered. Thank you so much for your support! Enjoy XWordGiver!"
+    32736, "Sorry, the registry appears to be broken or inaccessible. Please check your system and try again."
+    32737, "Sorry, this command is available after you register the shareware password. Thank you for your understanding."
+    32738, "It looks like the system clock has been set back. Could you please correct the date and time of your computer?"
 }
 
 32731 DIALOG 0, 0, 240, 185
@@ -56,14 +56,14 @@ FONT 9, "Arial"
 
     STRINGTABLE
     {
-        32731, "ライセンス キーが間違っています。"
-        32732, "このソフトウェアは、シェアウェアです。残り%u日%u時間で試用期限が切れます。継続して利用したい場合は、ライセンス キーを登録する必要があります。"
-        32733, "このソフトウェアは、シェアウェアです。残り%u時間%02u分で試用期限が切れます。継続して利用したい場合は、ライセンス キーを登録する必要があります。"
-        32734, "試用期限が切れました。継続して利用したい場合は、ライセンス キーを登録する必要があります。"
-        32735, "ライセンス キーが登録されました。ありがとうございます。"
-        32736, "レジストリが壊れているか、アクセスできません。"
-        32737, "申し訳ありませんが、このコマンドを実行するには、ライセンス キーを登録する必要があります。"
-        32738, "システムの日時が過去に戻されたようです。コンピューターの日付と時刻を正しく設定してください。"
+        32731, "ライセンス キーが一致しませんでした。お手数ですが、もう一度ご確認のうえ、正しいライセンス キーを入力してください。"
+        32732, "「クロスワード ギバー」をご利用いただき、ありがとうございます。このソフトウェアはシェアウェアで、試用期限まで残り%u日%u時間です。気に入っていただけましたら、ライセンス キーをご登録のうえ、引き続きご利用ください。"
+        32733, "「クロスワード ギバー」をご利用いただき、ありがとうございます。このソフトウェアはシェアウェアで、試用期限まで残り%u時間%02u分です。気に入っていただけましたら、ライセンス キーをご登録のうえ、引き続きご利用ください。"
+        32734, "試用期限が切れました。お試しいただき、ありがとうございました。引き続きご利用いただくには、ライセンス キーのご登録をお願いいたします。"
+        32735, "ライセンス キーが登録されました。ご支援ありがとうございます。これからも「クロスワード ギバー」をお楽しみください。"
+        32736, "申し訳ありません。レジストリが壊れているか、アクセスできませんでした。お手数ですが、お使いの環境をご確認ください。"
+        32737, "申し訳ありません。このコマンドは、ライセンス キーをご登録いただくとご利用になれます。ご理解のほど、よろしくお願いいたします。"
+        32738, "システムの日時が過去に戻されているようです。お手数ですが、コンピューターの日付と時刻を正しく設定してください。"
     }
 
     32731 DIALOG 0, 0, 240, 185
