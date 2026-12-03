@@ -429,6 +429,7 @@
     - Enabled building using the XP toolset.
     - Even faster.
     - Removed unused resource strings.
+    - Updated LICENSE.txt.
 
 # 開発履歴 (Japanese)
 
@@ -1174,3 +1175,4 @@
     - XPツールセットでもビルドできるようにした。
     - さらに高速化。
     - 使っていないリソース文字列を削除。
+    - LICENSE.txt の更新。

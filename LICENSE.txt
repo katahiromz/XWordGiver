@@ -1,63 +1,106 @@
-﻿(Japanese / English)
----
-
-【「クロスワード ギバー」の使用許諾契約書】
-
-Copyright (c) 2012-2026 Katayama Hirofumi MZ
-Copyright (c) 2013-2019 Niels Lohmann
-Copyright (c) 2021-2022 スフィンクス.
-Copyright (c) 2021-2022 catworks99.
-Copyright (c) 2022 yukokumar.
-Copyright (c) 2022 Hiroshima.cw.
-
-「クロスワード ギバー」は、バージョン5.4.3より有料化され、シェアウェアになりました。
-15日間の試用期間を過ぎて継続して使用するには、ベクターの該当ページから「ライセンスキー」
-（パスワードみたいなもの）を購入する必要があります。
-
-アプリ起動時に表示される「ライセンスキーの登録」画面で購入したライセンスキーを入力すると、
-制限が解除されます。
-
-- ベクター https://www.vector.co.jp/soft/winnt/game/se508194.html
-
-ちゃんと利用される人数分をご購入ください。
-
-ライセンスキーを購入した人にのみ、ソースコードを元にした本ソフトウェアの改造を許可します。
-
-本ソフトウェアは、明示的か黙示的かを問わず、商品性の保証、特定の目的への適合性の
-保証、および権利侵害の不存在の保証を含む（ただしこれらに限定されない）いかなる
-種類の保証も伴わない。本ソフトウェア、あるいは本ソフトウェアの使用やその他の
-取り扱いに起因または関連して生じるいかなる請求、損害、その他の責任（契約、不法
-行為、その他いかなる法的根拠に基づくかを問わない）についても、作成者または著作権者は
-一切の責任を負わないものとする。
-
----
-
-[The License Agreement for "XWordGiver"]
+﻿================================================================
+  クロスワード ギバー 使用許諾契約書
+  The License Agreement for "XWordGiver"
+  (Japanese / English)
+================================================================
 
 Copyright (c) 2012-2026 Katayama Hirofumi MZ
 Copyright (c) 2013-2019 Niels Lohmann
-Copyright (c) 2021-2022 Sphinx.
-Copyright (c) 2021-2022 catworks99.
-Copyright (c) 2022 yukokumar.
-Copyright (c) 2022 Hiroshima.cw.
+Copyright (c) 2021-2022 スフィンクス (Sphinx)
+Copyright (c) 2021-2022 catworks99
+Copyright (c) 2022 yukokumar
+Copyright (c) 2022 Hiroshima.cw
 
-As of version 5.4.3, "XWordGiver" has transitioned to a paid, shareware model.
-To continue using the software after the 15-day trial period, you must purchase a
-"license key" (similar to a password) via the designated page on the Vector website.
+----------------------------------------------------------------
+【日本語】 「クロスワード ギバー」使用許諾契約書
+----------------------------------------------------------------
 
-Entering your purchased license key on the "Register the shareware password" window,
-which appears when you launch the app, will remove the restrictions.
+1. シェアウェアについて
 
-- Vector: https://www.vector.co.jp/soft/winnt/game/se508194.html
+   「クロスワード ギバー」は、バージョン 5.4.3 よりシェアウェアとなりました。
+   15 日間の試用期間終了後も引き続きご利用いただくには、ベクターの
+   下記ページにてライセンスキー（パスワードに相当するもの）を
+   ご購入ください。
 
-Please purchase a quantity corresponding to the number of users.
+     ベクター: https://www.vector.co.jp/soft/winnt/game/se508194.html
 
-Modification of this software, based on its source code, is permitted only for
-those who have purchased a license key.
+2. ライセンスキーの登録
 
-THIS SOFTWARE IS PROVIDED WITHOUT ANY KIND OF WARRANTY, WHETHER EXPRESS OR
-IMPLIED, INCLUDING ——— BUT NOT LIMITED TO ——— WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIMS, DAMAGES, OR OTHER
-LIABILITIES ——— WHETHER IN CONTRACT, TORT, OR OTHERWISE ——— ARISING FROM, OUT
-OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+   アプリの起動時に表示される「ライセンスキーの登録」画面で、
+   ご購入いただいたライセンスキーを入力すると、機能の制限が解除されます。
+
+3. ご利用人数分のご購入のお願い
+
+   ライセンスキーは、実際にご利用になる人数分をご購入くださいますよう
+   お願いいたします。
+
+4. 改造について
+
+   ライセンスキーをご購入いただいた方に限り、ソースコードに基づく
+   本ソフトウェアの改造を許可いたします。
+
+5. 免責事項
+
+   本ソフトウェアは、明示的か黙示的かを問わず、商品性、特定の目的への
+   適合性、権利侵害の不存在の保証を含む（ただし、これらに限定されない）
+   いかなる種類の保証も伴わず、現状のまま提供されます。
+   本ソフトウェア、または本ソフトウェアの使用その他の取り扱いに起因
+   もしくは関連して生じるいかなる請求、損害、その他の責任について
+   （契約責任、不法行為責任、その他の法的根拠を問わず）、作者および
+   著作権者は一切の責任を負いません。
+
+6. 銀行振込などによるご購入
+
+   ライセンスキーは、銀行振込、郵便為替、現金書留によるご送金でも
+   ご購入いただけます。その場合は、事前に電子メールで作者まで
+   ご連絡ください。
+
+     電子メール: katayama.hirofumi.mz@gmail.com
+
+
+----------------------------------------------------------------
+[English] The License Agreement for "XWordGiver"
+----------------------------------------------------------------
+
+1. Shareware
+
+   As of version 5.4.3, "XWordGiver" is distributed as shareware.
+   To continue using the software after the 15-day trial period, please
+   purchase a license key (similar to a password) from the page below
+   on the Vector website.
+
+     Vector: https://www.vector.co.jp/soft/winnt/game/se508194.html
+
+2. Registering Your License Key
+
+   Enter your purchased license key in the "Register License Key" window
+   that appears when you launch the application. The trial restrictions
+   will then be removed.
+
+3. Number of Users
+
+   Please purchase one license key for each user of the software.
+
+4. Modification
+
+   Modification of this software based on its source code is permitted
+   only to those who have purchased a license key.
+
+5. Disclaimer of Warranty
+
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+   NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+   BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+6. Purchasing by Bank Transfer and Other Methods
+
+   License keys may also be purchased by bank transfer, postal money
+   order, or registered cash mail. If you wish to do so, please contact
+   the author by email beforehand.
+
+     E-mail: katayama.hirofumi.mz@gmail.com
