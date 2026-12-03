@@ -34,7 +34,7 @@ STRINGTABLE
 
 32731 DIALOG 0, 0, 240, 185
 STYLE DS_MODALFRAME | DS_CENTER | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
-CAPTION "Register the shareware password"
+CAPTION "Register License Key"
 FONT 9, "Arial"
 {
     CONTROL "(The current status may be shown here)", edt1, "EDIT", ES_LEFT | ES_READONLY | ES_MULTILINE | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL, 5, 5, 230, 120
