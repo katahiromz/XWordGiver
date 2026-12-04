@@ -26,7 +26,7 @@ Copyright (c) 2022 Hiroshima.cw
 
 2. ライセンスキーの登録
 
-   アプリの起動時に表示される「ライセンスキーの登録」画面で、
+   アプリの2回起動時に表示される「ライセンスキーの登録」画面で、
    ご購入いただいたライセンスキーを入力すると、機能の制限が解除されます。
 
 3. ご利用人数分のご購入のお願い
@@ -74,8 +74,8 @@ Copyright (c) 2022 Hiroshima.cw
 2. Registering Your License Key
 
    Enter your purchased license key in the "Register License Key" window
-   that appears when you launch the application. The trial restrictions
-   will then be removed.
+   that appears when you launch the application twice. The trial
+   restrictions will then be removed.
 
 3. Number of Users
 
