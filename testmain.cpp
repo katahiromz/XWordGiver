@@ -12,6 +12,7 @@
 #include "dict.h"
 #include "histogram.h"
 #include "board-text-io.h"
+#include "file-io-2.h"
 #include "pat-file-io.h"
 #include "flip-board.h"
 #include "utils.h"
@@ -40,7 +41,97 @@ static_assert(noexcept(std::declval<const MBoard&>() == std::declval<const MBoar
               "board comparison must not throw");
 static_assert(!noexcept(MBod::create(1, 1, 0)), "board allocation can throw");
 
-int main(void) {
+#define XG_HTML_CHECK(expr) do { if (!(expr)) { \
+	fprintf(stderr, "HTML file test failed at line %d: %s\n", __LINE__, #expr); abort(); \
+} } while (0)
+
+static void XgHtmlFileUnitTest() {
+	WCHAR tempPath[MAX_PATH], tempDir[MAX_PATH];
+	XG_HTML_CHECK(GetTempPathW(_countof(tempPath), tempPath));
+	XG_HTML_CHECK(GetTempFileNameW(tempPath, L"xwg", 0, tempDir));
+	XG_HTML_CHECK(DeleteFileW(tempDir));
+	XG_HTML_CHECK(CreateDirectoryW(tempDir, nullptr));
+	const MStringW dir = MStringW(tempDir) + L"\\";
+	const MStringW htmlFile = dir + L"test.html";
+
+	MBoardDisplay source;
+	source.m_board = MBoard(2, 2, RULE_DONTDIVIDE);
+	source.m_solution = MBoard(2, 2, RULE_DONTDIVIDE);
+	source.m_solution.SetCell(0, 0, L'\u30a2');
+	source.m_solution.SetCell(1, 0, L'\u30a4');
+	source.m_solution.SetCell(0, 1, L'\u30a6');
+	source.m_solution.SetCell(1, 1, L'\u30a8');
+	source.m_board.SetCell(0, 0, L'\u30a2');
+	source.m_bSolved = TRUE;
+	source.m_header = L"<title> --> & \u65e5\u672c\u8a9e";
+	source.m_notes = L"notes\n&";
+	XG_HTML_CHECK(XgDoNumbering(source.m_solution, source.m_vHorzInfo, source.m_vVertInfo));
+	source.m_word2clue[source.m_vHorzInfo[0].m_word] = L"<script> & \"clue\"";
+	source.m_vMarks.emplace_back(1, 1);
+	source.m_nViewMode = XG_VIEW_SKELETON;
+	XgMakeItNumCro(source);
+	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmlFile.c_str()));
+
+	MStringA html;
+	XG_HTML_CHECK(XgReadFileAll(htmlFile.c_str(), html));
+	XG_HTML_CHECK(html.find("&lt;script&gt; &amp; &quot;clue&quot;") != html.npos);
+	XG_HTML_CHECK(html.find("href=\"xwordgiver.css\"") != html.npos);
+	XG_HTML_CHECK(html.find("src=\"xwordgiver.js\"") != html.npos);
+	MBoardDisplay loaded;
+	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(loaded.m_board == source.m_board && loaded.m_solution == source.m_solution);
+	XG_HTML_CHECK(loaded.m_bSolved && loaded.m_header == source.m_header && loaded.m_notes == source.m_notes);
+	XG_HTML_CHECK(loaded.m_word2clue == source.m_word2clue);
+	XG_HTML_CHECK(loaded.m_vHorzInfo.size() == source.m_vHorzInfo.size());
+	XG_HTML_CHECK(loaded.m_vVertInfo.size() == source.m_vVertInfo.size());
+	XG_HTML_CHECK(loaded.m_vMarks.size() == 1 && loaded.m_vMarks[0].m_j == 1 && loaded.m_vMarks[0].m_i == 1);
+	XG_HTML_CHECK(loaded.m_nViewMode == source.m_nViewMode && loaded.m_mapNumCro1 == source.m_mapNumCro1);
+
+	source.m_board = source.m_solution;
+	XG_HTML_CHECK(XgSaveHtmlFile(source, htmlFile.c_str()));
+	XG_HTML_CHECK(XgReadFileAll(htmlFile.c_str(), html));
+	XG_HTML_CHECK(html.find("value=\"\" data-answer=") != html.npos);
+
+	source.m_bSolved = FALSE;
+	source.m_vHorzInfo.clear();
+	source.m_vVertInfo.clear();
+	source.m_word2clue.clear();
+	source.m_bNumCroMode = FALSE;
+	source.m_mapNumCro1.clear();
+	source.m_mapNumCro2.clear();
+	source.m_vMarks.clear();
+	source.m_board.SetCell(1, 1, ZEN_BLACK);
+	const MStringW htmFile = dir + L"test.htm";
+	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmFile.c_str()));
+	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmFile.c_str()));
+	XG_HTML_CHECK(!loaded.m_bSolved && loaded.m_board == source.m_board);
+	XG_HTML_CHECK(XgSaveHtmlFile(source, htmlFile.c_str()));
+	XG_HTML_CHECK(XgLoadHtmlFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(!loaded.m_bSolved && loaded.m_board == source.m_board);
+	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), "<html>not an XWordGiver file</html>"));
+	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(loaded.m_board == source.m_board);
+	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), "<!-- XWordGiver-data-v1\n0 1 0 0\nINVALID\n-->"));
+	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(loaded.m_board == source.m_board);
+	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), "<!-- XWordGiver-data-v1\n999999999999999999999 0 0 0\n-->"));
+	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(loaded.m_board == source.m_board);
+	XG_HTML_CHECK(!XgSaveHtmlFile(source, (dir + L"missing\\test.html").c_str()));
+	XG_HTML_CHECK(XgWriteFileAll((dir + L"xwordgiver.css").c_str(), "unrelated"));
+	XG_HTML_CHECK(!XgSaveHtmlFile(source, htmlFile.c_str()));
+	MStringA css;
+	XG_HTML_CHECK(XgReadFileAll((dir + L"xwordgiver.css").c_str(), css) && css == "unrelated");
+
+	XG_HTML_CHECK(DeleteFileW(htmlFile.c_str()));
+	XG_HTML_CHECK(DeleteFileW(htmFile.c_str()));
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.css").c_str()));
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.js").c_str()));
+	XG_HTML_CHECK(RemoveDirectoryW(tempDir));
+}
+#undef XG_HTML_CHECK
+
+int main(int argc, char** argv) {
 	try {
 		HRESULT hr = XgInitialize();
 		if (FAILED(hr)) {
@@ -48,10 +139,17 @@ int main(void) {
 			return hr;
 		}
 
+		if (argc == 2 && strcmp(argv[1], "--html-io-only") == 0) {
+			XgHtmlFileUnitTest();
+			XgUninitialize();
+			return S_OK;
+		}
+
 		XgUnitTest();
 		MDict::unittest();
 		XgHistogramUnitTest();
 		XgBoardTextIOUnitTest();
+		XgHtmlFileUnitTest();
 		//XgPatFileUnitTest(); // 時間がかかる
 		XgFlipBoardUnitTest();
 		//XgAlgo1UnitTest();

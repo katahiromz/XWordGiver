@@ -6,6 +6,8 @@
 #include "board-image.h"
 #include "board-text-io.h"
 #include "marks.h"
+#include <cerrno>
+#include <climits>
 #include <map>
 
 #ifdef USE_JSON
@@ -1494,41 +1496,374 @@ void XgUpdateRecentlyUsed(MStringListW& mru_list, LPCWSTR text, size_t max_mru_i
 	mru_list = std::move(new_list);
 }
 
+// Hex keeps arbitrary text, including "-->", safely inside an HTML comment.
+static std::string XgHtmlEncodeData(const MStringW& text) {
+	static const char digits[] = "0123456789ABCDEF";
+	const auto bytes = Utf8FromWide(text);
+	std::string result;
+	for (unsigned char ch : bytes) {
+		result += digits[ch >> 4];
+		result += digits[ch & 15];
+	}
+	return result.empty() ? "-" : result;
+}
+
+static BOOL XgHtmlDecodeData(const std::string& encoded, MStringW& text) {
+	text.clear();
+	if (encoded == "-")
+		return TRUE;
+	if (encoded.empty() || encoded.size() % 2)
+		return FALSE;
+	MStringA bytes;
+	for (size_t i = 0; i < encoded.size(); i += 2) {
+		auto digit = [](char ch) -> INT {
+			if (ch >= '0' && ch <= '9') return ch - '0';
+			if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+			return -1;
+		};
+		INT hi = digit(encoded[i]), lo = digit(encoded[i + 1]);
+		if (hi < 0 || lo < 0 || (hi == 0 && lo == 0))
+			return FALSE;
+		bytes += char((hi << 4) | lo);
+	}
+	if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.c_str(), -1, nullptr, 0))
+		return FALSE;
+	text = WideFromUtf8(bytes);
+	return TRUE;
+}
+
+static std::string XgHtmlEscape(const MStringW& text) {
+	std::string result;
+	for (char ch : Utf8FromWide(text)) {
+		switch (ch) {
+		case '&': result += "&amp;"; break;
+		case '<': result += "&lt;"; break;
+		case '>': result += "&gt;"; break;
+		case '"': result += "&quot;"; break;
+		case '\'': result += "&#39;"; break;
+		default: result += ch; break;
+		}
+	}
+	return result;
+}
+
+class XgHtmlDataReader {
+	std::string m_data;
+	size_t m_pos = 0;
+
+	void SkipSpace() {
+		while (m_pos < m_data.size() &&
+			(m_data[m_pos] == ' ' || m_data[m_pos] == '\t' ||
+			 m_data[m_pos] == '\r' || m_data[m_pos] == '\n'))
+			++m_pos;
+	}
+
+public:
+	XgHtmlDataReader(const char* data, size_t size) : m_data(data, size) { }
+
+	BOOL ReadToken(std::string& token) {
+		SkipSpace();
+		const size_t start = m_pos;
+		while (m_pos < m_data.size() &&
+			m_data[m_pos] != ' ' && m_data[m_pos] != '\t' &&
+			m_data[m_pos] != '\r' && m_data[m_pos] != '\n')
+			++m_pos;
+		if (start == m_pos)
+			return FALSE;
+		token = m_data.substr(start, m_pos - start);
+		return TRUE;
+	}
+
+	BOOL ReadInt(INT& value) {
+		std::string token;
+		if (!ReadToken(token))
+			return FALSE;
+		char* end;
+		errno = 0;
+		const long number = strtol(token.c_str(), &end, 10);
+		if (errno == ERANGE || end == token.c_str() || end != token.c_str() + token.size() ||
+			number < INT_MIN || number > INT_MAX)
+			return FALSE;
+		value = INT(number);
+		return TRUE;
+	}
+
+	BOOL ReadText(MStringW& text) {
+		std::string token;
+		return ReadToken(token) && XgHtmlDecodeData(token, text);
+	}
+
+	BOOL AtEnd() {
+		SkipSpace();
+		return m_pos == m_data.size();
+	}
+};
+
+static void XgHtmlWritePlaces(std::string& out, const std::vector<MPlaceInfo>& places) {
+	out += std::to_string(places.size()) + '\n';
+	for (const auto& place : places)
+		out += std::to_string(place.m_jCol) + ' ' + std::to_string(place.m_iRow) + ' ' +
+			std::to_string(place.m_number) + ' ' + XgHtmlEncodeData(place.m_word) + '\n';
+}
+
+static BOOL XgHtmlReadPlaces(XgHtmlDataReader& in, std::vector<MPlaceInfo>& places,
+	const MBoard& board, BOOL vertical) {
+	INT count;
+	if (!in.ReadInt(count) || count < 0 || count > board.Count())
+		return FALSE;
+	for (INT i = 0; i < count; ++i) {
+		INT x, y, number;
+		MStringW word;
+		if (!in.ReadInt(x) || !in.ReadInt(y) || !in.ReadInt(number) ||
+			!in.ReadText(word) || x < 0 || x >= board.Columns() ||
+			y < 0 || y >= board.Rows() || number < 1 || number > board.Count() ||
+			word.empty() || word.size() > size_t(vertical ? board.Rows() - y : board.Columns() - x))
+			return FALSE;
+		places.emplace_back(x, y, std::move(word), number);
+	}
+	return TRUE;
+}
+
 // XgSaveHtmlFileで保存されたクロスワードを読み込む。
 BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
-	// TODO: コメントの生データを使ってクロスワードデータを読み込む(XgBoardFromTextを使うこと)。
+	MStringA html;
+	if (!XgReadFileAll(filename, html))
+		return FALSE;
+	const MStringA begin = "<!-- XWordGiver-data-v1\n", end = "\n-->";
+	auto first = html.find(begin);
+	if (first == html.npos)
+		return FALSE;
+	first += begin.size();
+	auto last = html.find(end, first);
+	if (last == html.npos)
+		return FALSE;
+
+	XgHtmlDataReader in(html.data() + first, last - first);
+	INT rules, solved, view, numcro;
+	MStringW boardText, solutionText, header, notes;
+	if (!in.ReadInt(rules) || !in.ReadInt(solved) || !in.ReadInt(view) || !in.ReadInt(numcro) ||
+		(solved != 0 && solved != 1) || (numcro != 0 && numcro != 1) ||
+		(view != XG_VIEW_NORMAL && view != XG_VIEW_SKELETON) ||
+		!in.ReadText(boardText) || !in.ReadText(solutionText) || !in.ReadText(header) || !in.ReadText(notes))
+		return FALSE;
+
+	MBoard board(display.m_board.Columns(), display.m_board.Rows(), rules);
+	MBoard solution(display.m_board.Columns(), display.m_board.Rows(), rules);
+	if (!XgBoardFromText(board, boardText) || !XgBoardFromText(solution, solutionText) ||
+		board.Columns() != solution.Columns() || board.Rows() != solution.Rows() ||
+		(solved && !solution.IsFull()))
+		return FALSE;
+	for (INT y = 0; y < board.Rows(); ++y)
+		for (INT x = 0; x < board.Columns(); ++x)
+			if ((board.GetCell(x, y) == ZEN_BLACK) != (solution.GetCell(x, y) == ZEN_BLACK))
+				return FALSE;
+
+	std::vector<MPlaceInfo> horz, vert;
+	if (!XgHtmlReadPlaces(in, horz, solution, FALSE) || !XgHtmlReadPlaces(in, vert, solution, TRUE))
+		return FALSE;
+	INT count;
+	MStringMapW clues;
+	if (!in.ReadInt(count) || count < 0 || count > board.Count() * 2)
+		return FALSE;
+	for (INT i = 0; i < count; ++i) {
+		MStringW word, clue;
+		if (!in.ReadText(word) || word.empty() || !in.ReadText(clue) || !clues.emplace(word, clue).second)
+			return FALSE;
+	}
+	std::vector<MBoardPos> marks;
+	if (!in.ReadInt(count) || count < 0 || count > board.Count())
+		return FALSE;
+	for (INT i = 0; i < count; ++i) {
+		INT x, y;
+		if (!in.ReadInt(x) || !in.ReadInt(y) || x < 0 || x >= board.Columns() || y < 0 || y >= board.Rows() ||
+			board.GetCell(x, y) == ZEN_BLACK)
+			return FALSE;
+		marks.emplace_back(x, y);
+	}
+	std::unordered_map<WCHAR, INT> map1;
+	std::unordered_map<INT, WCHAR> map2;
+	if (!in.ReadInt(count) || count < 0 || count > board.Count())
+		return FALSE;
+	for (INT i = 0; i < count; ++i) {
+		MStringW letter;
+		INT number;
+		if (!in.ReadText(letter) || letter.size() != 1 || !in.ReadInt(number) || number < 1 ||
+			!map1.emplace(letter[0], number).second || !map2.emplace(number, letter[0]).second)
+			return FALSE;
+	}
+	if (!in.AtEnd())
+		return FALSE;
+
+	display.m_board = std::move(board);
+	display.m_solution = std::move(solution);
+	display.m_bSolved = solved;
+	display.m_vHorzInfo = std::move(horz);
+	display.m_vVertInfo = std::move(vert);
+	display.m_word2clue = std::move(clues);
+	display.m_header = std::move(header);
+	display.m_notes = std::move(notes);
+	display.m_vMarks = std::move(marks);
+	display.m_mapNumCro1 = std::move(map1);
+	display.m_mapNumCro2 = std::move(map2);
+	display.m_bNumCroMode = numcro;
+	display.m_nViewMode = static_cast<XG_VIEW_MODE>(view);
+	display.m_caret_pos = { 0, 0 };
+	display.m_bCheckingAnswer = FALSE;
+	xg_nRules = rules;
 	return TRUE;
 }
 
-// XgSaveHtmlFileで保存するクロスワードの xwordgiver.css ファイルを書き込む。
+static const char xg_html_style[] =
+	"body{font-family:sans-serif;margin:1em} .grid-wrap{overflow:auto} "
+	".grid{display:grid;grid-template-columns:repeat(var(--columns),2.8em);width:max-content;border:2px solid}"
+	".cell{position:relative;width:2.8em;height:2.8em;box-sizing:border-box;border:1px solid}"
+	".block{background:#333}.number{position:absolute;top:0;left:2px;font-size:.65em;pointer-events:none}"
+	".cell input{width:100%;height:100%;box-sizing:border-box;border:0;background:transparent;text-align:center;font-size:1.3em;padding:.35em 0 0}"
+	".cell input:focus{outline:2px solid #1683d8;outline-offset:-2px}.cell input.wrong{background:#ffd6d6}"
+	".marked{box-shadow:inset 0 0 0 3px #555} .text{white-space:pre-wrap}\n";
+
+static const char xg_html_script[] =
+	"const cells=[...document.querySelectorAll('.cell input')];"
+	"function norm(s){return s.normalize('NFKC').toUpperCase().replace(/[\\u3041-\\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))"
+	".replace(/[\\u30a1\\u30a3\\u30a5\\u30a7\\u30a9\\u30c3\\u30e3\\u30e5\\u30e7\\u30f5\\u30f6]/g,c=>"
+	"({'\\u30a1':'\\u30a2','\\u30a3':'\\u30a4','\\u30a5':'\\u30a6','\\u30a7':'\\u30a8',"
+	"'\\u30a9':'\\u30aa','\\u30c3':'\\u30c4','\\u30e3':'\\u30e4','\\u30e5':'\\u30e6',"
+	"'\\u30e7':'\\u30e8','\\u30f5':'\\u30ab','\\u30f6':'\\u30b1'})[c])}"
+	"cells.forEach(c=>{c.addEventListener('input',()=>c.classList.remove('wrong'));"
+	"c.addEventListener('keydown',e=>{let dx=0,dy=0;"
+	"if(e.key==='ArrowRight')dx=1;else if(e.key==='ArrowLeft')dx=-1;"
+	"else if(e.key==='ArrowDown')dy=1;else if(e.key==='ArrowUp')dy=-1;else return;"
+	"const next=cells.find(n=>+n.dataset.x===+c.dataset.x+dx&&+n.dataset.y===+c.dataset.y+dy);"
+	"if(next){e.preventDefault();next.focus();next.select()}})});"
+	"const check=document.getElementById('check');if(check)check.addEventListener('click',()=>"
+	"cells.forEach(c=>c.classList.toggle('wrong',norm(c.value)!==norm(c.dataset.answer))));\n";
+
+// Do not overwrite an unrelated file with the shared resource name.
+static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
+	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE) {
+		if (GetLastError() != ERROR_FILE_EXISTS)
+			return FALSE;
+		MStringA existing;
+		return XgReadFileAll(filename, existing) && existing == content;
+	}
+	const DWORD size = DWORD(strlen(content));
+	DWORD written = 0;
+	const BOOL ok = WriteFile(file, content, size, &written, nullptr) && written == size;
+	return CloseHandle(file) && ok;
+}
+
 static BOOL WriteCrosswordStyleFile(LPCWSTR filename) {
-	// TODO:
-	return TRUE;
+	return XgWriteHtmlResource(filename, xg_html_style);
 }
 
-// XgSaveHtmlFileで保存するクロスワードの xwordgiver.js ファイルを書き込む。
 static BOOL WriteCrosswordJSFile(LPCWSTR filename) {
-	// TODO:
-	return TRUE;
+	return XgWriteHtmlResource(filename, xg_html_script);
 }
 
 // クロスワードをHTMLに保存する。
 BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
-	WCHAR css_file[MAX_PATH];
-	StringCchCopyW(css_file, _countof(css_file), filename);
-	PathRemoveFileSpecW(css_file);
-	PathAppendW(css_file, L"xwordgiver.css");
-	WriteCrosswordStyleFile(css_file);
+	const auto& board = display.m_board;
+	const auto& solution = display.m_bSolved ? display.m_solution : board;
+	if (board.Columns() != solution.Columns() || board.Rows() != solution.Rows() ||
+		(display.m_bSolved && !solution.IsFull()))
+		return FALSE;
+	MStringW boardText, solutionText;
+	if (!XgTextFromBoard(boardText, board) || !XgTextFromBoard(solutionText, solution))
+		return FALSE;
+	MBoard parsed(board.Columns(), board.Rows(), board.Rules());
+	if (!XgBoardFromText(parsed, boardText) || parsed != board ||
+		!XgBoardFromText(parsed, solutionText) || parsed != solution)
+		return FALSE;
+	for (INT y = 0; y < board.Rows(); ++y)
+		for (INT x = 0; x < board.Columns(); ++x)
+			if ((board.GetCell(x, y) == ZEN_BLACK) != (solution.GetCell(x, y) == ZEN_BLACK))
+				return FALSE;
+	std::vector<INT> numbers(board.Count(), 0);
+	std::vector<bool> marked(board.Count(), false);
+	auto setNumbers = [&](const std::vector<MPlaceInfo>& places) {
+		for (const auto& place : places) {
+			if (place.m_jCol >= 0 && place.m_jCol < board.Columns() &&
+				place.m_iRow >= 0 && place.m_iRow < board.Rows())
+				numbers[place.m_iRow * board.Columns() + place.m_jCol] = place.m_number;
+		}
+	};
+	setNumbers(display.m_vHorzInfo);
+	setNumbers(display.m_vVertInfo);
+	for (const auto& mark : display.m_vMarks) {
+		if (mark.m_j >= 0 && mark.m_j < board.Columns() && mark.m_i >= 0 && mark.m_i < board.Rows())
+			marked[mark.m_i * board.Columns() + mark.m_j] = true;
+	}
+	std::string data = std::to_string(board.Rules()) + ' ' + std::to_string(!!display.m_bSolved) +
+		' ' + std::to_string(INT(display.m_nViewMode)) + ' ' + std::to_string(!!display.m_bNumCroMode) +
+		'\n' + XgHtmlEncodeData(boardText) + '\n' + XgHtmlEncodeData(solutionText) + '\n' +
+		XgHtmlEncodeData(display.m_header) + '\n' + XgHtmlEncodeData(display.m_notes) + '\n';
+	XgHtmlWritePlaces(data, display.m_vHorzInfo);
+	XgHtmlWritePlaces(data, display.m_vVertInfo);
+	data += std::to_string(display.m_word2clue.size()) + '\n';
+	for (const auto& clue : display.m_word2clue)
+		data += XgHtmlEncodeData(clue.first) + ' ' + XgHtmlEncodeData(clue.second) + '\n';
+	data += std::to_string(display.m_vMarks.size()) + '\n';
+	for (const auto& mark : display.m_vMarks)
+		data += std::to_string(mark.m_j) + ' ' + std::to_string(mark.m_i) + '\n';
+	data += std::to_string(display.m_mapNumCro1.size()) + '\n';
+	for (const auto& pair : display.m_mapNumCro1)
+		data += XgHtmlEncodeData(MStringW(1, pair.first)) + ' ' + std::to_string(pair.second) + '\n';
 
-	WCHAR js_file[MAX_PATH];
-	StringCchCopyW(js_file, _countof(js_file), filename);
-	PathRemoveFileSpecW(js_file);
-	PathAppendW(js_file, L"xwordgiver.js");
-	WriteCrosswordJSFile(js_file);
-
-	// TODO: コメントに生データを埋め込む(XgTextFromBoardを使うこと)。
-	// TODO: スマホ、タブレット、PCで普通に遊べるようにすること。
-	// TODO: 答え合わせ機能を付けること。間違ったマスは薄い赤色にする。
-	// TODO: エンコーディングはUTF-8にすること。
-	return TRUE;
+	std::string html = "<!doctype html>\n<html lang=\"";
+	html += XgIsUserJapanese() ? "ja" : "en";
+	html += "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+		"<title>Crossword</title><link rel=\"stylesheet\" href=\"xwordgiver.css\">"
+		"<script defer src=\"xwordgiver.js\"></script></head><body><!-- XWordGiver-data-v1\n";
+	html += data + "-->\n";
+	html += "<h1>Crossword</h1><div class=\"text\">" + XgHtmlEscape(display.m_header) +
+		"</div><div class=\"grid-wrap\"><div class=\"grid\" style=\"--columns:" +
+		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">";
+	for (INT y = 0; y < board.Rows(); ++y) {
+		for (INT x = 0; x < board.Columns(); ++x) {
+			if (board.GetCell(x, y) == ZEN_BLACK) {
+				html += "<div class=\"cell block\" aria-hidden=\"true\"></div>";
+				continue;
+			}
+			const INT index = y * board.Columns() + x;
+			const INT number = numbers[index];
+			html += marked[index] ? "<div class=\"cell marked\">" : "<div class=\"cell\">";
+			if (number) html += "<span class=\"number\">" + std::to_string(number) + "</span>";
+			const WCHAR ch = display.m_bSolved && board.IsFull() ? ZEN_SPACE : board.GetCell(x, y);
+			const WCHAR answer = solution.GetCell(x, y);
+			html += "<input type=\"text\" autocomplete=\"off\" aria-label=\"Row " + std::to_string(y + 1) +
+				", column " + std::to_string(x + 1) + "\" data-x=\"" + std::to_string(x) +
+				"\" data-y=\"" + std::to_string(y) + "\" value=\"" +
+				(ch == ZEN_SPACE ? "" : XgHtmlEscape(MStringW(1, ch))) + "\" data-answer=\"" +
+				(display.m_bSolved ? XgHtmlEscape(MStringW(1, answer)) : "") + "\"></div>";
+		}
+	}
+	html += "</div></div>";
+	if (display.m_bSolved) {
+		html += "<p><button type=\"button\" id=\"check\">";
+		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
+		html += "</button></p>";
+	}
+	auto writeClues = [&](const char* title, const std::vector<MPlaceInfo>& places) {
+		html += std::string("<h2>") + title + "</h2><ol>";
+		for (const auto& place : places) {
+			auto it = display.m_word2clue.find(place.m_word);
+			html += "<li value=\"" + std::to_string(place.m_number) + "\">";
+			if (it != display.m_word2clue.end()) html += XgHtmlEscape(it->second);
+			html += "</li>";
+		}
+		html += "</ol>";
+	};
+	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"ヨコのカギ").c_str() : "Across", display.m_vHorzInfo);
+	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
+	html += "<div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div></body></html>\n";
+	const MStringW directory(filename, PathFindFileNameW(filename) - filename);
+	if (!WriteCrosswordStyleFile((directory + L"xwordgiver.css").c_str()) ||
+		!WriteCrosswordJSFile((directory + L"xwordgiver.js").c_str()))
+		return FALSE;
+	FILE* file = _wfopen(filename, L"wb");
+	if (!file)
+		return FALSE;
+	const BOOL written = fwrite(html.data(), 1, html.size(), file) == html.size();
+	return fclose(file) == 0 && written;
 }
