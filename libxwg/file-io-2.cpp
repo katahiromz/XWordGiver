@@ -1931,23 +1931,34 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	std::string html = "<!doctype html>\n<html lang=\"";
 	html += XgIsUserJapanese() ? "ja" : "en";
-	html += "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-		"<title>Crossword</title><link rel=\"stylesheet\" href=\"xwordgiver.css\">"
-		"<script defer src=\"xwordgiver.js\"></script></head><body><!-- XWordGiver-data-v1\n";
+	html += "\">\n";
+	html += "  <head>\n";
+	html += "    <meta charset=\"utf-8\">\n";
+	html += "    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n";
+	html += "    <title>Crossword</title>\n";
+	html += "    <link rel=\"stylesheet\" href=\"xwordgiver.css\">\n";
+	html += "    <script defer src=\"xwordgiver.js\"></script>\n";
+	html += "  </head>\n";
+	html += "  <body>\n";
+	html += "    <!-- XWordGiver-data-v1\n";
 	html += data + "-->\n";
-	html += "<pre hidden id=\"xwordgiver-board-text\">\n" + XgHtmlEscape(display.m_bSolved ? solutionText : boardText) +
-		"</pre><h1>Crossword</h1><div class=\"text\">" + XgHtmlEscape(display.m_header) +
-		"</div><div class=\"grid-wrap\"><div class=\"grid\" style=\"--columns:" +
-		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">";
+	html += "    <pre hidden id=\"xwordgiver-board-text\">\n";
+	html += XgHtmlEscape(display.m_bSolved ? solutionText : boardText);
+	html += "\n    </pre>\n";
+	html += "    <h1>Crossword</h1>\n";
+	html += "    <div class=\"text\">" + XgHtmlEscape(display.m_header) + "</div>\n";
+	html += "    <div class=\"grid-wrap\">\n";
+	html += "      <div class=\"grid\" style=\"--columns:" +
+		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">\n";
 	for (INT y = 0; y < board.Rows(); ++y) {
 		for (INT x = 0; x < board.Columns(); ++x) {
 			if (board.GetCell(x, y) == ZEN_BLACK) {
-				html += "<div class=\"cell block\" aria-hidden=\"true\"></div>";
+				html += "        <div class=\"cell block\" aria-hidden=\"true\"></div>\n";
 				continue;
 			}
 			const INT index = y * board.Columns() + x;
 			const INT number = numbers[index];
-			html += marked[index] ? "<div class=\"cell marked\">" : "<div class=\"cell\">";
+			html += marked[index] ? "        <div class=\"cell marked\">" : "        <div class=\"cell\">";
 			if (number) html += "<span class=\"number\">" + std::to_string(number) + "</span>";
 			const WCHAR ch = display.m_bSolved && board.IsFull() ? ZEN_SPACE : board.GetCell(x, y);
 			const WCHAR answer = solution.GetCell(x, y);
@@ -1955,28 +1966,32 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 				", column " + std::to_string(x + 1) + "\" data-x=\"" + std::to_string(x) +
 				"\" data-y=\"" + std::to_string(y) + "\" value=\"" +
 				(ch == ZEN_SPACE ? "" : XgHtmlEscape(MStringW(1, ch))) + "\" data-answer=\"" +
-				(display.m_bSolved ? XgHtmlEscape(MStringW(1, answer)) : "") + "\"></div>";
+				(display.m_bSolved ? XgHtmlEscape(MStringW(1, answer)) : "") + "\"></div>\n";
 		}
 	}
-	html += "</div></div>";
+	html += "      </div>\n";
+	html += "    </div>\n";
 	if (display.m_bSolved) {
-		html += "<p><button type=\"button\" id=\"check\">";
+		html += "    <p><button type=\"button\" id=\"check\">";
 		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
-		html += "</button></p>";
+		html += "</button></p>\n";
 	}
 	auto writeClues = [&](const char* title, const std::vector<MPlaceInfo>& places) {
-		html += std::string("<h2>") + title + "</h2><ol>";
+		html += "    <h2>" + std::string(title) + "</h2>\n";
+		html += "    <ol>\n";
 		for (const auto& place : places) {
 			auto it = display.m_word2clue.find(place.m_word);
-			html += "<li value=\"" + std::to_string(place.m_number) + "\">";
+			html += "      <li value=\"" + std::to_string(place.m_number) + "\">";
 			if (it != display.m_word2clue.end()) html += XgHtmlEscape(it->second);
-			html += "</li>";
+			html += "</li>\n";
 		}
-		html += "</ol>";
+		html += "    </ol>\n";
 	};
 	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"ヨコのカギ").c_str() : "Across", display.m_vHorzInfo);
 	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
-	html += "<div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div></body></html>\n";
+	html += "    <div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div>\n";
+	html += "  </body>\n";
+	html += "</html>\n";
 	const MStringW directory(filename, PathFindFileNameW(filename) - filename);
 	if (!XgWriteCrosswordStyleFile((directory + L"xwordgiver.css").c_str()) ||
 		!XgWriteCrosswordJSFile((directory + L"xwordgiver.js").c_str()))

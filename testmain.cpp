@@ -80,6 +80,9 @@ static void XgHtmlFileUnitTest() {
 	MStringW boardText;
 	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
 	XG_HTML_CHECK(html.find("<pre hidden id=\"xwordgiver-board-text\">") != html.npos);
+	XG_HTML_CHECK(html.find("\n  <head>\n") != html.npos);
+	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
+	XG_HTML_CHECK(html.find("\n      <div class=\"grid\"") != html.npos);
 	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	MBoardDisplay loaded;
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmlFile.c_str()));
