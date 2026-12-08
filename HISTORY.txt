@@ -424,12 +424,15 @@
     - Various other minor UI/UX improvements.
 - 2026-XX-YY ver.5.4.4
     - Added an "AI" button to the toolbar.
-    - Updated the section in the README regarding how to create a skeleton.
-    - Updated TechNote.txt.
-    - Enabled building using the XP toolset.
-    - Even faster.
+    - Revised the "Creating a skeleton" section in the README.
+    - Updated the technical document "TechNote.txt".
+    - Enabled builds using the XP toolset.
+    - Further improved performance.
     - Removed unused resource strings.
-    - Updated LICENSE.txt.
+    - Updated "LICENSE.txt".
+    - Added HTML import/export functionality.
+    - Modified the application to update the title bar when the answer is displayed.
+    - Corrected the filename of the README.
 
 # 開発履歴 (Japanese)
 
