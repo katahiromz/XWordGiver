@@ -1410,6 +1410,9 @@ BOOL XgLoadCrosswordFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (lstrcmpiW(dotext, L".xwd") == 0) {
 		return XgLoadXwdFile(display, filename);
 	}
+	if (lstrcmpiW(dotext, L".htm") == 0 || lstrcmpiW(dotext, L".html") == 0) {
+		return XgLoadHtmlFile(display, filename);
+	}
 #ifdef USE_JSON
 	if (lstrcmpiW(dotext, L".json") == 0 ||
 		lstrcmpiW(dotext, L".jso") == 0 ||
@@ -1430,6 +1433,9 @@ BOOL XgSaveCrosswordFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (lstrcmpiW(dotext, L".crp") == 0) {
 		return XgSaveCrpFile(display, filename);
 	}
+	if (lstrcmpiW(dotext, L".htm") == 0 || lstrcmpiW(dotext, L".html") == 0) {
+		return XgSaveHtmlFile(display, filename);
+	}
 #ifdef USE_JSON
 	if ((lstrcmpiW(dotext, L".json") == 0) ||
 		(lstrcmpiW(dotext, L".jso") == 0) ||
@@ -1447,6 +1453,8 @@ BOOL XgCanDotExtLoad(LPCWSTR dotext) {
 		   (lstrcmpiW(dotext, L".ecw") == 0) ||
 		   (lstrcmpiW(dotext, L".crp") == 0) ||
 		   (lstrcmpiW(dotext, L".crx") == 0) ||
+		   (lstrcmpiW(dotext, L".htm") == 0) ||
+		   (lstrcmpiW(dotext, L".html") == 0) ||
 #ifdef USE_JSON
 		   (lstrcmpiW(dotext, L".json") == 0) ||
 		   (lstrcmpiW(dotext, L".jso") == 0) ||
@@ -1464,7 +1472,9 @@ BOOL XgCanDotExtSave(LPCWSTR dotext) {
 		   (lstrcmpiW(dotext, L".xwj") == 0) ||
 #endif
 
-		   (lstrcmpiW(dotext, L".crp") == 0);
+		   (lstrcmpiW(dotext, L".crp") == 0) ||
+		   (lstrcmpiW(dotext, L".htm") == 0) ||
+		   (lstrcmpiW(dotext, L".html") == 0);
 }
 
 // 最近使ったファイルのリストを更新。
@@ -1482,4 +1492,43 @@ void XgUpdateRecentlyUsed(MStringListW& mru_list, LPCWSTR text, size_t max_mru_i
 		new_list.resize(max_mru_items);
 
 	mru_list = std::move(new_list);
+}
+
+// XgSaveHtmlFileで保存されたクロスワードをHTMLから読み込む。
+BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
+	// TODO: コメントの生データを使ってクロスワードデータを読み込む(XgBoardFromTextを使うこと)。
+	return TRUE;
+}
+
+// XgSaveHtmlFileで保存するクロスワードの xwordgiver.css ファイルを書き込む。
+static BOOL WriteCrosswordStyleFile(LPCWSTR filename) {
+	// TODO:
+	return TRUE;
+}
+
+// XgSaveHtmlFileで保存するクロスワードの xwordgiver.js ファイルを書き込む。
+static BOOL WriteCrosswordJSFile(LPCWSTR filename) {
+	// TODO:
+	return TRUE;
+}
+
+// クロスワードをHTMLに保存する。
+BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
+	WCHAR css_file[MAX_PATH];
+	StringCchCopyW(css_file, _countof(css_file), filename);
+	PathRemoveFileSpecW(css_file);
+	PathAppendW(css_file, L"xwordgiver.css");
+	WriteCrosswordStyleFile(css_file);
+
+	WCHAR js_file[MAX_PATH];
+	StringCchCopyW(js_file, _countof(js_file), filename);
+	PathRemoveFileSpecW(js_file);
+	PathAppendW(js_file, L"xwordgiver.js");
+	WriteCrosswordJSFile(js_file);
+
+	// TODO: コメントに生データを埋め込む(XgTextFromBoardを使うこと)。
+	// TODO: スマホ、タブレット、PCで普通に遊べるようにすること。
+	// TODO: 答え合わせ機能を付けること。間違ったマスは薄い赤色にする。
+	// TODO: エンコーディングはUTF-8にすること。
+	return TRUE;
 }
