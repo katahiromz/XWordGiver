@@ -86,15 +86,21 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("<div class=\"header\">\n      <h1>Crossword</h1>") != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"board\">\n      <div class=\"grid-wrap\">\n        <div class=\"grid\"") != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"answer\">\n      <p><button type=\"button\" id=\"check\">") != html.npos);
+	XG_HTML_CHECK(html.find("<p id=\"check-result\" role=\"status\" hidden>") != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"clues\">\n      <div class=\"clues-across\">") != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"clues-down\">\n        <h2>") != html.npos);
 	XG_HTML_CHECK(html.find("\"><div class=\"clue\">&lt;script&gt; &amp; &quot;clue&quot;</div></li>") != html.npos);
 	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	XG_HTML_CHECK(html.find("<span class=\"mark-order\">A</span>") != html.npos);
 	XG_HTML_CHECK(html.find("<span class=\"mark-order\">B</span>") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"cell marked\">") != html.npos);
 	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"") != html.npos);
 	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"" + Utf8FromWide(L"\u30a8\u30a6") + "\"") != html.npos);
-	XG_HTML_CHECK(html.find("watchInput(markWord)") != html.npos);
+	MStringA css, script;
+	XG_HTML_CHECK(XgReadFileAll((dir + L"xwordgiver.css").c_str(), css));
+	XG_HTML_CHECK(css.find(".marked::after") != css.npos);
+	XG_HTML_CHECK(XgReadFileAll((dir + L"xwordgiver.js").c_str(), script));
+	XG_HTML_CHECK(script.find("watchInput(markWord)") != script.npos);
 	MBoardDisplay loaded;
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmlFile.c_str()));
 	XG_HTML_CHECK(loaded.m_board == source.m_board && loaded.m_solution == source.m_solution);
@@ -143,7 +149,6 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(!XgSaveHtmlFile(source, (dir + L"missing\\test.html").c_str()));
 	XG_HTML_CHECK(XgWriteFileAll((dir + L"xwordgiver.css").c_str(), "unrelated"));
 	XG_HTML_CHECK(!XgSaveHtmlFile(source, htmlFile.c_str()));
-	MStringA css;
 	XG_HTML_CHECK(XgReadFileAll((dir + L"xwordgiver.css").c_str(), css) && css == "unrelated");
 
 	XG_HTML_CHECK(DeleteFileW(htmlFile.c_str()));
