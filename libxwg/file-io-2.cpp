@@ -1749,11 +1749,11 @@ static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
 	return CloseHandle(file) && ok;
 }
 
-static BOOL WriteCrosswordStyleFile(LPCWSTR filename) {
+static BOOL XgWriteCrosswordStyleFile(LPCWSTR filename) {
 	return XgWriteHtmlResource(filename, xg_html_style);
 }
 
-static BOOL WriteCrosswordJSFile(LPCWSTR filename) {
+static BOOL XgWriteCrosswordJSFile(LPCWSTR filename) {
 	return XgWriteHtmlResource(filename, xg_html_script);
 }
 
@@ -1854,8 +1854,8 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
 	html += "<div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div></body></html>\n";
 	const MStringW directory(filename, PathFindFileNameW(filename) - filename);
-	if (!WriteCrosswordStyleFile((directory + L"xwordgiver.css").c_str()) ||
-		!WriteCrosswordJSFile((directory + L"xwordgiver.js").c_str()))
+	if (!XgWriteCrosswordStyleFile((directory + L"xwordgiver.css").c_str()) ||
+		!XgWriteCrosswordJSFile((directory + L"xwordgiver.js").c_str()))
 		return FALSE;
 	FILE* file = _wfopen(filename, L"wb");
 	if (!file)
