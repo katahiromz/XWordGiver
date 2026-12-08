@@ -68,6 +68,7 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(XgDoNumbering(source.m_solution, source.m_vHorzInfo, source.m_vVertInfo));
 	source.m_word2clue[source.m_vHorzInfo[0].m_word] = L"<script> & \"clue\"";
 	source.m_vMarks.emplace_back(1, 1);
+	source.m_vMarks.emplace_back(0, 1);
 	source.m_nViewMode = XG_VIEW_SKELETON;
 	XgMakeItNumCro(source);
 	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmlFile.c_str()));
@@ -84,6 +85,11 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
 	XG_HTML_CHECK(html.find("\n      <div class=\"grid\"") != html.npos);
 	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
+	XG_HTML_CHECK(html.find("<span class=\"mark-order\">A</span>") != html.npos);
+	XG_HTML_CHECK(html.find("<span class=\"mark-order\">B</span>") != html.npos);
+	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"") != html.npos);
+	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"" + Utf8FromWide(L"\u30a8\u30a6") + "\"") != html.npos);
+	XG_HTML_CHECK(html.find("watchInput(markWord)") != html.npos);
 	MBoardDisplay loaded;
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmlFile.c_str()));
 	XG_HTML_CHECK(loaded.m_board == source.m_board && loaded.m_solution == source.m_solution);
@@ -91,7 +97,8 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(loaded.m_word2clue == source.m_word2clue);
 	XG_HTML_CHECK(loaded.m_vHorzInfo.size() == source.m_vHorzInfo.size());
 	XG_HTML_CHECK(loaded.m_vVertInfo.size() == source.m_vVertInfo.size());
-	XG_HTML_CHECK(loaded.m_vMarks.size() == 1 && loaded.m_vMarks[0].m_j == 1 && loaded.m_vMarks[0].m_i == 1);
+	XG_HTML_CHECK(loaded.m_vMarks.size() == 2 && loaded.m_vMarks[0].m_j == 1 && loaded.m_vMarks[0].m_i == 1 &&
+		loaded.m_vMarks[1].m_j == 0 && loaded.m_vMarks[1].m_i == 1);
 	XG_HTML_CHECK(loaded.m_nViewMode == source.m_nViewMode && loaded.m_mapNumCro1 == source.m_mapNumCro1);
 
 	source.m_board = source.m_solution;

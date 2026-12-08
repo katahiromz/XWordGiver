@@ -1750,6 +1750,15 @@ body {
 	pointer-events: none;
 }
 
+.mark-order {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	font-size: .65em;
+	z-index: 1;
+	pointer-events: none;
+}
+
 .cell input {
 	width: 100%;
 	height: 100%;
@@ -1767,6 +1776,14 @@ body {
 }
 
 .cell input.wrong {
+	background: #ffd6d6;
+}
+
+.mark-word input {
+	font-size: 1.1em;
+}
+
+.mark-word input.wrong {
 	background: #ffd6d6;
 }
 
@@ -1809,12 +1826,16 @@ function update(c) {
 		checking && normalize(c.value) !== normalize(c.dataset.answer));
 }
 
-cells.forEach(c => {
+function watchInput(c) {
 	c.addEventListener('input', e => {
 		if (!e.isComposing)
 			update(c);
 	});
 	c.addEventListener('compositionend', () => update(c));
+}
+
+cells.forEach(c => {
+	watchInput(c);
 	c.addEventListener('keydown', e => {
 		let dx = 0;
 		let dy = 0;
@@ -1840,11 +1861,17 @@ cells.forEach(c => {
 	});
 });
 
+const markWord = document.getElementById('mark-word');
+if (markWord)
+	watchInput(markWord);
+
 const check = document.getElementById('check');
 if (check) {
 	check.addEventListener('click', () => {
 		checking = true;
 		cells.forEach(update);
+		if (markWord)
+			update(markWord);
 	});
 }
 )XGHTML";
@@ -1913,6 +1940,32 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		if (mark.m_j >= 0 && mark.m_j < board.Columns() && mark.m_i >= 0 && mark.m_i < board.Rows())
 			marked[mark.m_i * board.Columns() + mark.m_j] = true;
 	}
+	std::vector<INT> markOrder(board.Count(), 0);
+	MStringW markWord;
+	BOOL hasMarkWord = !display.m_vMarks.empty();
+	INT markNumber = 0;
+	for (const auto& mark : display.m_vMarks) {
+		if (mark.m_j < 0 || mark.m_j >= board.Columns() ||
+			mark.m_i < 0 || mark.m_i >= board.Rows()) {
+			hasMarkWord = FALSE;
+			continue;
+		}
+		const INT index = mark.m_i * board.Columns() + mark.m_j;
+		markOrder[index] = ++markNumber;
+		const WCHAR ch = solution.GetCell(mark.m_j, mark.m_i);
+		if (ch == ZEN_SPACE || ch == ZEN_BLACK)
+			hasMarkWord = FALSE;
+		markWord += ch;
+	}
+	auto alphabeticLabel = [](size_t ordinal) {
+		std::string label;
+		while (ordinal) {
+			--ordinal;
+			label.insert(label.begin(), char('A' + ordinal % 26));
+			ordinal /= 26;
+		}
+		return label;
+	};
 	std::string data = std::to_string(board.Rules()) + ' ' + std::to_string(!!display.m_bSolved) +
 		' ' + std::to_string(INT(display.m_nViewMode)) + ' ' + std::to_string(!!display.m_bNumCroMode) +
 		'\n' + XgHtmlEncodeData(boardText) + '\n' + XgHtmlEncodeData(solutionText) + '\n' +
@@ -1960,6 +2013,8 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 			const INT number = numbers[index];
 			html += marked[index] ? "        <div class=\"cell marked\">" : "        <div class=\"cell\">";
 			if (number) html += "<span class=\"number\">" + std::to_string(number) + "</span>";
+			if (markOrder[index])
+				html += "<span class=\"mark-order\">" + alphabeticLabel(size_t(markOrder[index])) + "</span>";
 			const WCHAR ch = display.m_bSolved && board.IsFull() ? ZEN_SPACE : board.GetCell(x, y);
 			const WCHAR answer = solution.GetCell(x, y);
 			html += "<input type=\"text\" autocomplete=\"off\" aria-label=\"Row " + std::to_string(y + 1) +
@@ -1975,6 +2030,12 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		html += "    <p><button type=\"button\" id=\"check\">";
 		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
 		html += "</button></p>\n";
+		if (hasMarkWord) {
+			html += "    <p class=\"mark-word\"><label for=\"mark-word\">";
+			html += XgIsUserJapanese() ? XgHtmlEscape(L"二重マス単語") : "Double-frame word";
+			html += "</label> <input type=\"text\" autocomplete=\"off\" id=\"mark-word\" data-answer=\"" +
+				XgHtmlEscape(markWord) + "\"></p>\n";
+		}
 	}
 	auto writeClues = [&](const char* title, const std::vector<MPlaceInfo>& places) {
 		html += "    <h2>" + std::string(title) + "</h2>\n";
