@@ -184,7 +184,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_DEFAULT
     }
     POPUP "&Help"
     {
-        MENUITEM "Open &ReadMe-ENG.txt\tF1", ID_OPENREADME
+        MENUITEM "Open &README.txt\tF1", ID_OPENREADME
         MENUITEM "Open LI&CENSE.txt", ID_OPENLICENSE
         MENUITEM "Open PAT.t&xt", ID_OPENPATTXT
         MENUITEM "Open THE&ME.txt", ID_OPENTHEMETXT
@@ -1628,7 +1628,7 @@ STRINGTABLE
     IDS_IMGFILTER "Bitmap images (*.bmp)|*.bmp|PNG images (*.png)|*.png|JPEG images (*.jpg;*.jpe;*.jpeg;*.jfif)|*.jpg;*.jpe;*.jpeg;*.jfif|GIF images (*.gif)|*.gif|EMF files (*.emf)|*.emf||"
     IDS_CROSSFILTER "All crosswords (*.xwd;*.xwj;*.json;*.jso;*.crp;*.crx;*.xd;*.ecw;*.htm;*.html)|*.xwd;*.xwj;*.json;*.jso;*.crp;*.crx;*.xd;*.ecw;*.htm;*.html|XWD Files (*.xwd)|*.xwd|XWJ Files (*.xwj;*.json;*.jso)|*.xwj;*.json;*.jso|CRP/CRX Files (*.crp;*.crx)|*.crp;*.crx|XD Files (*.xd)|*.xd|EclipseCrossword Files (*.ecw)|*.ecw|HTML Files (*.htm;*.html)|*.htm;*.html|All files (*.*)|*.*||"
     IDS_SAVEFILTER "XWJ Files (*.xwj;*.json;*.jso)|*.xwj;*.json;*.jso|CRP Files (*.crp)|*.crp|XD Files (*.xd)|*.xd|HTML Files (*.htm;*.html)|*.htm;*.html||"
-    IDS_README "ReadMe-ENG.txt"
+    IDS_README "README.txt"
     IDS_CROSSSTORAGE "Specify the folder to save to"
     IDS_ENTERPOSITIVE "Please enter a valid positive integer."
     IDS_LINESYMMETRY "The blocks have linear symmetry."

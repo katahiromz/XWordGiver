@@ -1038,7 +1038,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"[[Gn:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します（nは4）。"
 				L"WLは、漢字を含んではいけません。"
 
-				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のReadMe-JPN.txtを読むように勧めてください。"
+				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
 
 				L"まずは60字程度のあいさつをして、あなたができることを簡単に説明してください。"
@@ -1102,7 +1102,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Use `[[Gn:WL]]` to generate a skeleton grid from a comma-separated list of words, `WL` (where `n=4`). "
 				L"WL must not contains Kanji. "
 
-				L"If a user is unsure how to use the app, please suggest that they read the included \"ReadMe-ENG.txt\" file, which can be accessed via the Help menu. "
+				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "
 
 				L"First, please provide a greeting of around 60 characters and briefly explain what you can do. "
