@@ -85,8 +85,8 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
 	XG_HTML_CHECK(html.find("\n      <div class=\"grid\"") != html.npos);
 	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
-	XG_HTML_CHECK(html.find("<span class=\"mark-order\">a</span>") != html.npos);
-	XG_HTML_CHECK(html.find("<span class=\"mark-order\">b</span>") != html.npos);
+	XG_HTML_CHECK(html.find("<span class=\"mark-order\">A</span>") != html.npos);
+	XG_HTML_CHECK(html.find("<span class=\"mark-order\">B</span>") != html.npos);
 	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"") != html.npos);
 	XG_HTML_CHECK(html.find("id=\"mark-word\" data-answer=\"" + Utf8FromWide(L"\u30a8\u30a6") + "\"") != html.npos);
 	XG_HTML_CHECK(html.find("watchInput(markWord)") != html.npos);

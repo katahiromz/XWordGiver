@@ -1961,7 +1961,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		std::string label;
 		while (ordinal) {
 			--ordinal;
-			label.insert(label.begin(), char('a' + ordinal % 26));
+			label.insert(label.begin(), char('A' + ordinal % 26));
 			ordinal /= 26;
 		}
 		return label;
