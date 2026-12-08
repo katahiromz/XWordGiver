@@ -77,6 +77,10 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("&lt;script&gt; &amp; &quot;clue&quot;") != html.npos);
 	XG_HTML_CHECK(html.find("href=\"xwordgiver.css\"") != html.npos);
 	XG_HTML_CHECK(html.find("src=\"xwordgiver.js\"") != html.npos);
+	MStringW boardText;
+	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
+	XG_HTML_CHECK(html.find("<pre hidden id=\"xwordgiver-board-text\">") != html.npos);
+	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	MBoardDisplay loaded;
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmlFile.c_str()));
 	XG_HTML_CHECK(loaded.m_board == source.m_board && loaded.m_solution == source.m_solution);
