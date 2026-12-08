@@ -65,6 +65,8 @@ Selecting "Delete clues and unlock board" from the "Solution" menu will unlock t
 
 Saved HTML puzzles can be played and checked in a browser. Distribute `xwordgiver.css` and `xwordgiver.js` from the same folder with the HTML file. HTML files saved by this application can be reopened; their solutions are included in the HTML and are not secret.
 
+Entering text advances through the white cells, wrapping around the grid. The arrow keys choose horizontal or vertical input; multi-character input fills consecutive cells. To use the latest behavior, overwrite `xwordgiver.js` when saving.
+
 Remove the inner border of marked cells with `.marked::after { border: none; }` in the CSS.
 Answer checking displays a congratulations message when all grid cells and the marked-word answer, if present, are correct.
 

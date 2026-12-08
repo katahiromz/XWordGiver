@@ -1841,6 +1841,31 @@ function normalize(s) {
 }
 
 let checking = false;
+let vertical = false;
+
+function orderedCells() {
+	return vertical ? [...cells].sort((a, b) =>
+		+a.dataset.x - +b.dataset.x || +a.dataset.y - +b.dataset.y) : cells;
+}
+
+function feed(c) {
+	const chars = Array.from(normalize(c.value));
+	if (!chars.length)
+		return;
+	const ordered = orderedCells();
+	const start = ordered.indexOf(c);
+	const count = Math.min(chars.length, ordered.length);
+	for (let i = 0; i < count; ++i) {
+		const cell = ordered[(start + i) % ordered.length];
+		cell.value = i === count - 1 ? chars.slice(i).join('') : chars[i];
+		update(cell);
+	}
+	if (document.activeElement === c && chars.length <= ordered.length) {
+		const next = ordered[(start + count) % ordered.length];
+		next.focus();
+		next.select();
+	}
+}
 
 function updateResult() {
 	if (result)
@@ -1858,21 +1883,43 @@ function update(c) {
 }
 
 function watchInput(c) {
+	let compositionValue;
+	let committedValue;
+	c.addEventListener('compositionstart', () => {
+		compositionValue = c.value;
+		committedValue = undefined;
+	});
 	c.addEventListener('input', e => {
 		if (!e.isComposing) {
+			if (committedValue !== undefined &&
+				(e.inputType === 'insertCompositionText' || e.inputType === 'insertFromComposition') &&
+				c.value === committedValue) {
+				committedValue = undefined;
+				return;
+			}
+			committedValue = undefined;
 			update(c);
+			if (c !== markWord && !(e.inputType || '').startsWith('delete'))
+				feed(c);
 			updateResult();
 		}
 	});
-	c.addEventListener('compositionend', () => {
+	c.addEventListener('compositionend', e => {
 		update(c);
+		if (c !== markWord && !(e.data === '' && c.value === normalize(compositionValue || '')))
+			feed(c);
+		committedValue = c.value;
+		compositionValue = undefined;
 		updateResult();
 	});
 }
 
 cells.forEach(c => {
 	watchInput(c);
+	c.addEventListener('click', () => c.select());
 	c.addEventListener('keydown', e => {
+		if (e.isComposing || e.keyCode === 229)
+			return;
 		let dx = 0;
 		let dy = 0;
 		if (e.key === 'ArrowRight')
@@ -1886,6 +1933,7 @@ cells.forEach(c => {
 		else
 			return;
 
+		vertical = dy !== 0;
 		const next = cells.find(n =>
 			+n.dataset.x === +c.dataset.x + dx &&
 			+n.dataset.y === +c.dataset.y + dy);

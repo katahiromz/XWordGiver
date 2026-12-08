@@ -24,18 +24,24 @@ function element(value = '', answer = '') {
 	};
 }
 
-function setup(answers, markAnswer) {
+function setup(answers, markAnswer, positions = answers.map((_, x) => [x, 0])) {
 	const cells = answers.map(answer => element('', answer));
-	cells.forEach(cell => { cell.parentElement = element(); });
 	const markWord = markAnswer === undefined ? null : element('', markAnswer);
 	const result = element();
 	const check = element();
 	const document = {
+		activeElement: null,
 		querySelectorAll: () => cells,
 		getElementById: id => ({ 'mark-word': markWord, 'check-result': result, check })[id],
 	};
+	cells.forEach((cell, i) => {
+		cell.parentElement = element();
+		[cell.dataset.x, cell.dataset.y] = positions[i];
+		cell.focus = () => { document.activeElement = cell; };
+		cell.select = () => { cell.selected = true; };
+	});
 	vm.runInNewContext(script, { document });
-	return { cells, markWord, result, check };
+	return { cells, markWord, result, check, document };
 }
 
 test('checking requires both the grid and the marked word, and follows edits', () => {
@@ -82,4 +88,78 @@ test('an empty grid is not reported as solved', () => {
 	const { result, check } = setup([], undefined);
 	check.fire('click');
 	assert.equal(result.hidden, true);
+});
+
+test('input advances across cells, skipping blocks and wrapping', () => {
+	const { cells, document } = setup(['A', 'B', 'C'], undefined, [[0, 0], [2, 0], [0, 1]]);
+	cells[0].focus();
+	cells[0].fire('click');
+	assert.equal(cells[0].selected, true);
+	cells[0].value = 'a';
+	cells[0].fire('input', { inputType: 'insertText' });
+	assert.equal(cells[0].value, 'A');
+	assert.equal(document.activeElement, cells[1]);
+	assert.equal(cells[1].selected, true);
+	cells[2].focus();
+	cells[2].value = 'c';
+	cells[2].fire('input', { inputType: 'insertText' });
+	assert.equal(document.activeElement, cells[0]);
+	cells[0].value = '';
+	cells[0].fire('input', { inputType: 'deleteContentBackward' });
+	assert.equal(document.activeElement, cells[0]);
+});
+
+test('arrow keys select the feed direction without interfering with IME', () => {
+	const { cells, document } = setup(['A', 'B', 'C', 'D'], undefined,
+		[[0, 0], [1, 0], [0, 1], [1, 1]]);
+	cells[0].focus();
+	let prevented = false;
+	cells[0].fire('keydown', { key: 'ArrowDown', preventDefault() { prevented = true; } });
+	assert.equal(prevented, true);
+	assert.equal(document.activeElement, cells[2]);
+	cells[2].value = 'a';
+	cells[2].fire('input', { inputType: 'insertText' });
+	assert.equal(document.activeElement, cells[1]);
+	cells[1].fire('keydown', { key: 'ArrowRight', isComposing: true });
+	cells[1].value = 'b';
+	cells[1].fire('input', { inputType: 'insertText' });
+	assert.equal(document.activeElement, cells[3]);
+});
+
+test('IME commits and pasted text fill successive cells only once', () => {
+	const { cells, document, check, result } = setup(['ア', 'イ', 'ウ'], undefined);
+	cells[0].focus();
+	cells[0].fire('compositionstart');
+	cells[0].value = 'あい';
+	cells[0].fire('input', { isComposing: true, inputType: 'insertCompositionText' });
+	assert.equal(document.activeElement, cells[0]);
+	cells[0].fire('compositionend', { data: 'あい' });
+	assert.deepEqual(cells.map(c => c.value), ['ア', 'イ', '']);
+	assert.equal(document.activeElement, cells[2]);
+	cells[0].fire('input', { inputType: 'insertCompositionText' });
+	assert.deepEqual(cells.map(c => c.value), ['ア', 'イ', '']);
+	cells[2].value = 'う';
+	cells[2].fire('input', { inputType: 'insertFromPaste' });
+	check.fire('click');
+	assert.equal(result.hidden, false);
+});
+
+test('cancelled composition and marked-word input do not move focus', () => {
+	const { cells, markWord, document } = setup(['A', 'B'], 'AB');
+	cells[0].focus();
+	cells[0].fire('compositionstart');
+	cells[0].fire('compositionend', { data: '' });
+	assert.equal(document.activeElement, cells[0]);
+	markWord.value = 'ab';
+	markWord.fire('input', { inputType: 'insertText' });
+	assert.equal(markWord.value, 'AB');
+	assert.equal(document.activeElement, cells[0]);
+});
+
+test('overflow is retained rather than discarded', () => {
+	const { cells } = setup(['A', 'B'], undefined);
+	cells[0].focus();
+	cells[0].value = 'abcd';
+	cells[0].fire('input', { inputType: 'insertFromPaste' });
+	assert.deepEqual(cells.map(c => c.value), ['A', 'BCD']);
 });
