@@ -1738,14 +1738,10 @@ static const char xg_html_script[] =
 	"const check=document.getElementById('check');if(check)check.addEventListener('click',()=>"
 	"cells.forEach(c=>c.classList.toggle('wrong',norm(c.value)!==norm(c.dataset.answer))));\n";
 
-// Do not overwrite an unrelated file with the shared resource name.
 static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
 	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (file == INVALID_HANDLE_VALUE) {
-		if (GetLastError() != ERROR_FILE_EXISTS)
-			return FALSE;
-		MStringA existing;
-		return XgReadFileAll(filename, existing) && existing == content;
+		return (GetLastError() == ERROR_FILE_EXISTS);
 	}
 	const DWORD size = DWORD(strlen(content));
 	DWORD written = 0;
