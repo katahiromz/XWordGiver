@@ -1747,15 +1747,23 @@ body {
 	top: 0;
 	left: 2px;
 	font-size: .65em;
+	line-height: 1;
+	z-index: 2;
 	pointer-events: none;
+}
+
+.marked .number {
+	top: 5px;
+	left: 5px;
 }
 
 .mark-order {
 	position: absolute;
-	right: 2px;
-	bottom: 0;
+	right: 5px;
+	bottom: 5px;
 	font-size: .65em;
-	z-index: 1;
+	line-height: 1;
+	z-index: 2;
 	pointer-events: none;
 }
 
@@ -1787,7 +1795,13 @@ body {
 	background: #ffd6d6;
 }
 
-.marked {
+.marked::after {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border: 1px solid;
+	z-index: 1;
+	pointer-events: none;
 }
 
 .text {
@@ -1797,6 +1811,8 @@ body {
 
 static const char xg_html_script[] = R"XGHTML(
 const cells = [...document.querySelectorAll('.cell input')];
+const markWord = document.getElementById('mark-word');
+const result = document.getElementById('check-result');
 
 function normalize(s) {
 	return s.normalize('NFKC')
@@ -1820,6 +1836,13 @@ function normalize(s) {
 
 let checking = false;
 
+function updateResult() {
+	if (result)
+		result.hidden = !checking || !cells.length ||
+			cells.some(c => normalize(c.value) !== normalize(c.dataset.answer)) ||
+			(markWord !== null && normalize(markWord.value) !== normalize(markWord.dataset.answer));
+}
+
 function update(c) {
 	c.value = normalize(c.value);
 	c.classList.toggle('wrong',
@@ -1828,10 +1851,15 @@ function update(c) {
 
 function watchInput(c) {
 	c.addEventListener('input', e => {
-		if (!e.isComposing)
+		if (!e.isComposing) {
 			update(c);
+			updateResult();
+		}
 	});
-	c.addEventListener('compositionend', () => update(c));
+	c.addEventListener('compositionend', () => {
+		update(c);
+		updateResult();
+	});
 }
 
 cells.forEach(c => {
@@ -1861,7 +1889,6 @@ cells.forEach(c => {
 	});
 });
 
-const markWord = document.getElementById('mark-word');
 if (markWord)
 	watchInput(markWord);
 
@@ -1872,6 +1899,7 @@ if (check) {
 		cells.forEach(update);
 		if (markWord)
 			update(markWord);
+		updateResult();
 	});
 }
 )XGHTML";
@@ -2035,6 +2063,9 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		html += "      <p><button type=\"button\" id=\"check\">";
 		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
 		html += "</button></p>\n";
+		html += "      <p id=\"check-result\" role=\"status\" hidden>";
+		html += XgIsUserJapanese() ? XgHtmlEscape(L"おめでとうございます！") : "Congratulations!";
+		html += "</p>\n";
 		if (hasMarkWord) {
 			html += "      <p class=\"mark-word\"><label for=\"mark-word\">";
 			html += XgIsUserJapanese() ? XgHtmlEscape(L"答え") : "Answer";
