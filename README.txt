@@ -75,8 +75,9 @@ CSS selectors for the generated sections are `.header`, `.board`, `.clues` (all 
 ### About Theme Tags
 
 For dictionaries that include tag information, theme tags are available via the "Dictionary" menu.
-You can use them to exclude words that are out of season or to prioritize words that align with a specific theme.
-Theme tags are reset whenever you create a new dictionary or change the selected dictionary.
+You can exclude words that are out of season or prioritize words that align with a specific theme.
+The "Preset" feature allows you to configure both priority and exclusion tags at once.
+Theme tags are reset whenever you create a new dictionary or switch to a different one.
 
 ### LOOKS Information
 
