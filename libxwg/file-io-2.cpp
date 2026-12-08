@@ -2000,7 +2000,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	html += "\n    </pre>\n";
 	html += "    <div class=\"header\">\n";
 	html += "      <h1>Crossword</h1>\n";
-	html += "      <div class=\"text\">" + XgHtmlEscape(display.m_header) + "</div>\n";
+	html += "      <div class=\"text\">Let's play!</div>\n";
 	html += "    </div>\n";
 	html += "    <div class=\"board\">\n";
 	html += "      <div class=\"grid-wrap\">\n";
@@ -2060,7 +2060,6 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	writeClues("clues-across", XgIsUserJapanese() ? XgHtmlEscape(L"ヨコのカギ").c_str() : "Across", display.m_vHorzInfo);
 	writeClues("clues-down", XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
 	html += "    </div>\n";
-	html += "    <div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div>\n";
 	html += "  </body>\n";
 	html += "</html>\n";
 	const MStringW directory(filename, PathFindFileNameW(filename) - filename);
