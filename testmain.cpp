@@ -83,7 +83,12 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("<pre hidden id=\"xwordgiver-board-text\">") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <head>\n") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
-	XG_HTML_CHECK(html.find("\n      <div class=\"grid\"") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"header\">\n      <h1>Crossword</h1>") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"board\">\n      <div class=\"grid-wrap\">\n        <div class=\"grid\"") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"answer\">\n      <p><button type=\"button\" id=\"check\">") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"clues\">\n      <div class=\"clues-across\">") != html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"clues-down\">\n        <h2>") != html.npos);
+	XG_HTML_CHECK(html.find("\"><div class=\"clue\">&lt;script&gt; &amp; &quot;clue&quot;</div></li>") != html.npos);
 	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	XG_HTML_CHECK(html.find("<span class=\"mark-order\">A</span>") != html.npos);
 	XG_HTML_CHECK(html.find("<span class=\"mark-order\">B</span>") != html.npos);
@@ -117,6 +122,10 @@ static void XgHtmlFileUnitTest() {
 	source.m_board.SetCell(1, 1, ZEN_BLACK);
 	const MStringW htmFile = dir + L"test.htm";
 	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmFile.c_str()));
+	XG_HTML_CHECK(XgReadFileAll(htmFile.c_str(), html));
+	XG_HTML_CHECK(html.find("<div class=\"answer\">") == html.npos);
+	XG_HTML_CHECK(html.find("<div class=\"clues-across\">") != html.npos &&
+		html.find("<div class=\"clues-down\">") != html.npos);
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmFile.c_str()));
 	XG_HTML_CHECK(!loaded.m_bSolved && loaded.m_board == source.m_board);
 	XG_HTML_CHECK(XgSaveHtmlFile(source, htmlFile.c_str()));

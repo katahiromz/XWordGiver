@@ -1998,20 +1998,23 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	html += "    <pre hidden id=\"xwordgiver-board-text\">\n";
 	html += XgHtmlEscape(display.m_bSolved ? solutionText : boardText);
 	html += "\n    </pre>\n";
-	html += "    <h1>Crossword</h1>\n";
-	html += "    <div class=\"text\">" + XgHtmlEscape(display.m_header) + "</div>\n";
-	html += "    <div class=\"grid-wrap\">\n";
-	html += "      <div class=\"grid\" style=\"--columns:" +
+	html += "    <div class=\"header\">\n";
+	html += "      <h1>Crossword</h1>\n";
+	html += "      <div class=\"text\">" + XgHtmlEscape(display.m_header) + "</div>\n";
+	html += "    </div>\n";
+	html += "    <div class=\"board\">\n";
+	html += "      <div class=\"grid-wrap\">\n";
+	html += "        <div class=\"grid\" style=\"--columns:" +
 		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">\n";
 	for (INT y = 0; y < board.Rows(); ++y) {
 		for (INT x = 0; x < board.Columns(); ++x) {
 			if (board.GetCell(x, y) == ZEN_BLACK) {
-				html += "        <div class=\"cell block\" aria-hidden=\"true\"></div>\n";
+				html += "          <div class=\"cell block\" aria-hidden=\"true\"></div>\n";
 				continue;
 			}
 			const INT index = y * board.Columns() + x;
 			const INT number = numbers[index];
-			html += marked[index] ? "        <div class=\"cell marked\">" : "        <div class=\"cell\">";
+			html += marked[index] ? "          <div class=\"cell marked\">" : "          <div class=\"cell\">";
 			if (number) html += "<span class=\"number\">" + std::to_string(number) + "</span>";
 			if (markOrder[index])
 				html += "<span class=\"mark-order\">" + alphabeticLabel(size_t(markOrder[index])) + "</span>";
@@ -2024,32 +2027,39 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 				(display.m_bSolved ? XgHtmlEscape(MStringW(1, answer)) : "") + "\"></div>\n";
 		}
 	}
+	html += "        </div>\n";
 	html += "      </div>\n";
 	html += "    </div>\n";
 	if (display.m_bSolved) {
-		html += "    <p><button type=\"button\" id=\"check\">";
+		html += "    <div class=\"answer\">\n";
+		html += "      <p><button type=\"button\" id=\"check\">";
 		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
 		html += "</button></p>\n";
 		if (hasMarkWord) {
-			html += "    <p class=\"mark-word\"><label for=\"mark-word\">";
+			html += "      <p class=\"mark-word\"><label for=\"mark-word\">";
 			html += XgIsUserJapanese() ? XgHtmlEscape(L"二重マス単語") : "Double-frame word";
 			html += "</label> <input type=\"text\" autocomplete=\"off\" id=\"mark-word\" data-answer=\"" +
 				XgHtmlEscape(markWord) + "\"></p>\n";
 		}
+		html += "    </div>\n";
 	}
-	auto writeClues = [&](const char* title, const std::vector<MPlaceInfo>& places) {
-		html += "    <h2>" + std::string(title) + "</h2>\n";
-		html += "    <ol>\n";
+	auto writeClues = [&](const char* cssClass, const char* title, const std::vector<MPlaceInfo>& places) {
+		html += "      <div class=\"" + std::string(cssClass) + "\">\n";
+		html += "        <h2>" + std::string(title) + "</h2>\n";
+		html += "        <ol>\n";
 		for (const auto& place : places) {
 			auto it = display.m_word2clue.find(place.m_word);
-			html += "      <li value=\"" + std::to_string(place.m_number) + "\">";
+			html += "          <li value=\"" + std::to_string(place.m_number) + "\"><div class=\"clue\">";
 			if (it != display.m_word2clue.end()) html += XgHtmlEscape(it->second);
-			html += "</li>\n";
+			html += "</div></li>\n";
 		}
-		html += "    </ol>\n";
+		html += "        </ol>\n";
+		html += "      </div>\n";
 	};
-	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"ヨコのカギ").c_str() : "Across", display.m_vHorzInfo);
-	writeClues(XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
+	html += "    <div class=\"clues\">\n";
+	writeClues("clues-across", XgIsUserJapanese() ? XgHtmlEscape(L"ヨコのカギ").c_str() : "Across", display.m_vHorzInfo);
+	writeClues("clues-down", XgIsUserJapanese() ? XgHtmlEscape(L"タテのカギ").c_str() : "Down", display.m_vVertInfo);
+	html += "    </div>\n";
 	html += "    <div class=\"text\">" + XgHtmlEscape(display.m_notes) + "</div>\n";
 	html += "  </body>\n";
 	html += "</html>\n";
