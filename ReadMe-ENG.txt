@@ -61,6 +61,12 @@ Use "Dict" menu.
 
 Selecting "Delete clues and unlock board" from the "Solution" menu will unlock the board.
 
+### HTML files
+
+Saved HTML puzzles can be played and checked in a browser. Distribute `xwordgiver.css` and `xwordgiver.js` from the same folder with the HTML file. HTML files saved by this application can be reopened; their solutions are included in the HTML and are not secret.
+
+CSS selectors for the generated sections are `.header`, `.board`, `.clues` (all clues), `.clues-across`, `.clues-down`, `.clue` (each clue), and `.answer` (the check button and double-frame word input). The `.answer` section is present only when a solution exists.
+
 ## NOTICE
 
 - It is calculated using heuristic methods, so it may take some time.
