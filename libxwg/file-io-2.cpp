@@ -1770,6 +1770,9 @@ body {
 	background: #ffd6d6;
 }
 
+.marked {
+}
+
 .text {
 	white-space: pre-wrap;
 }
