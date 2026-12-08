@@ -1919,7 +1919,8 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		"<title>Crossword</title><link rel=\"stylesheet\" href=\"xwordgiver.css\">"
 		"<script defer src=\"xwordgiver.js\"></script></head><body><!-- XWordGiver-data-v1\n";
 	html += data + "-->\n";
-	html += "<h1>Crossword</h1><div class=\"text\">" + XgHtmlEscape(display.m_header) +
+	html += "<pre hidden id=\"xwordgiver-board-text\">" + XgHtmlEscape(boardText) +
+		"</pre><h1>Crossword</h1><div class=\"text\">" + XgHtmlEscape(display.m_header) +
 		"</div><div class=\"grid-wrap\"><div class=\"grid\" style=\"--columns:" +
 		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">";
 	for (INT y = 0; y < board.Rows(); ++y) {
