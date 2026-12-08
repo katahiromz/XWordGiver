@@ -1850,6 +1850,19 @@ if (check) {
 )XGHTML";
 
 static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
+	if (PathFileExistsW(filename)) {
+		MStringW text;
+		if (XgIsUserJapanese()) {
+			text = L"ファイル「" + MStringW(filename) + L"」がすでに存在します。\n\nファイルを上書きしますか？";
+		} else {
+			text = L"The file \"" + MStringW(filename) + L"\" already exists.\n\nDo you want to overwrite the file?";
+		}
+		INT id = MessageBoxW(xg_hMainWnd, text.c_str(),
+			                 XgIsUserJapanese() ? L"上書き確認" : L"Confirm overwrite",
+			                 MB_ICONINFORMATION | MB_YESNO);
+		if (id == IDNO)
+			return TRUE;
+	}
 	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (file == INVALID_HANDLE_VALUE)
 		return FALSE;
@@ -1922,7 +1935,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		"<title>Crossword</title><link rel=\"stylesheet\" href=\"xwordgiver.css\">"
 		"<script defer src=\"xwordgiver.js\"></script></head><body><!-- XWordGiver-data-v1\n";
 	html += data + "-->\n";
-	html += "<pre hidden id=\"xwordgiver-board-text\">" + XgHtmlEscape(boardText) +
+	html += "<pre hidden id=\"xwordgiver-board-text\">\n" + XgHtmlEscape(display.m_bSolved ? solutionText : boardText) +
 		"</pre><h1>Crossword</h1><div class=\"text\">" + XgHtmlEscape(display.m_header) +
 		"</div><div class=\"grid-wrap\"><div class=\"grid\" style=\"--columns:" +
 		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">";
