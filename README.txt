@@ -70,6 +70,12 @@ Answer checking displays a congratulations message when all grid cells and the m
 
 CSS selectors for the generated sections are `.header`, `.board`, `.clues` (all clues), `.clues-across`, `.clues-down`, `.clue` (each clue), and `.answer` (the check button and double-frame word input). The `.answer` section is present only when a solution exists.
 
+### LOOKS Information
+
+The LOOKS files and image files found within the "..._files" folder—which is created alongside the main file when saving—are used to define the appearance of a crossword puzzle, including elements such as colors, line thicknesses, and fonts.
+If you only need the puzzle data itself and are not concerned with its visual presentation, you do not need these LOOKS files.
+You can copy the visual style by dragging and dropping a LOOKS file into the main window (or other appropriate areas).
+
 ## NOTICE
 
 - It is calculated using heuristic methods, so it may take some time.
@@ -78,12 +84,6 @@ CSS selectors for the generated sections are `.header`, `.board`, `.clues` (all 
 - There are machine differences in computing performance.
 - The quality of the algorithm and dictionary data is NOT GUARANTEED.
 - Sorry to say, this program is optimized for Japanese crossword generation. Some patterns may be improper for Latin crossword generation. I struggle, struggle, struggle. You earn, earn, earn!
-
-## About LOOKS Information
-
-The LOOKS files and image files found within the "..._files" folder—which is created alongside the main file when saving—are used to define the appearance of a crossword puzzle, including elements such as colors, line thicknesses, and fonts.
-If you only need the puzzle data itself and are not concerned with its visual presentation, you do not need these LOOKS files.
-You can copy the visual style by dragging and dropping a LOOKS file into the main window (or other appropriate areas).
 
 ## Requirements
 
