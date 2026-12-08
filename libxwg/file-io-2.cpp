@@ -1713,30 +1713,142 @@ BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	return TRUE;
 }
 
-static const char xg_html_style[] =
-	"body{font-family:sans-serif;margin:1em} .grid-wrap{overflow:auto} "
-	".grid{display:grid;grid-template-columns:repeat(var(--columns),2.8em);width:max-content;border:2px solid}"
-	".cell{position:relative;width:2.8em;height:2.8em;box-sizing:border-box;border:1px solid}"
-	".block{background:#333}.number{position:absolute;top:0;left:2px;font-size:.65em;pointer-events:none}"
-	".cell input{width:100%;height:100%;box-sizing:border-box;border:0;background:transparent;text-align:center;font-size:1.3em;padding:.35em 0 0}"
-	".cell input:focus{outline:2px solid #1683d8;outline-offset:-2px}.cell input.wrong{background:#ffd6d6}"
-	".marked{box-shadow:inset 0 0 0 3px #555} .text{white-space:pre-wrap}\n";
+static const char xg_html_style[] = R"XGHTML(
+body {
+	font-family: sans-serif;
+	margin: 1em;
+}
 
-static const char xg_html_script[] =
-	"const cells=[...document.querySelectorAll('.cell input')];"
-	"function norm(s){return s.normalize('NFKC').toUpperCase().replace(/[\\u3041-\\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))"
-	".replace(/[\\u30a1\\u30a3\\u30a5\\u30a7\\u30a9\\u30c3\\u30e3\\u30e5\\u30e7\\u30f5\\u30f6]/g,c=>"
-	"({'\\u30a1':'\\u30a2','\\u30a3':'\\u30a4','\\u30a5':'\\u30a6','\\u30a7':'\\u30a8',"
-	"'\\u30a9':'\\u30aa','\\u30c3':'\\u30c4','\\u30e3':'\\u30e4','\\u30e5':'\\u30e6',"
-	"'\\u30e7':'\\u30e8','\\u30f5':'\\u30ab','\\u30f6':'\\u30b1'})[c])}"
-	"cells.forEach(c=>{c.addEventListener('input',()=>c.classList.remove('wrong'));"
-	"c.addEventListener('keydown',e=>{let dx=0,dy=0;"
-	"if(e.key==='ArrowRight')dx=1;else if(e.key==='ArrowLeft')dx=-1;"
-	"else if(e.key==='ArrowDown')dy=1;else if(e.key==='ArrowUp')dy=-1;else return;"
-	"const next=cells.find(n=>+n.dataset.x===+c.dataset.x+dx&&+n.dataset.y===+c.dataset.y+dy);"
-	"if(next){e.preventDefault();next.focus();next.select()}})});"
-	"const check=document.getElementById('check');if(check)check.addEventListener('click',()=>"
-	"cells.forEach(c=>c.classList.toggle('wrong',norm(c.value)!==norm(c.dataset.answer))));\n";
+.grid-wrap {
+	overflow: auto;
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(var(--columns), 2.8em);
+	width: max-content;
+	border: 2px solid;
+}
+
+.cell {
+	position: relative;
+	width: 2.8em;
+	height: 2.8em;
+	box-sizing: border-box;
+	border: 1px solid;
+}
+
+.block {
+	background: #333;
+}
+
+.number {
+	position: absolute;
+	top: 0;
+	left: 2px;
+	font-size: .65em;
+	pointer-events: none;
+}
+
+.cell input {
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	border: 0;
+	background: transparent;
+	text-align: center;
+	font-size: 1.3em;
+	padding: .35em 0 0;
+}
+
+.cell input:focus {
+	outline: 2px solid #1683d8;
+	outline-offset: -2px;
+}
+
+.cell input.wrong {
+	background: #ffd6d6;
+}
+
+.marked {
+	box-shadow: inset 0 0 0 3px #555;
+}
+
+.text {
+	white-space: pre-wrap;
+}
+)XGHTML";
+
+static const char xg_html_script[] = R"XGHTML(
+const cells = [...document.querySelectorAll('.cell input')];
+
+function normalize(s) {
+	return s.normalize('NFKC')
+		.toUpperCase()
+		.replace(/[ぁ-ゖ]/g, c =>
+			String.fromCharCode(c.charCodeAt(0) + 96))
+		.replace(/[ァィゥェォッャュョヵヶ]/g, c => ({
+			'ァ': 'ア',
+			'ィ': 'イ',
+			'ゥ': 'ウ',
+			'ェ': 'エ',
+			'ォ': 'オ',
+			'ッ': 'ツ',
+			'ャ': 'ヤ',
+			'ュ': 'ユ',
+			'ョ': 'ヨ',
+			'ヵ': 'カ',
+			'ヶ': 'ケ',
+		})[c]);
+}
+
+let checking = false;
+
+function update(c) {
+	c.value = normalize(c.value);
+	c.classList.toggle('wrong',
+		checking && normalize(c.value) !== normalize(c.dataset.answer));
+}
+
+cells.forEach(c => {
+	c.addEventListener('input', e => {
+		if (!e.isComposing)
+			update(c);
+	});
+	c.addEventListener('compositionend', () => update(c));
+	c.addEventListener('keydown', e => {
+		let dx = 0;
+		let dy = 0;
+		if (e.key === 'ArrowRight')
+			dx = 1;
+		else if (e.key === 'ArrowLeft')
+			dx = -1;
+		else if (e.key === 'ArrowDown')
+			dy = 1;
+		else if (e.key === 'ArrowUp')
+			dy = -1;
+		else
+			return;
+
+		const next = cells.find(n =>
+			+n.dataset.x === +c.dataset.x + dx &&
+			+n.dataset.y === +c.dataset.y + dy);
+		if (next) {
+			e.preventDefault();
+			next.focus();
+			next.select();
+		}
+	});
+});
+
+const check = document.getElementById('check');
+if (check) {
+	check.addEventListener('click', () => {
+		checking = true;
+		cells.forEach(update);
+	});
+}
+)XGHTML";
 
 static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
 	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
