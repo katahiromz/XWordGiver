@@ -26,6 +26,7 @@ function element(value = '', answer = '') {
 
 function setup(answers, markAnswer) {
 	const cells = answers.map(answer => element('', answer));
+	cells.forEach(cell => { cell.parentElement = element(); });
 	const markWord = markAnswer === undefined ? null : element('', markAnswer);
 	const result = element();
 	const check = element();
@@ -56,9 +57,11 @@ test('checking requires both the grid and the marked word, and follows edits', (
 	cells[0].fire('input');
 	assert.equal(result.hidden, true);
 	assert.equal(cells[0].classList.contains('wrong'), true);
+	assert.equal(cells[0].parentElement.classList.contains('wrong'), true);
 	cells[0].value = 'ア';
 	cells[0].fire('compositionend');
 	assert.equal(result.hidden, false);
+	assert.equal(cells[0].parentElement.classList.contains('wrong'), false);
 });
 
 test('a puzzle without a marked word checks only its cells', () => {

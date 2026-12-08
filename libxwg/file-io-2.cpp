@@ -1752,15 +1752,10 @@ body {
 	pointer-events: none;
 }
 
-.marked .number {
-	top: 5px;
-	left: 5px;
-}
-
 .mark-order {
 	position: absolute;
-	right: 5px;
-	bottom: 5px;
+	right: 2px;
+	bottom: 0;
 	font-size: .65em;
 	line-height: 1;
 	z-index: 2;
@@ -1784,6 +1779,17 @@ body {
 }
 
 .cell input.wrong {
+	background: #ffd6d6;
+}
+
+.marked .number,
+.marked .mark-order {
+	background: #fff;
+	padding: 0 1px;
+}
+
+.marked.wrong .number,
+.marked.wrong .mark-order {
 	background: #ffd6d6;
 }
 
@@ -1845,8 +1851,10 @@ function updateResult() {
 
 function update(c) {
 	c.value = normalize(c.value);
-	c.classList.toggle('wrong',
-		checking && normalize(c.value) !== normalize(c.dataset.answer));
+	const wrong = checking && normalize(c.value) !== normalize(c.dataset.answer);
+	c.classList.toggle('wrong', wrong);
+	if (c !== markWord)
+		c.parentElement.classList.toggle('wrong', wrong);
 }
 
 function watchInput(c) {
