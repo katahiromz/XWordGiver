@@ -1851,10 +1851,9 @@ if (check) {
 )XGHTML";
 
 static BOOL XgWriteHtmlResource(LPCWSTR filename, const char* content) {
-	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (file == INVALID_HANDLE_VALUE) {
-		return (GetLastError() == ERROR_FILE_EXISTS);
-	}
+	HANDLE file = CreateFileW(filename, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+		return FALSE;
 	const DWORD size = DWORD(strlen(content));
 	DWORD written = 0;
 	const BOOL ok = WriteFile(file, content, size, &written, nullptr) && written == size;
