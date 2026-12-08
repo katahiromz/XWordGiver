@@ -2083,14 +2083,16 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 	case ID_SHOWSOLUTION: // 答えを表示する。
 		if (m_display.m_bSolved) {
 			m_display.m_bShowAnswer = TRUE;
-			InvalidateImage();
 		}
+		UpdateTitleBarText();
+		InvalidateImage();
 		break;
 	case ID_NOSOLUTION: // 答えを表示しない。
 		if (m_display.m_bSolved) {
 			m_display.m_bShowAnswer = FALSE;
-			InvalidateImage();
 		}
+		UpdateTitleBarText();
+		InvalidateImage();
 		break;
 	case ID_SHOWHIDEHINTS: // ヒント（カギ）
 		OnShowHideHints(hwnd);
@@ -2107,6 +2109,7 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_VIEW, 0);
 		m_bShowAnswer = !m_bShowAnswer;
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_VIEW, 0);
+		UpdateTitleBarText();
 		InvalidateImage();
 		break;
 	case ID_PRINTPROBLEM: // 問題のみを印刷
