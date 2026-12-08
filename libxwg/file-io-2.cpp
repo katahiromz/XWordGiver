@@ -1494,7 +1494,7 @@ void XgUpdateRecentlyUsed(MStringListW& mru_list, LPCWSTR text, size_t max_mru_i
 	mru_list = std::move(new_list);
 }
 
-// XgSaveHtmlFileで保存されたクロスワードをHTMLから読み込む。
+// XgSaveHtmlFileで保存されたクロスワードを読み込む。
 BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	// TODO: コメントの生データを使ってクロスワードデータを読み込む(XgBoardFromTextを使うこと)。
 	return TRUE;
