@@ -2037,7 +2037,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		html += "</button></p>\n";
 		if (hasMarkWord) {
 			html += "      <p class=\"mark-word\"><label for=\"mark-word\">";
-			html += XgIsUserJapanese() ? XgHtmlEscape(L"二重マス単語") : "Double-frame word";
+			html += XgIsUserJapanese() ? XgHtmlEscape(L"答え") : "Answer";
 			html += "</label> <input type=\"text\" autocomplete=\"off\" id=\"mark-word\" data-answer=\"" +
 				XgHtmlEscape(markWord) + "\"></p>\n";
 		}
