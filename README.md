@@ -72,6 +72,12 @@ Answer checking displays a congratulations message when all grid cells and the m
 
 CSS selectors for the generated sections are `.header`, `.board`, `.clues` (all clues), `.clues-across`, `.clues-down`, `.clue` (each clue), and `.answer` (the check button and double-frame word input). The `.answer` section is present only when a solution exists.
 
+### About Theme Tags
+
+For dictionaries that include tag information, theme tags are available via the "Dictionary" menu.
+You can use them to exclude words that are out of season or to prioritize words that align with a specific theme.
+Theme tags are reset whenever you create a new dictionary or change the selected dictionary.
+
 ### LOOKS Information
 
 The LOOKS files and image files found within the "..._files" folder, which is created alongside the main file when saving, are used to define the appearance of a crossword puzzle, including elements such as colors, line thicknesses, and fonts.
