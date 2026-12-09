@@ -3,7 +3,7 @@
 #include "xwg.h"
 #include "gui/MMainWnd.h"
 
-INT XWordGiver_Main(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
+INT XWordGiver_Main2(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
 	HRESULT hr = XgInitialize();
 	if (FAILED(hr)) {
 		MessageBoxA(nullptr, "XgInitialize failed.", nullptr, MB_ICONERROR);
@@ -21,6 +21,24 @@ INT XWordGiver_Main(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
 		return 1;
 
 	return hwnd.Run();
+}
+
+INT XWordGiver_Main(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
+	INT ret = XWordGiver_Main2(hInstance, argc, wargv);
+
+	// Detect handle leaks
+	HANDLE hProcess = ::GetCurrentProcess();
+	WCHAR text[256];
+	StringCchPrintfW(text, _countof(text),
+		             L"# of GUI Objects: %ld\n", ::GetGuiResources(hProcess, GR_GDIOBJECTS));
+	OutputDebugStringW(text);
+	fputws(text, stdout);
+	StringCchPrintfW(text, _countof(text),
+		             L"# of User Objects: %ld\n", ::GetGuiResources(hProcess, GR_USEROBJECTS));
+	OutputDebugStringW(text);
+	fputws(text, stdout);
+
+	return ret;
 }
 
 INT WINAPI
