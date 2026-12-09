@@ -1,4 +1,4 @@
-// winmain.cpp --- ƒNƒƒXƒ[ƒh ƒMƒo[B
+ï»¿// winmain.cpp --- ã‚¯ãƒ­ã‚¹ãƒ¯ãƒ¼ãƒ‰ ã‚®ãƒãƒ¼ã€‚
 
 #include "xwg.h"
 #include "gui/MMainWnd.h"
