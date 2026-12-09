@@ -26,6 +26,7 @@ INT XWordGiver_Main2(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
 INT XWordGiver_Main(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
 	INT ret = XWordGiver_Main2(hInstance, argc, wargv);
 
+#ifndef NDEBUG
 	// Detect handle leaks
 	HANDLE hProcess = ::GetCurrentProcess();
 	WCHAR text[256];
@@ -37,6 +38,7 @@ INT XWordGiver_Main(HINSTANCE hInstance, INT argc, LPWSTR* wargv) {
 		             L"# of User Objects: %ld\n", ::GetGuiResources(hProcess, GR_USEROBJECTS));
 	OutputDebugStringW(text);
 	fputws(text, stdout);
+#endif
 
 	return ret;
 }
