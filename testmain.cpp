@@ -79,7 +79,7 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("href=\"xwordgiver.css\"") != html.npos);
 	XG_HTML_CHECK(html.find("src=\"xwordgiver.js\"") != html.npos);
 	MStringW boardText;
-	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
+	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_solution));
 	XG_HTML_CHECK(html.find("<pre hidden id=\"xwordgiver-board-text\">") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <head>\n") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
@@ -129,6 +129,8 @@ static void XgHtmlFileUnitTest() {
 	const MStringW htmFile = dir + L"test.htm";
 	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmFile.c_str()));
 	XG_HTML_CHECK(XgReadFileAll(htmFile.c_str(), html));
+	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
+	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"answer\">") == html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"clues-across\">") != html.npos &&
 		html.find("<div class=\"clues-down\">") != html.npos);
