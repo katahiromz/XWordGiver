@@ -17,10 +17,10 @@ Copyright (c) 2022 Hiroshima.cw
 
 1. シェアウェアについて
 
-   「クロスワード ギバー」は、バージョン 5.4.3 よりシェアウェアとなりました。
-   15 日間の試用期間終了後も引き続きご利用いただくには、ベクターの
-   下記ページにてライセンスキー（パスワードに相当するもの）を
-   ご購入ください。
+   「クロスワード ギバー」は、バージョン 5.4.3 より販売価格1500円の
+   シェアウェアとなりました。15 日間の試用期間終了後も引き続きご利用
+   いただくには、ベクターの下記ページにてライセンスキー（パスワードに
+   相当するもの）をご購入ください。
 
      ベクター: https://www.vector.co.jp/soft/winnt/game/se508194.html
 
@@ -64,10 +64,10 @@ Copyright (c) 2022 Hiroshima.cw
 
 1. Shareware
 
-   As of version 5.4.3, "XWordGiver" is distributed as shareware.
-   To continue using the software after the 15-day trial period, please
-   purchase a license key (similar to a password) from the page below
-   on the Vector website.
+   As of version 5.4.3, "XWordGiver" has become shareware, priced
+   at 1,500 yen. To continue using the software after the 15-day
+   trial period, please purchase a license key (which functions as
+   a password) via the Vector webpage linked below.
 
      Vector: https://www.vector.co.jp/soft/winnt/game/se508194.html
 
