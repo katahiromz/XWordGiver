@@ -165,6 +165,9 @@ static void XgHtmlFileUnitTest() {
 #undef XG_HTML_CHECK
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER) && !defined(NDEBUG)
+	XgEnableMemoryLeakDetection();
+#endif
 	try {
 		HRESULT hr = XgInitialize();
 		if (FAILED(hr)) {

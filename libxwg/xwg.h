@@ -4,6 +4,10 @@
 
 #pragma once
 
+#if defined(_MSC_VER) && !defined(NDEBUG) && !defined(_CRTDBG_MAP_ALLOC)
+	#define _CRTDBG_MAP_ALLOC
+#endif
+
 // Win32API headers
 #ifndef _INC_WINDOWS
 	#include <windows.h>	// Win32API
@@ -32,6 +36,15 @@
 #include <cassert>
 #include <cstdint>
 #include <cwchar>
+#if defined(_MSC_VER) && !defined(NDEBUG)
+	#include <crtdbg.h>
+
+	inline void XgEnableMemoryLeakDetection() noexcept {
+		const int flags = _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG);
+		_CrtSetDbgFlag(flags | _CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+	}
+#endif
+
 #include <vector>
 #include <unordered_set>
 #include <unordered_map>
