@@ -57,3 +57,33 @@ jobs:
 
       - name: Run C++ HTML I/O test
         run: .\build\Release\testmain.exe --html-io-only
+
+  msys2-build:
+    name: Windows (MINGW64 / MSYS2)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-cmake mingw-w64-x86_64-gcc mingw-w64-x86_64-ninja
+
+      - name: Configure
+        shell: msys2 {0}
+        run: >
+          cmake -S . -B build -G Ninja
+          -DUSE_GUI=ON
+          -DUSE_JSON=ON
+          -DUSE_CRTDLL=OFF
+
+      - name: Build
+        shell: msys2 {0}
+        run: cmake --build build --parallel
+
+      - name: Run C++ HTML I/O test
+        shell: msys2 {0}
+        run: ./build/testmain.exe --html-io-only
