@@ -1317,10 +1317,10 @@ void __fastcall XgUnitTest(void) {
 		assert(b.MaybeCanPutBlack(3, 1));
 
 		// ルール0なら制限なし
-		MBoard free(4, 4, 0);
-		put(free, { MBoardPos(1, 1) });
-		assert(free.MaybeCanPutBlack(0, 0));
-		assert(free.MaybeCanPutBlack(2, 1));
+		MBoard free_(4, 4, 0);
+		put(free_, { MBoardPos(1, 1) });
+		assert(free_.MaybeCanPutBlack(0, 0));
+		assert(free_.MaybeCanPutBlack(2, 1));
 
 		// 四隅黒禁のみ
 		MBoard only_corner(4, 4, RULE_DONTCORNERBLACK);
