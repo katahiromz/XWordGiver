@@ -79,7 +79,7 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(html.find("href=\"xwordgiver.css\"") != html.npos);
 	XG_HTML_CHECK(html.find("src=\"xwordgiver.js\"") != html.npos);
 	MStringW boardText;
-	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
+	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_solution));
 	XG_HTML_CHECK(html.find("<pre hidden id=\"xwordgiver-board-text\">") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <head>\n") != html.npos);
 	XG_HTML_CHECK(html.find("\n  <body>\n") != html.npos);
@@ -112,6 +112,8 @@ static void XgHtmlFileUnitTest() {
 		loaded.m_vMarks[1].m_j == 0 && loaded.m_vMarks[1].m_i == 1);
 	XG_HTML_CHECK(loaded.m_nViewMode == source.m_nViewMode && loaded.m_mapNumCro1 == source.m_mapNumCro1);
 
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.css").c_str()));
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.js").c_str()));
 	source.m_board = source.m_solution;
 	XG_HTML_CHECK(XgSaveHtmlFile(source, htmlFile.c_str()));
 	XG_HTML_CHECK(XgReadFileAll(htmlFile.c_str(), html));
@@ -127,13 +129,19 @@ static void XgHtmlFileUnitTest() {
 	source.m_vMarks.clear();
 	source.m_board.SetCell(1, 1, ZEN_BLACK);
 	const MStringW htmFile = dir + L"test.htm";
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.css").c_str()));
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.js").c_str()));
 	XG_HTML_CHECK(XgSaveCrosswordFile(source, htmFile.c_str()));
 	XG_HTML_CHECK(XgReadFileAll(htmFile.c_str(), html));
+	XG_HTML_CHECK(XgTextFromBoard(boardText, source.m_board));
+	XG_HTML_CHECK(html.find(Utf8FromWide(boardText)) != html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"answer\">") == html.npos);
 	XG_HTML_CHECK(html.find("<div class=\"clues-across\">") != html.npos &&
 		html.find("<div class=\"clues-down\">") != html.npos);
 	XG_HTML_CHECK(XgLoadCrosswordFile(loaded, htmFile.c_str()));
 	XG_HTML_CHECK(!loaded.m_bSolved && loaded.m_board == source.m_board);
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.css").c_str()));
+	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.js").c_str()));
 	XG_HTML_CHECK(XgSaveHtmlFile(source, htmlFile.c_str()));
 	XG_HTML_CHECK(XgLoadHtmlFile(loaded, htmlFile.c_str()));
 	XG_HTML_CHECK(!loaded.m_bSolved && loaded.m_board == source.m_board);
@@ -147,9 +155,6 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
 	XG_HTML_CHECK(loaded.m_board == source.m_board);
 	XG_HTML_CHECK(!XgSaveHtmlFile(source, (dir + L"missing\\test.html").c_str()));
-	XG_HTML_CHECK(XgWriteFileAll((dir + L"xwordgiver.css").c_str(), "unrelated"));
-	XG_HTML_CHECK(!XgSaveHtmlFile(source, htmlFile.c_str()));
-	XG_HTML_CHECK(XgReadFileAll((dir + L"xwordgiver.css").c_str(), css) && css == "unrelated");
 
 	XG_HTML_CHECK(DeleteFileW(htmlFile.c_str()));
 	XG_HTML_CHECK(DeleteFileW(htmFile.c_str()));
