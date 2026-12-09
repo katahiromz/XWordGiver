@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  javascript-tests:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run HTML script tests
+        run: node --test tests/html-script.test.js
+
+  windows-build:
+    name: Windows (${{ matrix.architecture }} / MSVC)
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            cmake-platform: x64
+          - architecture: x86
+            cmake-platform: Win32
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -A ${{ matrix.cmake-platform }}
+          -DUSE_GUI=ON
+          -DUSE_JSON=ON
+          -DUSE_CRTDLL=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Run C++ HTML I/O test
+        run: .\build\Release\testmain.exe --html-io-only
