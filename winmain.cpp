@@ -49,6 +49,9 @@ WinMain(HINSTANCE   hInstance,
         LPSTR       lpCmdLine,
         INT         nCmdShow)
 {
+#if defined(_MSC_VER) && !defined(NDEBUG)
+	XgEnableMemoryLeakDetection();
+#endif
 	INT argc;
 	LPWSTR* wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
 	INT ret = XWordGiver_Main(hInstance, argc, wargv);

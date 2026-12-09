@@ -32,12 +32,6 @@ class MDialogBase;
 	#define STRICT  1   // We must do strictly! Good bye to old style!
 #endif
 
-#if defined(_MSC_VER) && !defined(NDEBUG) && !defined(_CRTDBG_MAP_ALLOC)
-	// for detecting memory leak (MSVC only)
-	#define _CRTDBG_MAP_ALLOC
-	#include <crtdbg.h>
-#endif
-
 #if __STDC_VERSION__ >= 199901L && !defined(C99)
 	#define C99             1
 #endif
