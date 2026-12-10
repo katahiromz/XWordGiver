@@ -436,6 +436,7 @@
 - 20XX-YY-ZZ ver.5.4.5
     - Prevented the execution of system commands embedded within prompts.
     - Fixed errors in prompts.
+    - Fixed an issue where "finding a solution" would fail due to maximum character length or symmetry constraints.
 
 # 開発履歴 (Japanese)
 
@@ -1188,3 +1189,4 @@
 - 20XX-YY-ZZ ver.5.4.5
     - プロンプト内部のシステムコマンドを実行しないようにした。
     - プロンプトの間違いを修正。
+    - 「解を求める」が最大文字長や対称で失敗していたのを修正。
