@@ -437,6 +437,8 @@
     - Prevented the execution of system commands embedded within prompts.
     - Fixed errors in prompts.
     - Fixed an issue where "finding a solution" would fail due to maximum character length or symmetry constraints.
+- 20XX-YY-ZZ ver.5.4.6
+    - Added "Copy candidates" button to "Marking" dialog.
 
 # 開発履歴 (Japanese)
 
@@ -1190,3 +1192,5 @@
     - プロンプト内部のシステムコマンドを実行しないようにした。
     - プロンプトの間違いを修正。
     - 「解を求める」が最大文字長や対称で失敗していたのを修正。
+- 20XX-YY-ZZ ver.5.4.6
+    - 「二重マス単語の候補と配置」ダイアログに「候補一覧をコピー」ボタンを追加。

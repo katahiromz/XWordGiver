@@ -7,6 +7,7 @@
 #include "MWindowBase.h"
 #include "dict.h"
 #include "marks.h"
+#include "utils.h"
 
 #define MARKED_INTERVAL (3 * 1000)
 
