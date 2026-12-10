@@ -1421,6 +1421,7 @@ FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
     PUSHBUTTON "< Previous &arrangement", psh3, 6, 185, 100, 17
     PUSHBUTTON "Next a&rrangement >", psh4, 110, 185, 100, 17
     PUSHBUTTON "&Clear double-frame", psh5, 5, 205, 80, 17
+    PUSHBUTTON "Copy ca&ndidates", psh6, 90, 205, 120, 17
 }
 
 IDD_JUMP DIALOGEX 0, 0, 193, 185

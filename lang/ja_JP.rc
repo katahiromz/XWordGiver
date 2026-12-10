@@ -1424,6 +1424,7 @@ FONT 9, "MS UI Gothic", 0, 0, 128 // SHIFTJIS_CHARSET
     PUSHBUTTON "←前の配置(&A)", psh3, 6, 185, 100, 17
     PUSHBUTTON "次の配置(&R)→", psh4, 110, 185, 100, 17
     PUSHBUTTON "二重マス単語をクリア(&C)", psh5, 5, 205, 80, 17
+    PUSHBUTTON "候補一覧をコピー(&P)", psh6, 90, 205, 120, 17
 }
 
 IDD_JUMP DIALOGEX 0, 0, 193, 185

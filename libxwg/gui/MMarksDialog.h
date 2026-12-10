@@ -218,6 +218,7 @@ public:
 		const BOOL bHasCands = !m_vMarkedCands.empty();
 		EnableButton(hwnd, psh1, bHasCands);
 		EnableButton(hwnd, psh2, bHasCands);
+		EnableButton(hwnd, psh6, bHasCands);
 
 		// 配置ボタン: 単語があり、切り替え先がある(または未生成で生成できる)とき有効。
 		const auto str = GetText(hwnd, TRUE);
@@ -332,7 +333,11 @@ public:
 			UpdateButtons(hwnd);
 			break;
 		case psh6: // 候補一覧をコピー。
-			// TODO: XgSetClipboardUnicodeTextを使って改行区切りの二重マス候補をクリップボードにコピーする。
+			if (!m_vMarkedCands.empty()) {
+				const auto str = XgStrJoin(m_vMarkedCands, MStringW(L"\r\n"));
+				XgSetClipboardUnicodeText(hwnd, str);
+			}
+			break;
 		default:
 			break;
 		}
