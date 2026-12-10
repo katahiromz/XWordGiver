@@ -14,6 +14,7 @@ struct MDict;
 //   ・bKeepBoard が FALSE なら、board の内容を捨てて空の盤面から探索する(従来の動作)。
 //   ・bKeepBoard が TRUE なら、board にすでにある黒マスと文字マスを保ったまま探索する。
 //     黒マスは対称位置にも反映される。文字マスは黒にならない。
+//     入力済みの完成単語は辞書にない長さや nMaxWordLen を超える長さでも維持する。
 //     前提と矛盾する(対称位置に文字マスがある等)場合は、解なしとして S_FALSE を返す。
 HRESULT __fastcall XgAlgo1(const MDict& dict, const MBoard& board, INT nMaxWordLen,
                            std::vector<MBoard>& solutions, MStringW& strError,

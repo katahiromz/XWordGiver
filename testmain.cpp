@@ -164,6 +164,59 @@ static void XgHtmlFileUnitTest() {
 }
 #undef XG_HTML_CHECK
 
+#define XG_SOLVE_CHECK(expr) do { if (!(expr)) { \
+	fprintf(stderr, "Solve test failed at line %d: %s\n", __LINE__, #expr); abort(); \
+} } while (0)
+
+static void XgFixedWordSolveTest() {
+	MDict dict;
+	XG_SOLVE_CHECK(SUCCEEDED(dict.make_mini_dict(
+		MStringListW{L"AB", L"ABCD", L"ABCDE", L"カナ", L"カI", L"ナJ"})));
+	std::vector<MBoard> solutions;
+	MStringW error;
+	auto solve = [&](const MBoard& board) {
+		solutions.clear();
+		error.clear();
+		return XgAlgo4([&](HRESULT, std::vector<MBoard>& result, size_t, MStringW& message) {
+			solutions = std::move(result);
+			error = std::move(message);
+		}, dict, board, 5, 1, FALSE, 1, 1000);
+	};
+
+	const MBoard horizontal = XgMakeBoard({
+		L"アイスクリーム#",
+		L"ABCDEFG#" });
+	XG_SOLVE_CHECK(solve(horizontal) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0] == horizontal);
+
+	const MBoard vertical = XgMakeBoard({
+		L"アA", L"イB", L"スC", L"クD",
+		L"リE", L"ーF", L"ムG", L"##" });
+	XG_SOLVE_CHECK(solve(vertical) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0] == vertical);
+
+	const MBoard partial = XgMakeBoard({
+		L"アイスクリーム#..",
+		L"ABCDEFGHIJ" }, RULE_DONTCORNERBLACK);
+	XG_SOLVE_CHECK(solve(partial) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0].IsFull());
+	for (INT j = 0; j < 8; ++j)
+		XG_SOLVE_CHECK(solutions[0].GetCell0(j, 0) == partial.GetCell0(j, 0));
+
+	// 長い未完成語を許さず、辞書にない長さの完成語は許す。
+	std::atomic<bool> cancel(false);
+	const MBoard incomplete = XgMakeBoard({
+		L"アイス.リーム",
+		L"ABC#EFG" }, RULE_DONTDOUBLEBLACK);
+	XG_SOLVE_CHECK(XgAlgo1Generate(dict, incomplete, 5, cancel, solutions, error,
+		TRUE, 1, 1, 1000) == S_FALSE);
+
+	const MBoard shortWord = XgMakeBoard({ L"ABC#", L"DEFG" });
+	XG_SOLVE_CHECK(solve(shortWord) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0] == shortWord);
+}
+#undef XG_SOLVE_CHECK
+
 int main(int argc, char** argv) {
 #if defined(_MSC_VER) && !defined(NDEBUG)
 	XgEnableMemoryLeakDetection();
@@ -177,6 +230,11 @@ int main(int argc, char** argv) {
 
 		if (argc == 2 && strcmp(argv[1], "--html-io-only") == 0) {
 			XgHtmlFileUnitTest();
+			XgUninitialize();
+			return S_OK;
+		}
+		if (argc == 2 && strcmp(argv[1], "--fixed-word-solve-only") == 0) {
+			XgFixedWordSolveTest();
 			XgUninitialize();
 			return S_OK;
 		}

@@ -30,16 +30,13 @@ jobs:
         run: node --test tests/html-script.test.js
 
   windows-build:
-    name: Windows (${{ matrix.architecture }} / MSVC)
+    name: Windows (${{ matrix.architecture }} / MSVC / ${{ matrix.configuration }})
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - architecture: x64
-            cmake-platform: x64
-          - architecture: x86
-            cmake-platform: Win32
+        architecture: [x64, Win32]
+        configuration: [Debug, Release]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -47,16 +44,19 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build
-          -A ${{ matrix.cmake-platform }}
+          -A ${{ matrix.architecture }}
           -DUSE_GUI=ON
           -DUSE_JSON=ON
           -DUSE_CRTDLL=OFF
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config ${{ matrix.configuration }} --parallel
 
       - name: Run C++ HTML I/O test
-        run: .\build\Release\testmain.exe --html-io-only
+        run: .\build\${{ matrix.configuration }}\testmain.exe --html-io-only
+
+      - name: Run fixed-word solve test
+        run: .\build\${{ matrix.configuration }}\testmain.exe --fixed-word-solve-only
 
   msys2-build:
     name: Windows (MINGW64 / MSYS2)
@@ -87,3 +87,7 @@ jobs:
       - name: Run C++ HTML I/O test
         shell: msys2 {0}
         run: ./build/testmain.exe --html-io-only
+
+      - name: Run fixed-word solve test
+        shell: msys2 {0}
+        run: ./build/testmain.exe --fixed-word-solve-only

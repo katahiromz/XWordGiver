@@ -86,6 +86,23 @@ namespace {
 	private:
 		const MLenStat& m_len; // 辞書の単語長の分布。
 
+		BOOL IsFixedRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
+			for (INT k = 0; k < length; ++k) {
+				if (!XgIsLetter(board.GetCell0(j - k * dj, i - k * di)))
+					return FALSE;
+			}
+			return TRUE;
+		}
+
+		// 完成済みの単語は辞書や最大長に関係なく残す。
+		BOOL IsValidRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
+			return m_len.IsValid(length) || IsFixedRun(board, j, i, dj, di, length);
+		}
+
+		BOOL CanExtendRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
+			return length <= m_len.nMaxLen || IsFixedRun(board, j, i, dj, di, length);
+		}
+
 		// 次のマスへ。
 		HRESULT __fastcall Next(const MBoard& b, INT jCol, INT iRow) {
 			if (jCol + 1 < b.Columns())
@@ -158,10 +175,10 @@ namespace {
 			while (nUp < iRow && board.GetCell0(jCol, iRow - 1 - nUp) != ZEN_BLACK)
 				++nUp;
 
-			// 対称位置からすでに黒になっているマスは、素通りする。
-			// ただし、ここで閉じる白連続の長さが辞書にない長さなら失敗。
+			// 既存の黒マスは、ここで閉じる白連続を確認してから素通りする。
 			if (board.GetCell0(jCol, iRow) == ZEN_BLACK) {
-				if (!m_len.IsValid(nLeft) || !m_len.IsValid(nUp))
+				if (!IsValidRun(board, jCol - 1, iRow, 1, 0, nLeft) ||
+					!IsValidRun(board, jCol, iRow - 1, 0, 1, nUp))
 					return S_FALSE;
 				return Next(board, jCol, iRow);
 			}
@@ -169,22 +186,26 @@ namespace {
 			// 文字マス(確定した白)は黒にできない。
 			const BOOL bFixedWhite = XgIsLetter(board.GetCell0(jCol, iRow));
 
-			// 白にできるか? 白連続が長すぎず、盤面の端で閉じる場合は辞書にある長さであること。
-			BOOL bCanWhite = (nLeft + 1 <= m_len.nMaxLen && nUp + 1 <= m_len.nMaxLen);
-			if (jCol == board.Columns() - 1 && !m_len.IsValid(nLeft + 1))
+			// 白にできるか? 未完成の白連続は最大長と辞書の長さを守る。
+			BOOL bCanWhite = CanExtendRun(board, jCol, iRow, 1, 0, nLeft + 1) &&
+							 CanExtendRun(board, jCol, iRow, 0, 1, nUp + 1);
+			if (jCol == board.Columns() - 1 && !IsValidRun(board, jCol, iRow, 1, 0, nLeft + 1))
 				bCanWhite = FALSE;
-			if (iRow == nRows - 1 && !m_len.IsValid(nUp + 1))
+			if (iRow == nRows - 1 && !IsValidRun(board, jCol, iRow, 0, 1, nUp + 1))
 				bCanWhite = FALSE;
 			// 先読み: すぐ右/下がすでに黒マスなら、ここで白連続が閉じる。
 			if (jCol + 1 < board.Columns() &&
-				board.GetCell0(jCol + 1, iRow) == ZEN_BLACK && !m_len.IsValid(nLeft + 1))
+				board.GetCell0(jCol + 1, iRow) == ZEN_BLACK &&
+				!IsValidRun(board, jCol, iRow, 1, 0, nLeft + 1))
 				bCanWhite = FALSE;
 			if (iRow + 1 < nRows &&
-				board.GetCell0(jCol, iRow + 1) == ZEN_BLACK && !m_len.IsValid(nUp + 1))
+				board.GetCell0(jCol, iRow + 1) == ZEN_BLACK &&
+				!IsValidRun(board, jCol, iRow, 0, 1, nUp + 1))
 				bCanWhite = FALSE;
-			// 黒にできるか? 文字マスでなく、左と上の白連続が、ここで辞書にある長さで閉じること。
+			// 黒にできるか? 文字マスでなく、左と上の白連続がここで閉じられること。
 			const BOOL bCanBlack = !bFixedWhite &&
-								   m_len.IsValid(nLeft) && m_len.IsValid(nUp);
+				IsValidRun(board, jCol - 1, iRow, 1, 0, nLeft) &&
+				IsValidRun(board, jCol, iRow - 1, 0, 1, nUp);
 
 			if (!bCanWhite && !bCanBlack)
 				return S_FALSE; // 行き止まり。
@@ -235,7 +256,7 @@ void __fastcall XgAlgo1Cancel(void) noexcept {
 }
 
 // 黒マスパターンの生成(辞書を読み込み済みの版。algorithm3 から繰り返し呼ぶ用)。
-// 辞書の単語の長さに合わせて、辞書にある長さの白連続だけができるようにする。
+// 未完成の白連続は、辞書にある長さだけができるようにする。
 //   ・辞書は読み込まない。内部のキャンセルフラグも触らず、cancel を見る。
 //   ・timeout_ms が 0 以外なら、その時間を超えたら諦めて XG_E_TIMEOUT を返す。
 //   ・結果は solutions に、エラーメッセージは strError に入る。
@@ -285,7 +306,7 @@ HRESULT __fastcall XgAlgo1Generate(const MDict& dict, const MBoard& board, INT n
 
 // アルゴリズム 1(黒マス配置の生成)。
 // bKeepBoard が TRUE なら、board の黒マスと文字マスを保ったまま探索する。
-// nMaxWordLen は単語の最大長(辞書にもっと長い単語があっても、これを超える長さは作らない)。
+// nMaxWordLen は生成する単語の最大長。入力済みの完成単語はこの制限を受けない。
 HRESULT __fastcall XgAlgo1(const MDict& dict, const MBoard& board, INT nMaxWordLen,
 						   std::vector<MBoard>& solutions, MStringW& strError,
 						   BOOL bKeepBoard, size_t max_solutions, size_t num_threads)
