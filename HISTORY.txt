@@ -433,7 +433,7 @@
     - Added HTML import/export functionality.
     - Modified the application to update the title bar when the answer is displayed.
     - Corrected the filename of the README.
-- 20XX-YY-ZZ ver.5.4.5
+- 2026-12-10 ver.5.4.5
     - Prevented the execution of system commands embedded within prompts.
     - Fixed errors in prompts.
     - Fixed an issue where "finding a solution" would fail due to maximum character length or symmetry constraints.
@@ -1186,7 +1186,7 @@
     - HTML入出力機能を追加。
     - 答えを表示したときにタイトルバーを更新するように変更。
     - READMEのファイル名を修正。
-- 20XX-YY-ZZ ver.5.4.5
+- 2026-12-10 ver.5.4.5
     - プロンプト内部のシステムコマンドを実行しないようにした。
     - プロンプトの間違いを修正。
     - 「解を求める」が最大文字長や対称で失敗していたのを修正。
