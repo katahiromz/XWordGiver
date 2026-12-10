@@ -1573,8 +1573,8 @@ FONT 11, "MS UI Gothic", 0, 0, 128 // SHIFTJIS_CHARSET
 // RT_VERSION
 
 1 VERSIONINFO
-FILEVERSION     5, 4, 4, 0
-PRODUCTVERSION  5, 4, 4, 0
+FILEVERSION     5, 4, 5, 0
+PRODUCTVERSION  5, 4, 5, 0
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_APP
 {
@@ -1584,10 +1584,10 @@ FILETYPE        VFT_APP
         {
             VALUE "CompanyName", "片山博文MZ"
             VALUE "FileDescription", "クロスワード ギバー"
-            VALUE "FileVersion", "5.4.4"
+            VALUE "FileVersion", "5.4.5"
             VALUE "LegalCopyright", "Copyright (C) 2012-2026 片山博文MZ. All rights reserved."
             VALUE "ProductName", "XWordGiver"
-            VALUE "ProductVersion", "5.4.4"
+            VALUE "ProductVersion", "5.4.5"
         }
     }
     BLOCK "VarFileInfo"
@@ -1601,7 +1601,7 @@ FILETYPE        VFT_APP
 
 STRINGTABLE
 {
-    IDS_VERSION "クロスワード ギバー ver.5.4.4\nby 片山博文MZ"
+    IDS_VERSION "クロスワード ギバー ver.5.4.5\nby 片山博文MZ"
     IDS_APPNAME "クロスワード ギバー"
     IDS_CANTLOAD "ファイルが読み込めません。"
     IDS_CANTSAVE "保存できませんでした。"
@@ -1654,7 +1654,7 @@ STRINGTABLE
     IDS_VINPUT "ﾀﾃ入力"
     IDS_ABC "英字"
     IDS_DICTIONARY "辞書"
-    IDS_APPINFO "クロスワード ギバー ver.5.4.4"
+    IDS_APPINFO "クロスワード ギバー ver.5.4.5"
     IDS_HINPUT2 "ﾖｺ\n入\n力"
     IDS_VINPUT2 "ﾀﾃ\n入\n力"
     IDS_KANA "カナ"

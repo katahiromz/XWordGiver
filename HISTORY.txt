@@ -433,6 +433,7 @@
     - Added HTML import/export functionality.
     - Modified the application to update the title bar when the answer is displayed.
     - Corrected the filename of the README.
+- 20XX-YY-ZZ ver.5.4.5
 
 # 開発履歴 (Japanese)
 
@@ -1182,3 +1183,4 @@
     - HTML入出力機能を追加。
     - 答えを表示したときにタイトルバーを更新するように変更。
     - READMEのファイル名を修正。
+- 20XX-YY-ZZ ver.5.4.5
