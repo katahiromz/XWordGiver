@@ -214,6 +214,71 @@ static void XgFixedWordSolveTest() {
 	const MBoard shortWord = XgMakeBoard({ L"ABC#", L"DEFG" });
 	XG_SOLVE_CHECK(solve(shortWord) == S_OK);
 	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0] == shortWord);
+
+	MDict symmetricDict;
+	XG_SOLVE_CHECK(SUCCEEDED(symmetricDict.make_mini_dict(MStringListW{
+		L"AB", L"ABCDEFG", L"アA", L"イA", L"イB", L"スB", L"スC",
+		L"クC", L"クD", L"リD", L"リE", L"ーE", L"ーF", L"ムF", L"ムG",
+		L"アイスクリームABCDEF", L"AI", L"BJ", L"CK", L"DL", L"EM", L"FN" })));
+	auto solveSymmetric = [&](const MBoard& board) {
+		solutions.clear();
+		error.clear();
+		return XgAlgo4([&](HRESULT, std::vector<MBoard>& result, size_t, MStringW& message) {
+			solutions = std::move(result);
+			error = std::move(message);
+		}, symmetricDict, board, 5, 1, FALSE, 1, 1000);
+	};
+	const MBoard point = XgMakeBoard({
+		L"アイスクリーム#",
+		L"........" }, RULE_POINTSYMMETRY);
+	XG_SOLVE_CHECK(solveSymmetric(point) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0].IsFull());
+	XG_SOLVE_CHECK(solutions[0].GetCell0(0, 1) == ZEN_BLACK);
+	for (INT j = 0; j < 7; ++j)
+		XG_SOLVE_CHECK(solutions[0].GetCell0(j + 1, 1) == L"ABCDEFG"[j]);
+
+	const MBoard verticalSymmetry = XgMakeBoard({
+		L"アイスクリーム#",
+		L"........" }, RULE_LINESYMMETRYV);
+	XG_SOLVE_CHECK(solveSymmetric(verticalSymmetry) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0].IsFull());
+	for (INT j = 0; j < 7; ++j)
+		XG_SOLVE_CHECK(solutions[0].GetCell0(j, 1) == L"ABCDEFG"[j]);
+	XG_SOLVE_CHECK(solutions[0].GetCell0(7, 1) == ZEN_BLACK);
+
+	const MBoard horizontalSymmetry = XgMakeBoard({
+		L"#アイスクリーム......#",
+		L"ABCDEFGHIJKLMNO" }, RULE_LINESYMMETRYH);
+	XG_SOLVE_CHECK(solveSymmetric(horizontalSymmetry) == S_OK);
+	XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0].IsFull());
+	for (INT j = 0; j < 6; ++j)
+		XG_SOLVE_CHECK(solutions[0].GetCell0(j + 8, 0) == L"ABCDEF"[j]);
+
+	symmetricDict.m_forbidden_words.insert(L"ABCDEFG");
+	XG_SOLVE_CHECK(solveSymmetric(point) == S_FALSE);
+
+	MDict shortDict;
+	XG_SOLVE_CHECK(SUCCEEDED(shortDict.make_mini_dict(MStringListW{L"AB", L"ABCDEFG"})));
+	const INT ruleSets[] = {0, RULE_POINTSYMMETRY, RULE_LINESYMMETRYV, RULE_LINESYMMETRYH};
+	for (INT rules : ruleSets) {
+		const MBoard empty(6, 4, rules);
+		XG_SOLVE_CHECK(XgAlgo1Generate(shortDict, empty, 2, cancel, solutions, error,
+			FALSE, 1, 1, 1000) == S_OK);
+		XG_SOLVE_CHECK(solutions.size() == 1 && solutions[0].AreBlacksOK());
+		const MBoard& pattern = solutions[0];
+		for (INT direction = 0; direction < 2; ++direction) {
+			const INT lines = direction ? pattern.Columns() : pattern.Rows();
+			const INT cells = direction ? pattern.Rows() : pattern.Columns();
+			for (INT line = 0; line < lines; ++line) {
+				INT length = 0;
+				for (INT cell = 0; cell < cells; ++cell) {
+					const WCHAR ch = direction ? pattern.GetCell0(line, cell) : pattern.GetCell0(cell, line);
+					length = ch == ZEN_BLACK ? 0 : length + 1;
+					XG_SOLVE_CHECK(length <= 2);
+				}
+			}
+		}
+	}
 }
 #undef XG_SOLVE_CHECK
 
