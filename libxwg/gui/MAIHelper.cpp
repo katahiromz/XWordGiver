@@ -1033,8 +1033,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 
 				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
 				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
-				L"[[G2:-]]で現在の盤面を補完して盤面を完成します（黒マス追加あり）。"
-				L"[[G3:-]]で現在の盤面を補完して盤面を完成します（黒マス追加なし）。"
+				L"[[G2:-]]で現在の盤面を補完して完成します。"
 				L"盤面を補完することを「解を求める」とも言います。"
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
@@ -1097,8 +1096,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 
 				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
-				L"Use `[[G2:-]]` to save the current grid and complete it (includes the addition of black cells). "
-				L"Use `[[G3:-]]` to save the current grid and complete it (does not include the addition of black cells). "
+				L"Use `[[G2:-]]` to complete the current board. "
 				L"Completing the grid is also referred to as 'finding the solution'. "
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
