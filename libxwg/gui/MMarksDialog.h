@@ -331,6 +331,8 @@ public:
 			::SetDlgItemTextW(hwnd, stc1, XgLoadString(IDS_MARKINGEMPTY).c_str());
 			UpdateButtons(hwnd);
 			break;
+		case psh6: // 候補一覧をコピー。
+			// TODO: XgSetClipboardUnicodeTextを使って改行区切りの二重マス候補をクリップボードにコピーする。
 		default:
 			break;
 		}
