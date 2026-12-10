@@ -97,6 +97,10 @@ public:
 		// プロンプトのテキストをセット。
 		assert(m_promptMapping.size() == (size_t)PROMPT_TYPE_MAX);
 		SetDlgItemTextW(hwnd, edt2, m_promptMapping[0].c_str());
+		// 情報提供設定。
+		CheckDlgButton(hwnd, chx1, m_bAIWatchesBoard ? BST_CHECKED : BST_UNCHECKED);
+		CheckDlgButton(hwnd, chx2, m_bAIWatchesClues ? BST_CHECKED : BST_UNCHECKED);
+		CheckDlgButton(hwnd, chx3, m_bAIWatchesMarking ? BST_CHECKED : BST_UNCHECKED);
 
 		return TRUE;
 	}

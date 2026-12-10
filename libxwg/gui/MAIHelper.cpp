@@ -1163,7 +1163,6 @@ MStringW MAIHelper::GetAIStatus_ja() {
 	if (m_hMainWnd.m_bAIWatchesClues) {
 		if (!m_bSolved) {
 			ret += L"クロスワードにはまだカギはありません。";
-			ret += L"二重マス単語はまだありません。";
 		} else {
 			ret += L"クロスワードのカギがあります。";
 			for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
@@ -1203,6 +1202,17 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		} else {
 			ret += L"二重マス単語はありません。";
 		}
+
+		// 二重マス単語の候補
+		MStringListW candidates;
+		XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
+		if (!m_bSolved || candidates.empty()) {
+			ret += L"二重マス単語の候補はまだありません。";
+		} else {
+			ret += L"二重マス単語の候補: ";
+			ret += XgStrJoin(candidates, MStringW(L", "));
+			ret += L"。";
+		}
 	}
 
 	return ret;
@@ -1234,7 +1244,6 @@ MStringW MAIHelper::GetAIStatus_en() {
 	if (m_hMainWnd.m_bAIWatchesClues) {
 		if (!m_bSolved) {
 			ret += L"The crossword does not have clues yet. ";
-			ret += L"There's no double-frame word. ";
 		} else {
 			ret += L"The crossword has clues. ";
 			for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
@@ -1270,6 +1279,17 @@ MStringW MAIHelper::GetAIStatus_en() {
 			ret += L"'. ";
 		} else {
 			ret += L"There's no double-frame word. ";
+		}
+
+		// 二重マス単語の候補
+		MStringListW candidates;
+		XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
+		if (!m_bSolved || candidates.empty()) {
+			ret += L"There are no double-frame word candidates yet. ";
+		} else {
+			ret += L"Double-frame word candidates: ";
+			ret += XgStrJoin(candidates, MStringW(L", "));
+			ret += L". ";
 		}
 	}
 
@@ -1419,24 +1439,7 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 // AIに現在の状態を報告する。
 MStringW MAIHelper::GetAIStatus() {
 	const BOOL bJapanese = XgIsUserJapanese();
-	MStringW status = bJapanese ? GetAIStatus_ja() : GetAIStatus_en();
-	if (m_hMainWnd.m_bAIWatchesMarking) {
-		MStringListW candidates;
-		if (m_bSolved)
-			XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
-		if (!m_bSolved) {
-			status += bJapanese ? L"二重マス単語の候補はまだありません。"
-								: L"There are no double-frame word candidates yet. ";
-		} else if (candidates.empty()) {
-			status += bJapanese ? L"二重マス単語の候補はありません。"
-								: L"There are no double-frame word candidates. ";
-		} else {
-			status += bJapanese ? L"二重マス単語の候補: " : L"Double-frame word candidates: ";
-			status += XgStrJoin(candidates, MStringW(L", "));
-			status += bJapanese ? L"。" : L". ";
-		}
-	}
-	return status;
+	return bJapanese ? GetAIStatus_ja() : GetAIStatus_en();
 }
 
 // ---------------------------------------------------------------------------
