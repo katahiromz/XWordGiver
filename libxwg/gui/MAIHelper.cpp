@@ -1038,6 +1038,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"盤面を補完することを「解を求める」とも言います。"
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
+				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語)。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
@@ -1101,6 +1102,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Completing the grid is also referred to as 'finding the solution'. "
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
+				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any double-frame word). "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "

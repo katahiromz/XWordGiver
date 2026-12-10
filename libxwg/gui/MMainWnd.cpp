@@ -2769,6 +2769,13 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 			return TRUE;
 		}
 		break;
+	case 5: // 二重マス単語を設定する。
+		if (strs.size() == 1) {
+			auto str = XgNormalizeString(strs[0]);
+			// TODO: MMarksDialogを参考に二重マス単語を設定する。
+			return TRUE;
+		}
+		break;
 	}
 
 	return FALSE;
