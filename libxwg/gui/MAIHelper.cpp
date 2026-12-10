@@ -12,6 +12,7 @@
 #include <memory>
 #include <strsafe.h>
 #include "AIModelsDat.h"
+#include "marks.h"
 #include "resource.h"
 #include "MAIHelper.h"
 
@@ -1202,9 +1203,6 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		} else {
 			ret += L"二重マス単語はありません。";
 		}
-
-		// TODO: MMarksDialog.hを参考に現在の二重マス単語の候補を出力する。
-		//ret += L"現在、以下の二重マス単語の候補があります。";
 	}
 
 	return ret;
@@ -1273,9 +1271,6 @@ MStringW MAIHelper::GetAIStatus_en() {
 		} else {
 			ret += L"There's no double-frame word. ";
 		}
-
-		// TODO: MMarksDialog.hを参考に現在の二重マス単語の候補を出力する。
-		//ret += L"There are candidates for the double-frame words are:\r\n";
 	}
 
 	return ret;
@@ -1423,7 +1418,25 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 
 // AIに現在の状態を報告する。
 MStringW MAIHelper::GetAIStatus() {
-	return XgIsUserJapanese() ? GetAIStatus_ja() : GetAIStatus_en();
+	const BOOL bJapanese = XgIsUserJapanese();
+	MStringW status = bJapanese ? GetAIStatus_ja() : GetAIStatus_en();
+	if (m_hMainWnd.m_bAIWatchesMarking) {
+		MStringListW candidates;
+		if (m_bSolved)
+			XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
+		if (!m_bSolved) {
+			status += bJapanese ? L"二重マス単語の候補はまだありません。"
+								: L"There are no double-frame word candidates yet. ";
+		} else if (candidates.empty()) {
+			status += bJapanese ? L"二重マス単語の候補はありません。"
+								: L"There are no double-frame word candidates. ";
+		} else {
+			status += bJapanese ? L"二重マス単語の候補: " : L"Double-frame word candidates: ";
+			status += XgStrJoin(candidates, MStringW(L", "));
+			status += bJapanese ? L"。" : L". ";
+		}
+	}
+	return status;
 }
 
 // ---------------------------------------------------------------------------

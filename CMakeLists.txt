@@ -79,6 +79,12 @@ if (USE_GUI)
     target_compile_definitions(XWordGiver${BITS} PRIVATE UNICODE _UNICODE)
     target_include_directories(XWordGiver${BITS} PRIVATE . libxwg libxwg/SaveBitmapToFile)
     target_link_libraries(XWordGiver${BITS} PRIVATE libxwg comctl32 imm32 shlwapi gdiplus winmm ole32 userenv)
+
+    add_executable(ai-status-test tests/ai-status-test.cpp XWordGiver_res.rc)
+    target_compile_definitions(ai-status-test PRIVATE UNICODE _UNICODE)
+    target_include_directories(ai-status-test PRIVATE . libxwg libxwg/SaveBitmapToFile)
+    target_link_libraries(ai-status-test PRIVATE libxwg comctl32 imm32 shlwapi gdiplus winmm ole32 userenv)
+
     if(MSVC)
         target_link_options(XWordGiver${BITS} PRIVATE /MANIFEST:NO)
     endif()
