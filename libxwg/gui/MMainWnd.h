@@ -266,6 +266,9 @@ public:
 	MAIHelper m_ai_helper;
 	LOGFONTW m_lfAIHelper = {};
 	BOOL m_bServerAccessConfirmed = FALSE; // サーバーへのアクセスを確認した？
+	BOOL m_bAIWatchesBoard = TRUE;
+	BOOL m_bAIWatchesClues = TRUE;
+	BOOL m_bAIWatchesMarking = TRUE;
 
 	MStringW GetRowOrColumnText(BOOL bRow, INT iRowOrCol);
 	BOOL __fastcall SetHintText(INT number, BOOL bDown, const MStringW& text);

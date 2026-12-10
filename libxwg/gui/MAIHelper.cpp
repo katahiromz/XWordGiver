@@ -1140,63 +1140,71 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 MStringW MAIHelper::GetAIStatus_ja() {
 	MStringW ret;
 
-	for (INT iRow = 0; iRow < m_board.Rows(); ++iRow) {
-		MStringW name = L"R";
-		name += to_mstrW(iRow + 1);
-		ret += name;
-		ret += L"は「";
-		ret += m_hMainWnd.GetRowOrColumnText(TRUE, iRow).c_str();
-		ret += L"」です。";
-	}
-	for (INT iCol = 0; iCol < m_board.Columns(); ++iCol) {
-		MStringW name = L"C";
-		name += to_mstrW(iCol + 1);
-		ret += name;
-		ret += L"は「";
-		ret += m_hMainWnd.GetRowOrColumnText(FALSE, iCol).c_str();
-		ret += L"」です。";
-	}
-
-	if (!m_bSolved) {
-		ret += L"クロスワードにはまだカギはありません。";
-		ret += L"二重マス単語はまだありません。";
-		return ret;
-	}
-
-	ret += L"クロスワードのカギがあります。";
-	for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
-		// タテかヨコかで対象の配列を選ぶ。
-		auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
-		auto& word2clue = m_hMainWnd.m_word2clue;
-
-		for (size_t i = 0; i < info_vec.size(); ++i) {
-			auto number = info_vec[i].m_number;
-			auto word = info_vec[i].m_word;
-			auto text = word2clue[info_vec[i].m_word];
-
-			// 対象のカギ名（An / Dm）を組み立てる。
-			MStringW name = (bDown ? L"D" : L"A");
-			name += to_mstrW(number);
-
+	if (m_hMainWnd.m_bAIWatchesBoard) {
+		for (INT iRow = 0; iRow < m_board.Rows(); ++iRow) {
+			MStringW name = L"R";
+			name += to_mstrW(iRow + 1);
 			ret += name;
-			ret += L"の単語は「";
-			ret += word.c_str();
+			ret += L"は「";
+			ret += m_hMainWnd.GetRowOrColumnText(TRUE, iRow).c_str();
 			ret += L"」です。";
-			ret += name.c_str();
-			ret += L"のヒント文章は「";
-			ret += text.c_str();
+		}
+		for (INT iCol = 0; iCol < m_board.Columns(); ++iCol) {
+			MStringW name = L"C";
+			name += to_mstrW(iCol + 1);
+			ret += name;
+			ret += L"は「";
+			ret += m_hMainWnd.GetRowOrColumnText(FALSE, iCol).c_str();
 			ret += L"」です。";
 		}
 	}
 
-	// 二重マス単語
-	MStringW word;
-	if (XgGetMarkWord(m_display, word) && word.size()) {
-		ret += L"現在、二重マス単語は「";
-		ret += word.c_str();
-		ret += L"」です。";
-	} else {
-		ret += L"二重マス単語はありません。";
+	if (m_hMainWnd.m_bAIWatchesClues) {
+		if (!m_bSolved) {
+			ret += L"クロスワードにはまだカギはありません。";
+			ret += L"二重マス単語はまだありません。";
+		} else {
+			ret += L"クロスワードのカギがあります。";
+			for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
+				// タテかヨコかで対象の配列を選ぶ。
+				auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
+				auto& word2clue = m_hMainWnd.m_word2clue;
+
+				for (size_t i = 0; i < info_vec.size(); ++i) {
+					auto number = info_vec[i].m_number;
+					auto word = info_vec[i].m_word;
+					auto text = word2clue[info_vec[i].m_word];
+
+					// 対象のカギ名（An / Dm）を組み立てる。
+					MStringW name = (bDown ? L"D" : L"A");
+					name += to_mstrW(number);
+
+					ret += name;
+					ret += L"の単語は「";
+					ret += word.c_str();
+					ret += L"」です。";
+					ret += name.c_str();
+					ret += L"のヒント文章は「";
+					ret += text.c_str();
+					ret += L"」です。";
+				}
+			}
+		}
+	}
+
+	if (m_hMainWnd.m_bAIWatchesMarking) {
+		// 二重マス単語
+		MStringW word;
+		if (XgGetMarkWord(m_display, word) && word.size()) {
+			ret += L"現在、二重マス単語は「";
+			ret += word.c_str();
+			ret += L"」です。";
+		} else {
+			ret += L"二重マス単語はありません。";
+		}
+
+		// TODO: MMarksDialog.hを参考に現在の二重マス単語の候補を出力する。
+		//ret += L"現在、以下の二重マス単語の候補があります。";
 	}
 
 	return ret;
@@ -1206,60 +1214,68 @@ MStringW MAIHelper::GetAIStatus_ja() {
 MStringW MAIHelper::GetAIStatus_en() {
 	MStringW ret;
 
-	for (INT iRow = 0; iRow < m_board.Rows(); ++iRow) {
-		MStringW name = L"R";
-		name += to_mstrW(iRow + 1);
-		ret += name;
-		ret += L" is \"";
-		ret += m_hMainWnd.GetRowOrColumnText(TRUE, iRow).c_str();
-		ret += L"\". ";
-	}
-	for (INT iCol = 0; iCol < m_board.Columns(); ++iCol) {
-		MStringW name = L"C";
-		name += to_mstrW(iCol + 1);
-		ret += name;
-		ret += L" is \"";
-		ret += m_hMainWnd.GetRowOrColumnText(FALSE, iCol).c_str();
-		ret += L"\". ";
-	}
-
-	if (!m_bSolved) {
-		ret += L"The crossword does not have clues yet. ";
-		ret += L"There's no double-frame word. ";
-		return ret;
-	}
-
-	ret += L"The crossword has clues. ";
-	for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
-		// Choose the target array depending on whether it's Down or Across.
-		auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
-		auto& word2clue = m_hMainWnd.m_word2clue;
-		for (size_t i = 0; i < info_vec.size(); ++i) {
-			auto number = info_vec[i].m_number;
-			auto word = info_vec[i].m_word;
-			auto text = word2clue[info_vec[i].m_word];
-			// Build the target clue name (An / Dm).
-			MStringW name = (bDown ? L"D" : L"A");
-			name += to_mstrW(number);
-			ret += name.c_str();
-			ret += L"'s word is \"";
-			ret += word.c_str();
+	if (m_hMainWnd.m_bAIWatchesBoard) {
+		for (INT iRow = 0; iRow < m_board.Rows(); ++iRow) {
+			MStringW name = L"R";
+			name += to_mstrW(iRow + 1);
+			ret += name;
+			ret += L" is \"";
+			ret += m_hMainWnd.GetRowOrColumnText(TRUE, iRow).c_str();
 			ret += L"\". ";
-			ret += name.c_str();
-			ret += L"'s hint text is \"";
-			ret += text.c_str();
+		}
+		for (INT iCol = 0; iCol < m_board.Columns(); ++iCol) {
+			MStringW name = L"C";
+			name += to_mstrW(iCol + 1);
+			ret += name;
+			ret += L" is \"";
+			ret += m_hMainWnd.GetRowOrColumnText(FALSE, iCol).c_str();
 			ret += L"\". ";
 		}
 	}
 
-	// Double-frame word
-	MStringW word;
-	if (XgGetMarkWord(m_display, word) && word.size()) {
-		ret += L"Currently, the double-frame word is '";
-		ret += word.c_str();
-		ret += L"'. ";
-	} else {
-		ret += L"There's no double-frame word. ";
+	if (m_hMainWnd.m_bAIWatchesClues) {
+		if (!m_bSolved) {
+			ret += L"The crossword does not have clues yet. ";
+			ret += L"There's no double-frame word. ";
+		} else {
+			ret += L"The crossword has clues. ";
+			for (BOOL bDown = FALSE; bDown <= TRUE; ++bDown) {
+				// Choose the target array depending on whether it's Down or Across.
+				auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
+				auto& word2clue = m_hMainWnd.m_word2clue;
+				for (size_t i = 0; i < info_vec.size(); ++i) {
+					auto number = info_vec[i].m_number;
+					auto word = info_vec[i].m_word;
+					auto text = word2clue[info_vec[i].m_word];
+					// Build the target clue name (An / Dm).
+					MStringW name = (bDown ? L"D" : L"A");
+					name += to_mstrW(number);
+					ret += name.c_str();
+					ret += L"'s word is \"";
+					ret += word.c_str();
+					ret += L"\". ";
+					ret += name.c_str();
+					ret += L"'s hint text is \"";
+					ret += text.c_str();
+					ret += L"\". ";
+				}
+			}
+		}
+	}
+
+	if (m_hMainWnd.m_bAIWatchesMarking) {
+		// Double-frame word
+		MStringW word;
+		if (XgGetMarkWord(m_display, word) && word.size()) {
+			ret += L"Currently, the double-frame word is '";
+			ret += word.c_str();
+			ret += L"'. ";
+		} else {
+			ret += L"There's no double-frame word. ";
+		}
+
+		// TODO: MMarksDialog.hを参考に現在の二重マス単語の候補を出力する。
+		//ret += L"There are candidates for the double-frame words are:\r\n";
 	}
 
 	return ret;

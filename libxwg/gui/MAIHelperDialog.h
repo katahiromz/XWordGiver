@@ -16,6 +16,9 @@ public:
 	MStringW m_ai_provider;
 	MStringW m_ai_model;
     MStringListW m_promptMapping;
+	BOOL m_bAIWatchesBoard = TRUE;
+	BOOL m_bAIWatchesClues = TRUE;
+	BOOL m_bAIWatchesMarking = TRUE;
     HBITMAP m_hbm = nullptr;
 	// 適用(PSN_APPLY)が成功したときに呼ばれる。
 	std::function<void()> m_fnApply;
@@ -117,6 +120,12 @@ public:
 			SetDlgItemTextW(hwnd, edt2, m_promptMapping[0].c_str());
 			Changed(hwnd);
 			break;
+		case chx1:
+		case chx2:
+		case chx3:
+			if (codeNotify == BN_CLICKED)
+    			Changed(hwnd);
+			break;
 		case edt1:
 			if (codeNotify == EN_CHANGE)
     			Changed(hwnd);
@@ -205,6 +214,11 @@ public:
 				m_ai_provider = text;
 				GetDlgItemTextW(hwnd, cmb2, text, _countof(text));
 				m_ai_model = text;
+
+				m_bAIWatchesBoard = (IsDlgButtonChecked(hwnd, chx1) == BST_CHECKED);
+				m_bAIWatchesClues = (IsDlgButtonChecked(hwnd, chx2) == BST_CHECKED);
+				m_bAIWatchesMarking = (IsDlgButtonChecked(hwnd, chx3) == BST_CHECKED);
+
 				if (m_fnApply)
 					m_fnApply();
 			}

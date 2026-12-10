@@ -1039,6 +1039,9 @@ void MMainWnd::ResetSettings() {
 	// AI関連。
 	m_ai_helper.Reset();
 	m_bServerAccessConfirmed = FALSE;
+	m_bAIWatchesBoard = TRUE;
+	m_bAIWatchesClues = TRUE;
+	m_bAIWatchesMarking = TRUE;
 }
 
 // 設定を読み込む。
@@ -1289,6 +1292,16 @@ BOOL MMainWnd::LoadSettings() {
 	if (!app_key.QueryDword(L"ServerAccessConfirmed", dwValue)) {
 		m_bServerAccessConfirmed = !!dwValue;
 	}
+	// AIの監視対称。
+	if (!app_key.QueryDword(L"AIWatchesBoard", dwValue)) {
+		m_bAIWatchesBoard = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"AIWatchesClues", dwValue)) {
+		m_bAIWatchesClues = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"AIWatchesMarking", dwValue)) {
+		m_bAIWatchesMarking = !!dwValue;
+	}
 
 	// プロンプトの個数が変わっているか？
 	BOOL bPromptSizeChange = 
@@ -1415,6 +1428,10 @@ BOOL MMainWnd::SaveSettings() {
 		app_key.SetSz(szFormat, m_ai_helper.m_promptMapping[i].c_str());
 	}
 	app_key.SetDword(L"ServerAccessConfirmed", m_bServerAccessConfirmed);
+	// AIの監視対称。
+	app_key.SetDword(L"AIWatchesBoard", m_bAIWatchesBoard);
+	app_key.SetDword(L"AIWatchesClues", m_bAIWatchesClues);
+	app_key.SetDword(L"AIWatchesMarking", m_bAIWatchesMarking);
 
 	// 製品番号
 	app_key.SetSz(L"ProductVersion", XWORDGIVER_VERSION_W);
@@ -2833,10 +2850,16 @@ void MMainWnd::OpenConfigPropSheet(HWND hwnd, INT nIndex) {
 	};
 	// 「AI ヘルパー」タブ。
 	MAIHelperDialog page5(m_ai_helper);
+	page5.m_bAIWatchesBoard = m_bAIWatchesBoard;
+	page5.m_bAIWatchesClues = m_bAIWatchesClues;
+	page5.m_bAIWatchesMarking = m_bAIWatchesMarking;
 	page5.m_fnApply = [&]() {
 		m_ai_helper.m_provider = page5.m_ai_provider;
 		m_ai_helper.m_model = page5.m_ai_model;
 		m_ai_helper.m_promptMapping = page5.m_promptMapping;
+		m_bAIWatchesBoard = page5.m_bAIWatchesBoard;
+		m_bAIWatchesClues = page5.m_bAIWatchesClues;
+		m_bAIWatchesMarking = page5.m_bAIWatchesMarking;
 	};
 #ifndef NDEBUG
 	// 「上級者向け」タブ。
