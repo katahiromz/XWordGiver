@@ -58,6 +58,9 @@ jobs:
       - name: Run fixed-word solve test
         run: .\build\${{ matrix.configuration }}\testmain.exe --fixed-word-solve-only
 
+      - name: Run AI status test
+        run: .\build\${{ matrix.configuration }}\ai-status-test.exe
+
   msys2-build:
     name: Windows (MINGW64 / MSYS2)
     runs-on: windows-latest
@@ -91,3 +94,7 @@ jobs:
       - name: Run fixed-word solve test
         shell: msys2 {0}
         run: ./build/testmain.exe --fixed-word-solve-only
+
+      - name: Run AI status test
+        shell: msys2 {0}
+        run: ./build/ai-status-test.exe
