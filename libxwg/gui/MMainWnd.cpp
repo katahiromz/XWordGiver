@@ -2771,8 +2771,20 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 		break;
 	case 5: // 二重マス単語を設定する。
 		if (strs.size() == 1) {
-			auto str = XgNormalizeString(strs[0]);
-			// TODO: MMarksDialogを参考に二重マス単語を設定する。
+			auto str = strs[0];
+			XgStrTrim(str);
+			str = XgNormalizeString(str);
+			if (str.empty()) {
+				m_vMarks.clear();
+			} else {
+				std::vector<MMarkLayout> layouts;
+				if (!XgGenerateMarkLayouts(m_display, str, layouts))
+					return FALSE;
+				m_vMarks = std::move(layouts[0]);
+			}
+			SendMessageW(xg_hMainWnd, XGWM_MARKSUPDATE, 0, 0);
+			InvalidateImage();
+			UpdateTitleBarText();
 			return TRUE;
 		}
 		break;
