@@ -21,6 +21,7 @@ namespace {
 	struct MLenStat {
 		INT nMaxLen = 0;				// 使える単語の最大長(辞書と nMaxWordLen の小さい方)。
 		std::vector<BOOL> valid;		// valid[L]: 長さ L の白連続を許すか。
+		std::vector<BOOL> validSymmetric; // 対称性で白が強制される場合に使える長さ。
 		std::vector<double> hazard;	 // hazard[L]: 長さ L の白連続を黒で閉じる確率。
 
 		// 長さ nLen の白連続は、黒マスや盤面の端で閉じてよいか?
@@ -36,21 +37,26 @@ namespace {
 	};
 
 	// 辞書から MLenStat を作る。除外タグの単語は数えない。
-	MLenStat XgMakeLenStat(const MDict& dict, INT nMaxWordLen) {
+	MLenStat XgMakeLenStat(const MDict& dict, INT nMaxWordLen, INT nMaxBoardLen) {
 		// 長さごとの単語数。
 		std::vector<size_t> count;
+		MLenStat stat;
+		stat.validSymmetric.assign(nMaxBoardLen + 1, FALSE);
 		for (const auto& word : dict.m_word_list) {
 			const size_t len = word.size();
-			if (len < 2 || len > (size_t)nMaxWordLen)
+			if (len < 2)
 				continue;
 			if (dict.m_forbidden_words.count(word) > 0)
+				continue;
+			if (len <= (size_t)nMaxBoardLen)
+				stat.validSymmetric[len] = TRUE;
+			if (len > (size_t)nMaxWordLen)
 				continue;
 			if (count.size() <= len)
 				count.resize(len + 1);
 			++count[len];
 		}
 
-		MLenStat stat;
 		if (count.empty())
 			return stat; // 使える単語がない(nMaxLen == 0)。
 
@@ -94,13 +100,32 @@ namespace {
 			return TRUE;
 		}
 
+		BOOL IsForcedWhiteRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
+			for (INT k = 0; k < length; ++k) {
+				MBoardPos positions[8];
+				const INT count = board.GetMirroredPositions(j - k * dj, i - k * di, positions);
+				BOOL forced = FALSE;
+				for (INT p = 0; p < count; ++p) {
+					if (XgIsLetter(board.GetCell0(positions[p].m_j, positions[p].m_i))) {
+						forced = TRUE;
+						break;
+					}
+				}
+				if (!forced)
+					return FALSE;
+			}
+			return TRUE;
+		}
+
 		// 完成済みの単語は辞書や最大長に関係なく残す。
 		BOOL IsValidRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
-			return m_len.IsValid(length) || IsFixedRun(board, j, i, dj, di, length);
+			return m_len.IsValid(length) || IsFixedRun(board, j, i, dj, di, length) ||
+				(length < (INT)m_len.validSymmetric.size() && m_len.validSymmetric[length] &&
+				 IsForcedWhiteRun(board, j, i, dj, di, length));
 		}
 
 		BOOL CanExtendRun(const MBoard& board, INT j, INT i, INT dj, INT di, INT length) const {
-			return length <= m_len.nMaxLen || IsFixedRun(board, j, i, dj, di, length);
+			return length <= m_len.nMaxLen || IsForcedWhiteRun(board, j, i, dj, di, length);
 		}
 
 		// 次のマスへ。
@@ -295,7 +320,7 @@ HRESULT __fastcall XgAlgo1Generate(const MDict& dict, const MBoard& board, INT n
 			}
 		}
 
-		const MLenStat len = XgMakeLenStat(dict, nMaxWordLen);
+		const MLenStat len = XgMakeLenStat(dict, nMaxWordLen, __max(copy.Columns(), copy.Rows()));
 		if (len.nMaxLen < 2)
 			throw MInvalidArgument { L"dict" }; // 使える単語がない。
 
