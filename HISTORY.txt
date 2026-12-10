@@ -434,6 +434,8 @@
     - Modified the application to update the title bar when the answer is displayed.
     - Corrected the filename of the README.
 - 20XX-YY-ZZ ver.5.4.5
+    - Prevented the execution of system commands embedded within prompts.
+    - Fixed errors in prompts.
 
 # 開発履歴 (Japanese)
 
@@ -1184,3 +1186,5 @@
     - 答えを表示したときにタイトルバーを更新するように変更。
     - READMEのファイル名を修正。
 - 20XX-YY-ZZ ver.5.4.5
+    - プロンプト内部のシステムコマンドを実行しないようにした。
+    - プロンプトの間違いを修正。

@@ -126,9 +126,10 @@ public:
 	// 現在のプロバイダーの会話履歴を消す。
 	void ResetHistory();
 
-	// 入力欄からの質問を処理する。空白除去、システムコマンドの判定と実行、
-	// 事前情報(現在の盤面)の付加を行ってから非同期に送る。
-	void AskQuestion(PCWSTR text);
+	// 入力欄からの質問を処理する。...
+	// bAllowCommands が FALSE なら、text 内の「[[An:XXX]]」をシステムコマンドとして
+	// 扱わず、そのままAIへの質問として送る(プロンプトのテンプレート用)。
+	void AskQuestion(PCWSTR text, BOOL bAllowCommands = TRUE);
 
 	// 1行を出力する(GUIのリスト、およびコールバック)。(*...*)タグは除去される。
 	void AddLine(const MStringW& line);

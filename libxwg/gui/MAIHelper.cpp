@@ -725,8 +725,9 @@ BOOL MAIHelper::Start(HWND hwndNotify) {
 	m_outputBuffer.clear();
 
 	// 初期質問があれば投げる。
-	if (!m_initialQuestion.empty())
+	if (!m_initialQuestion.empty()) {
 		Ask(m_initialQuestion);
+	}
 	return TRUE;
 }
 
@@ -1030,12 +1031,12 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"システムはあなたのコマンド出力「[[Wn:XXX]]」で二重マス単語を「XXX」に書き換えます(nは1、XXXは任意のテキスト)。"
 				L"二重マス単語は盤面にない文字を使えません。"
 
-				L"[[Gn:c,r]]でc列r行の白マスの盤面を新規作成します（nは0、c,rは自然数）。"
-				L"[[Gn:c,r]]でc列r行の盤面の問題を生成します（nは1、c,rは自然数）。"
-				L"[[Gn:-]]で現在の盤面を保管して盤面を完成します（nは2、黒マス追加あり）。"
-				L"[[Gn:-]]で現在の盤面を保管して盤面を完成します（nは3、黒マス追加なし）。"
+				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
+				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
+				L"[[G2:-]]で現在の盤面を補完して盤面を完成します（黒マス追加あり）。"
+				L"[[G3:-]]で現在の盤面を補完して盤面を完成します（黒マス追加なし）。"
 				L"盤面を補完することを「解を求める」とも言います。"
-				L"[[Gn:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します（nは4）。"
+				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
@@ -1094,12 +1095,12 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"The system replaces the double-frame word with \"XXX\" based on your command output \"[[Wn:XXX]]\" (n is 1, XXX is any text). "
 				L"You cannot use letters that are not already on the board, for the double-frame word. "
 
-				L"Use `[[Gn:c,r]]` to create a new blank grid with `c` columns and `r` rows (where `n=0`, and `c` and `r` are natural numbers). "
-				L"Use `[[Gn:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (where `n=1`, and `c` and `r` are natural numbers). "
-				L"Use `[[Gn:-]]` to save the current grid and complete it (where `n=2`; includes the addition of black cells). "
-				L"Use `[[Gn:-]]` to save the current grid and complete it (where `n=3`; does not include the addition of black cells). "
+				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
+				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
+				L"Use `[[G2:-]]` to save the current grid and complete it (includes the addition of black cells). "
+				L"Use `[[G3:-]]` to save the current grid and complete it (does not include the addition of black cells). "
 				L"Completing the grid is also referred to as 'finding the solution'. "
-				L"Use `[[Gn:WL]]` to generate a skeleton grid from a comma-separated list of words, `WL` (where `n=4`). "
+				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
@@ -1424,7 +1425,7 @@ static void NormalizeCommandBrackets(MStringW& str) {
 }
 
 // 入力欄からの質問を処理する。
-void MAIHelper::AskQuestion(PCWSTR text) {
+void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	if (!text || !text[0])
 		return;
 
@@ -1449,7 +1450,7 @@ void MAIHelper::AskQuestion(PCWSTR text) {
 	// （実際の解析・適用と同じFindNextAICommandを使うことで、判定と実処理の
 	// ロジックがずれないようにする）。
 	bool bIsCommand;
-	{
+	if (bAllowCommands) {   // プロンプトのときはコマンド判定をしない
 		size_t posScan = 0;
 		MStringW key, text2;
 		bIsCommand = FindNextAICommand(str, posScan, key, text2);
@@ -1524,7 +1525,7 @@ BOOL MAIHelper::GenerateClue(INT nNumber, BOOL bDown) {
 
 	if (!EnsureReady())
 		return FALSE;
-	AskQuestion(GetPromptString(PROMPT_TYPE_GENERATE_CLUE, GetClueName(nNumber, bDown)).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_GENERATE_CLUE, GetClueName(nNumber, bDown)).c_str(), FALSE);
 	return TRUE;
 }
 
@@ -1532,7 +1533,7 @@ BOOL MAIHelper::GenerateClue(INT nNumber, BOOL bDown) {
 void MAIHelper::RegenerateCluesAll() {
 	if (!EnsureReady())
 		return;
-	AskQuestion(GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW()).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW()).c_str(), FALSE);
 }
 
 // このカギを解説する。
@@ -1543,7 +1544,7 @@ BOOL MAIHelper::ExplainClue(INT nNumber, BOOL bDown) {
 
 	if (!EnsureReady())
 		return FALSE;
-	AskQuestion(GetPromptString(PROMPT_TYPE_EXPLAIN_CLUE, GetClueName(nNumber, bDown)).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_EXPLAIN_CLUE, GetClueName(nNumber, bDown)).c_str(), FALSE);
 	return TRUE;
 }
 
@@ -1551,21 +1552,21 @@ BOOL MAIHelper::ExplainClue(INT nNumber, BOOL bDown) {
 void MAIHelper::CheckQualityOfAllClues() {
 	if (!EnsureReady())
 		return;
-	AskQuestion(GetPromptString(PROMPT_TYPE_CHECK_QUALITY_OF_ALL_CLUES, MStringW()).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_CHECK_QUALITY_OF_ALL_CLUES, MStringW()).c_str(), FALSE);
 }
 
 // 季節を分析する。
 void MAIHelper::JudgeSeason() {
 	if (!EnsureReady())
 		return;
-	AskQuestion(GetPromptString(PROMPT_TYPE_JUDGE_SEASON, MStringW()).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_JUDGE_SEASON, MStringW()).c_str(), FALSE);
 }
 
 // テーマを分析する。
 void MAIHelper::JudgeTheme() {
 	if (!EnsureReady())
 		return;
-	AskQuestion(GetPromptString(PROMPT_TYPE_JUDGE_THEME, MStringW()).c_str());
+	AskQuestion(GetPromptString(PROMPT_TYPE_JUDGE_THEME, MStringW()).c_str(), FALSE);
 }
 
 // カスタム プロンプト。
@@ -1580,7 +1581,7 @@ void MAIHelper::CustomPrompt(INT type, const MStringW& clue_name) {
 	}
 	if (!EnsureReady())
 		return;
-	AskQuestion(GetPromptString(iPrompt, clue_name).c_str());
+	AskQuestion(GetPromptString(iPrompt, clue_name).c_str(), FALSE);
 }
 
 // ===========================================================================
