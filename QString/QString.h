@@ -135,8 +135,32 @@ protected:
         _resize_0((newCapacity * 3) / 2, alloc);
     }
 
+    inline bool _is_self_range(const T_CHAR *pszText, size_type cchText) const XNOEXCEPT
+    {
+        const uintptr_t begin = reinterpret_cast<uintptr_t>(m_pszText);
+        const uintptr_t source = reinterpret_cast<uintptr_t>(pszText);
+        const uintptr_t end = begin + (m_nLength + 1) * sizeof(T_CHAR);
+        if (source < begin || source >= end)
+            return false;
+        const size_type offset = size_type((source - begin) / sizeof(T_CHAR));
+        return (source - begin) % sizeof(T_CHAR) == 0 &&
+               cchText <= m_nLength + 1 - offset;
+    }
+
+    inline void _protect_self_range(self_type& temp, const T_CHAR *&pszText,
+                                    size_type cchText) const XNOEXCEPT
+    {
+        if (_is_self_range(pszText, cchText))
+        {
+            temp.assign(pszText, cchText);
+            pszText = temp.m_pszText;
+        }
+    }
+
     void _copy(const T_CHAR *pszText, size_type cchText) XNOEXCEPT
     {
+        self_type temp;
+        _protect_self_range(temp, pszText, cchText);
         _resize_1(cchText + 1);
         memcpy(m_pszText, pszText, cchText * sizeof(T_CHAR));
         m_nLength = cchText;
@@ -158,6 +182,8 @@ protected:
         if (!cchText)
             return;
 
+        self_type temp;
+        _protect_self_range(temp, pszText, cchText);
         _insert_0(index, pszText, cchText);
     }
 
@@ -500,16 +526,12 @@ public:
     }
     inline void append(const T_CHAR *pszText) XNOEXCEPT
     {
-        size_type cchText = _length(pszText);
-        size_type newLength = m_nLength + cchText;
-
-        _resize_1(newLength + 1);
-        memcpy(&m_pszText[m_nLength], pszText, cchText * sizeof(T_CHAR));
-        m_nLength = newLength;
-        m_pszText[m_nLength] = 0;
+        append(pszText, _length(pszText));
     }
     inline void append(const T_CHAR *pszText, size_type cchText) XNOEXCEPT
     {
+        self_type temp;
+        _protect_self_range(temp, pszText, cchText);
         size_type newLength = m_nLength + cchText;
         _resize_1(newLength + 1);
         memcpy(&m_pszText[m_nLength], pszText, cchText * sizeof(T_CHAR));
@@ -583,12 +605,17 @@ public:
     }
     inline void replace(size_type index, size_type count, const T_CHAR *pszText, size_type cchText) XNOEXCEPT
     {
+        self_type temp;
+        _protect_self_range(temp, pszText, cchText);
         _replace_1(index, count, pszText, cchText);
     }
 
     inline void resize(size_type length) XNOEXCEPT
     {
+        const size_type oldLength = m_nLength;
         _resize_1(length + 1);
+        if (length > oldLength)
+            _fill_n(&m_pszText[oldLength], length - oldLength, T_CHAR());
         m_nLength = length;
         m_pszText[m_nLength] = 0;
     }
@@ -613,7 +640,7 @@ public:
 
     inline void reserve(size_type length)
     {
-        _resize_0(length + 1, is_alloc());
+        _resize_1(length + 1);
     }
 
     inline int compare(const T_CHAR *psz) const XNOEXCEPT
