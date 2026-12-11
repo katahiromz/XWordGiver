@@ -184,6 +184,40 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
 	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.empty() && display.m_mapNumCro2.empty());
 
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n* Across words\nABC: 1, 1: too long\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAB: 1, 1: clue: with colon\nCD: 1, 2: second clue\n"
+		"* Down words\nAC: 1, 1: third clue\nBD: 2, 1: fourth clue\n"));
+	XG_FILE_LOAD_CHECK(XgLoadEcwFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved);
+	XG_FILE_LOAD_CHECK(display.m_word2clue[L"\uff21\uff22"] == L"clue: with colon");
+
+	MBoard xwdBoard(2, 2, 0);
+	xwdBoard.SetCell(0, 0, L'A');
+	xwdBoard.SetCell(1, 0, L'B');
+	xwdBoard.SetCell(0, 1, L'C');
+	xwdBoard.SetCell(1, 1, L'D');
+	MStringW boardText;
+	XG_FILE_LOAD_CHECK(XgTextFromBoard(boardText, xwdBoard));
+	MStringW xwd = boardText;
+	xwd += XgIsUserJapanese() ? MStringW(14, L'\u2015') : L"----------------------------";
+	xwd += L"\r\n(99, 99)X\r\n(2, 1)B\r\n";
+	HANDLE hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	XG_FILE_LOAD_CHECK(hFile != INVALID_HANDLE_VALUE);
+	DWORD bytesWritten;
+	XG_FILE_LOAD_CHECK(WriteFile(hFile, xwd.data(), DWORD(xwd.size() * sizeof(WCHAR)),
+		&bytesWritten, nullptr));
+	XG_FILE_LOAD_CHECK(bytesWritten == DWORD(xwd.size() * sizeof(WCHAR)));
+	XG_FILE_LOAD_CHECK(CloseHandle(hFile));
+	XG_FILE_LOAD_CHECK(XgLoadXwdFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
+	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
+
 #ifdef USE_JSON
 	display.m_nViewMode = XG_VIEW_SKELETON;
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
