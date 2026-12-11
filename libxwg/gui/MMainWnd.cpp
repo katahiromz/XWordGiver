@@ -4304,7 +4304,7 @@ void MMainWnd::OnClearNonBlocks(HWND hwnd) {
 		for (INT j = 0; j < m_board.Columns(); ++j) {
 			WCHAR oldch = m_board.GetCell0(j, i);
 			if (XgIsLetter(oldch)) {
-				m_board.SetCell0(j, i, ZEN_SPACE);
+				m_board.SetCell(j, i, ZEN_SPACE);
 				bChanged = TRUE;
 			}
 		}

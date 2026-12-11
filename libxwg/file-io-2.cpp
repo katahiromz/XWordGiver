@@ -260,6 +260,13 @@ BOOL XgSaveXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	FILE *fout = _wfopen(filename, L"wb");
 	if (!fout)
 		return FALSE;
+	auto closeFile = [&]() noexcept -> BOOL {
+		if (!fout)
+			return TRUE;
+		FILE *file = fout;
+		fout = nullptr;
+		return fclose(file) == 0;
+	};
 
 	auto& board = display.m_bSolved ? display.m_solution : display.m_board;
 	auto& vHorzInfo = display.m_vHorzInfo;
@@ -400,12 +407,17 @@ BOOL XgSaveXDFile(MBoardDisplay& display, LPCWSTR filename) {
 		// ルール。
 		fprintf(fout, "\nPolicy: %d\n", xg_nRules);
 
-		fclose(fout);
+		const BOOL write_ok = !ferror(fout);
+		const BOOL close_ok = closeFile();
+		if (!write_ok || !close_ok) {
+			::DeleteFileW(filename);
+			return FALSE;
+		}
 		return TRUE;
 	}
 	catch(...)
 	{
-		;
+		closeFile();
 	}
 
 	// 正しく書き込めなかった。不正なファイルを消す。

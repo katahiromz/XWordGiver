@@ -1,5 +1,6 @@
 ﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
+#include "gui/EnvVars.h"
 #define MString MString
 #include "MFile.hpp"
 #undef MString
@@ -133,6 +134,16 @@ static void TestUndoableBoardCommands(MMainWnd& mainWnd) {
 	checkUndo([&](HWND h) { mainWnd.OnSwapTopBottom(h); });
 	checkUndo([&](HWND h) { mainWnd.OnFill(h, TRUE); });
 
+	mainWnd.ClearUndoBuffer();
+	mainWnd.m_board = MBoard(3, 3, RULE_DONTDIVIDE);
+	mainWnd.m_board.SetCell(0, 0, L'A');
+	mainWnd.m_board.SetCell(1, 1, ZEN_BLACK);
+	mainWnd.m_solution = mainWnd.m_board;
+	mainWnd.OnClearNonBlocks(hwnd);
+	CHECK(mainWnd.m_board.GetCell0(0, 0) == ZEN_SPACE);
+	CHECK(mainWnd.m_board.NonSpaceCount() == 1);
+	CHECK(!mainWnd.m_board.IsFull());
+
 	xg_hMainWnd = nullptr;
 	mainWnd.m_hwnd = nullptr;
 	s_undoTestMainWnd = nullptr;
@@ -155,6 +166,28 @@ static void TestReadAllReportsErrors() {
 	DeleteFileW(path);
 }
 
+static void TestEnvironmentRefreshPreservesAppChanges() {
+	WCHAR path[32768];
+	DWORD length = GetEnvironmentVariableW(L"PATH", path, _countof(path));
+	CHECK(length != 0 && length < _countof(path));
+	const std::wstring original(path, length);
+
+	CHECK(InitEnvironmentTracking());
+	const WCHAR appPath[] = L"XWordGiver application PATH";
+	CHECK(SetEnvironmentVariableW(L"PATH", appPath));
+	CHECK(_wputenv_s(L"PATH", appPath) == 0);
+	CHECK(RefreshEnvironment(FALSE));
+
+	WCHAR refreshed[32768];
+	length = GetEnvironmentVariableW(L"PATH", refreshed, _countof(refreshed));
+	CHECK(length == _countof(appPath) - 1);
+	CHECK(std::wstring(refreshed, length) == appPath);
+
+	CHECK(SetEnvironmentVariableW(L"PATH", original.c_str()));
+	CHECK(_wputenv_s(L"PATH", original.c_str()) == 0);
+	ClearEnvironment();
+}
+
 int main() {
 	CHECK(SUCCEEDED(XgInitialize()));
 	const LCID oldLocale = GetThreadLocale();
@@ -165,6 +198,7 @@ int main() {
 		TestRowAndColumnNormalization(mainWnd);
 		TestUndoableBoardCommands(mainWnd);
 		TestReadAllReportsErrors();
+		TestEnvironmentRefreshPreservesAppChanges();
 	}
 	CHECK(SetThreadLocale(oldLocale));
 	XgUninitialize();

@@ -291,7 +291,7 @@ XgAlgo5(xg_algo_quit_fn_t fnQuit, const MBoard& board, const MStringSetW& words,
 		// 単語群を検査して、長い順(同じ長さなら辞書順)に並べる。先頭が探索の根になる。
 		MStringListW list(words.begin(), words.end());
 		for (auto& word : list) {
-			if (word.size() < 2)
+			if (word.size() < 2 || word.size() > XG_MAX_SIZE)
 				throw MInvalidArgument { L"word" };
 			for (auto ch : word) {
 				if (!XgIsLetter(ch))
