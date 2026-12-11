@@ -454,6 +454,9 @@
     - Rejected EclipseCrossword entries that conflict at crossing cells.
     - Preserved colons in EclipseCrossword clues and rejected entries outside the board.
     - Corrected XWD double-frame coordinates and ignored out-of-bounds marks.
+    - Rejected embedded NUL characters in text files.
+    - Rejected non-integer XWJ double-frame coordinates.
+    - Preserved long CRP clues without truncation.
 
 # 開発履歴 (Japanese)
 
@@ -1230,3 +1233,6 @@
     - CRPファイルの盤面寸法を厳密に解析。
     - BOMなしUTF-16テキストの奇数バイト列を拒否。
     - XWDファイルの奇数バイト列を拒否。
+    - テキストファイル内のNUL文字を拒否。
+    - XWJファイルの二重マス座標を整数として検証。
+    - CRPファイルの長いヒントを切り詰めずに読み込み。
