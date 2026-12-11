@@ -464,7 +464,7 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	MBoardDisplay xdDisplay;
-	xdDisplay.m_board = XgMakeBoard({ L"AB", L"CD" });
+	xdDisplay.m_board = XgMakeBoard({ L"ＡＢ", L"ＣＤ" }, xg_nRules | RULE_DONTDIVIDE);
 	xdDisplay.m_solution = xdDisplay.m_board;
 	MBoardDisplay xdLoaded;
 	XG_FILE_LOAD_CHECK(XgSaveXDFile(xdDisplay, tempFile));
