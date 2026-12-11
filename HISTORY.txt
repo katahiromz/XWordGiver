@@ -476,6 +476,11 @@
     - Detected partial writes and close errors in common file output.
     - Prevented file writes from looping forever when no bytes are written.
     - Detected write and flush failures when saving XWJ/CRP files.
+    - Preserved application-defined environment variables during refresh.
+    - Kept board occupancy counts correct when clearing entered letters.
+    - Rejected word-list entries larger than the maximum board dimension.
+    - Detected write and close failures when saving XD files.
+    - Closed XD output files and removed incomplete files after serialization exceptions.
 
 # 開発履歴 (Japanese)
 
@@ -1288,3 +1293,8 @@
     - 共通ファイル出力で部分書き込みとクローズ時のエラーを検出するように修正。
     - ファイル書き込みが進まない場合に無限ループしないように修正。
     - XWJ/CRP保存時に書き込み・フラッシュエラーを検出するように修正。
+    - 環境変数の更新時にアプリ独自の値を上書きしないように修正。
+    - 文字マスのクリア時に盤面のマス数カウンターが不整合になる問題を修正。
+    - 盤面の最大寸法を超える単語リスト項目を拒否するように修正。
+    - XDファイル保存時の書き込み・クローズエラーを検出するように修正。
+    - XD保存の例外時にファイルを閉じ、未完成のファイルを削除するように修正。

@@ -110,8 +110,7 @@ BOOL RefreshEnvironment(BOOL overwriteAppChanges/* = FALSE*/) {
 			// 変更された。アプリが手を加えていなければ更新
 			if (!exists || overwriteAppChanges || cur == it->second)
 				SetVar(name, newValue.c_str());
-		} else {
-			// 念のため、ここでも定義。
+		} else if (overwriteAppChanges || !exists) {
 			SetVar(name, it->second.c_str());
 		}
 	}
