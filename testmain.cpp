@@ -220,6 +220,10 @@ static void XgFileLoadRegressionTest() {
 		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
 		"[Clue]\nCount=1\nClue1=ZZ:not on board\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AA\nLine2=AA\n"
+		"[Clue]\nCount=2\nClue1=AA:first clue\nClue2=AA:conflicting clue\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"[Cross]\nWidth=4\nHeight=4\n"
@@ -251,7 +255,9 @@ static void XgFileLoadRegressionTest() {
 		"Header\n\n\nAB\nCD\n\n\n"
 		"A1. first across ~ ZZ\nA3. second across ~ CD\n"
 		"D1. first down ~ AC\nD2. second down ~ BD\n"));
+	display.m_bSolved = TRUE;
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved);
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAB\nCD\n\n\n"
@@ -267,6 +273,33 @@ static void XgFileLoadRegressionTest() {
 		"A1. first across ~ AB\nA1. duplicate across ~ AB\n"
 		"D1. first down ~ AC\nD2. second down ~ BD\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nAA\n\n\n"
+		"A1. first across ~ AA\nA3. conflicting across ~ AA\n"
+		"D1. first down ~ AA\nD2. second down ~ AA\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nAA\n\n\n(No clues)\n\n\nNUMCRO-1x: A\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nAA\n\n\n(No clues)\n\n\n"
+		"NUMCRO-0001: A\nNUMCRO-0002: A\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nAA\n\n\n"
+		"A1. across one ~ AA\nA3. across two ~ AA\n"
+		"D1. down one ~ AA\nD2. down two ~ AA\n\n\n"
+		"NUMCRO-0001: A\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.size() == 1 &&
+		display.m_mapNumCro1[L'A'] == 1 && display.m_mapNumCro2[1] == L'A');
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAA: 1, 1: first clue\nAA: 1, 2: conflicting clue\n"
+		"* Down words\nAA: 1, 1: first clue\nAA: 2, 1: first clue\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n"
@@ -340,7 +373,9 @@ static void XgFileLoadRegressionTest() {
 		DWORD(duplicateClueXwd.size() * sizeof(WCHAR)), &bytesWritten, nullptr));
 	XG_FILE_LOAD_CHECK(bytesWritten == DWORD(duplicateClueXwd.size() * sizeof(WCHAR)));
 	XG_FILE_LOAD_CHECK(CloseHandle(hFile));
+	display.m_bSolved = TRUE;
 	XG_FILE_LOAD_CHECK(!XgLoadXwdFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved);
 
 	MStringW invalidClueXwd = boardText + L"\n≪ZZ≫not on board\n";
 	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
@@ -399,6 +434,32 @@ static void XgFileLoadRegressionTest() {
 		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue.size() == 4);
+
+	MBoardDisplay repeatedWord;
+	repeatedWord.m_bSolved = TRUE;
+	repeatedWord.m_solution = MBoard(2, 2, 0);
+	for (INT y = 0; y < 2; ++y)
+		for (INT x = 0; x < 2; ++x)
+			repeatedWord.m_solution.SetCell(x, y, L'A');
+	XG_FILE_LOAD_CHECK(XgDoNumbering(repeatedWord.m_solution,
+		repeatedWord.m_vHorzInfo, repeatedWord.m_vVertInfo));
+	repeatedWord.m_word2clue[L"AA"] = L"same clue";
+	XG_FILE_LOAD_CHECK(XgSaveXwjFile(repeatedWord, tempFile));
+	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue[L"AA"] == L"same clue");
+
+	repeatedWord.m_word2clue.clear();
+	XG_FILE_LOAD_CHECK(XgSaveXwjFile(repeatedWord, tempFile));
+	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue.empty());
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AA\",\"AA\"],"
+		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":true,"
+		"\"hints\":{\"v\":[[1,\"AA\",\"first\"],[2,\"AA\",\"conflict\"]],"
+		"\"h\":[[1,\"AA\",\"first\"],[3,\"AA\",\"first\"]]},"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"

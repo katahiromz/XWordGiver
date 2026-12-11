@@ -63,6 +63,7 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	XG_VIEW_MODE view_mode = display.m_nViewMode;
 	INT nRules = display.m_board.Rules();
 	std::vector<MBoardPos> vMarks;
+	BOOL isSolved = FALSE;
 
 	// 文字列を行に分割する。
 	INT iSection = 0;
@@ -96,16 +97,21 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 				if (line.size() > 4 && line.find(L"MARK") == 0 &&
 					L'0' <= line[4] && line[4] <= L'9') {
 					marks.push_back(line);
-				} else if (line.size() > 7 && line.find(L"NUMCRO-") == 0 &&
-					L'0' <= line[7] && line[7] <= L'9') {
+				} else if (line.find(L"NUMCRO-") == 0) {
 					// ナンクロモード。
 					const auto ich = line.find(L": ");
-					if (ich != line.npos && ich + 2 < line.size()) {
-						INT number = wcstoul(&line.c_str()[7], nullptr, 10);
-						WCHAR ch = line.c_str()[ich + 2];
-						mapNumCro1[ch] = number;
-						mapNumCro2[number] = ch;
-					}
+					INT number;
+					if (ich == line.npos || ich <= 7 || ich + 3 != line.size() ||
+						!XgParseStrictInteger(line.substr(7, ich - 7), number) || number <= 0)
+						return FALSE;
+					const WCHAR ch = line[ich + 2];
+					auto charIt = mapNumCro1.find(ch);
+					auto numberIt = mapNumCro2.find(number);
+					if ((charIt != mapNumCro1.end() && charIt->second != number) ||
+						(numberIt != mapNumCro2.end() && numberIt->second != ch))
+						return FALSE;
+					mapNumCro1[ch] = number;
+					mapNumCro2[number] = ch;
 				} else if (line.find(L"Box: ") == 0) {
 					// ボックスは廃止。
 				} else if (line.find(L"ViewMode:") == 0) {
@@ -184,7 +190,6 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 		}
 	}
 
-	display.m_bSolved = FALSE;
 	if (board.IsFull() && clues.size()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
@@ -220,14 +225,16 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 					return FALSE;
 				auto hint = str0.substr(iDot + 1, iTilda - (iDot + 1));
 				XgStrTrim(hint);
-				word2clue[word] = hint;
+				auto inserted = word2clue.emplace(word, hint);
+				if (!inserted.second && inserted.first->second != hint)
+					return FALSE;
 			}
 			if (!clueSlots.empty() &&
 				clueSlots.size() != vHorzInfo.size() + vVertInfo.size())
 			{
 				return FALSE;
 			}
-			display.m_bSolved = !word2clue.empty();
+			isSolved = !word2clue.empty();
 		}
 	}
 
@@ -235,6 +242,7 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_vHorzInfo = std::move(vHorzInfo);
 	display.m_vVertInfo = std::move(vVertInfo);
 	display.m_board = board;
+	display.m_bSolved = isSolved;
 	xg_nRules = board.Rules();
 	display.m_solution = board;
 	if (display.m_bSolved)
@@ -648,7 +656,9 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 
 			// 単語からカギへの写像を構築する。
 			for (auto& entry : entries) {
-				word2clue[entry.word] = entry.clue;
+				auto inserted = word2clue.emplace(entry.word, entry.clue);
+				if (!inserted.second && inserted.first->second != entry.clue)
+					return FALSE;
 			}
 			display.m_bSolved = !word2clue.empty();
 		}
@@ -747,9 +757,13 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 					if (ich0 != str.npos) {
 						auto word = XgNormalizeString(str.substr(0, ich0));
 						auto hint = str.substr(ich0 + 1);
-						word2clue[word] = hint;
+						auto inserted = word2clue.emplace(word, hint);
+						if (!inserted.second && inserted.first->second != hint)
+							return FALSE;
 					} else {
-						word2clue[str] = L"";
+						auto inserted = word2clue.emplace(str, L"");
+						if (!inserted.second && !inserted.first->second.empty())
+							return FALSE;
 					}
 				}
 			} else { // CRX形式の場合。
@@ -766,7 +780,9 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 						continue;
 					if (str == L"{N/A}")
 						continue;
-					word2clue[item.m_word] = str;
+					auto inserted = word2clue.emplace(item.m_word, str);
+					if (!inserted.second && inserted.first->second != str)
+						return FALSE;
 				}
 				// ヨコ。
 				for (const auto& item : vHorzInfo) {
@@ -781,7 +797,9 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 						continue;
 					if (str == L"{N/A}")
 						continue;
-					word2clue[item.m_word] = str;
+					auto inserted = word2clue.emplace(item.m_word, str);
+					if (!inserted.second && inserted.first->second != str)
+						return FALSE;
 				}
 			}
 			for (const auto& clue : word2clue) {
@@ -995,7 +1013,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// カギの処理。
 	std::vector<MPlaceInfo> vHorzInfo, vVertInfo;
-	display.m_bSolved = FALSE;
+	BOOL isSolved = FALSE;
 	MStringMapW word2clue;
 	if (board.IsFull()) {
 		// 番号付け。
@@ -1021,7 +1039,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 					if (!found)
 						return FALSE;
 				}
-				display.m_bSolved = !word2clue.empty();
+				isSolved = !word2clue.empty();
 			}
 		}
 	}
@@ -1034,6 +1052,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_vHorzInfo = std::move(vHorzInfo);
 	display.m_vVertInfo = std::move(vVertInfo);
 	display.m_board = board;
+	display.m_bSolved = isSolved;
 	xg_nRules = board.Rules();
 	display.m_solution = board;
 	if (display.m_bSolved)
@@ -1247,11 +1266,12 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 								break;
 							}
 						}
-						if (!found || !word2clue.emplace(word, hint).second)
+						if (!found)
 							throw 7;
-					} else {
-						word2clue[word] = hint;
 					}
+					auto inserted = word2clue.emplace(word, hint);
+					if (!inserted.second && inserted.first->second != hint)
+						throw 7;
 				}
 			};
 			readHints(v, vVertInfo);
@@ -1262,12 +1282,7 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		auto notes = XgWideFromJson(j0["notes"]);
 
 		if (success) {
-			display.m_bSolved = FALSE;
-			if (is_solved) {
-				if (isNumbered) {
-					display.m_bSolved = !word2clue.empty();
-				}
-			}
+			display.m_bSolved = is_solved;
 
 			// 盤面を構築する。
 			display.m_vHorzInfo = std::move(vHorzInfo);
