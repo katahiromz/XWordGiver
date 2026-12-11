@@ -534,6 +534,56 @@ static void XgFileLoadRegressionTest() {
 } } while (0)
 
 static void XgCoreRegressionTest() {
+	{
+		std::string original;
+		for (INT i = 0; i < 55; ++i)
+			original += char('A' + i % 26);
+
+		QStringA reserved(original.data(), original.size());
+		reserved.reserve(2);
+		reserved += '!';
+		original += '!';
+		XG_CORE_CHECK(reserved.size() == original.size());
+		XG_CORE_CHECK(memcmp(reserved.data(), original.data(), original.size()) == 0);
+
+		QStringA resized("A");
+		resized.resize(4);
+		XG_CORE_CHECK(resized.size() == 4 && resized[0] == 'A');
+		XG_CORE_CHECK(resized[1] == 0 && resized[2] == 0 && resized[3] == 0);
+
+		QStringW wide(L"AB");
+		wide.append(wide.data() + 1, 1);
+		XG_CORE_CHECK(wide == L"ABB");
+
+		QStringA assigned(original.data(), original.size());
+		const std::string assignedExpected(original.data() + 7, 25);
+		assigned.assign(assigned.data() + 7, assignedExpected.size());
+		XG_CORE_CHECK(assigned.size() == assignedExpected.size());
+		XG_CORE_CHECK(memcmp(assigned.data(), assignedExpected.data(), assignedExpected.size()) == 0);
+
+		QStringA appended(original.data(), original.size());
+		const std::string appendedPart(original.data() + 5, 30);
+		std::string appendedExpected = original;
+		appendedExpected += appendedPart;
+		appended.append(appended.data() + 5, appendedPart.size());
+		XG_CORE_CHECK(appended.size() == appendedExpected.size());
+		XG_CORE_CHECK(memcmp(appended.data(), appendedExpected.data(), appendedExpected.size()) == 0);
+
+		QStringA inserted(original.data(), original.size());
+		std::string insertedExpected = original;
+		insertedExpected.insert(10, std::string(original.data() + 5, 30));
+		inserted.insert(10, inserted.data() + 5, 30);
+		XG_CORE_CHECK(inserted.size() == insertedExpected.size());
+		XG_CORE_CHECK(memcmp(inserted.data(), insertedExpected.data(), insertedExpected.size()) == 0);
+
+		QStringA replaced(original.data(), original.size());
+		std::string replacedExpected = original;
+		replacedExpected.replace(10, 4, std::string(original.data() + 5, 30));
+		replaced.replace(10, 4, replaced.data() + 5, 30);
+		XG_CORE_CHECK(replaced.size() == replacedExpected.size());
+		XG_CORE_CHECK(memcmp(replaced.data(), replacedExpected.data(), replacedExpected.size()) == 0);
+	}
+
 	MBoard row_board = XgMakeBoard({ L"AB", L"CD", L"EF" });
 	XgDeleteRow(row_board, 1);
 	XG_CORE_CHECK(row_board.Columns() == 2 && row_board.Rows() == 2);
