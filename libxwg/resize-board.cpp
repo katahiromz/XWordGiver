@@ -99,7 +99,7 @@ void __fastcall XgDeleteRow(MBoard& board, INT iRow) {
 
 	MBoard new_board(cx, cy - 1, board.Rules());
 	for (INT x = 0; x < cx; ++x) {
-		for (INT y = 0; y < cy; ++y) {
+		for (INT y = 0; y < cy - 1; ++y) {
 			if (y < iRow)
 				new_board.SetCell(x, y, board.GetCell0(x, y));
 			else

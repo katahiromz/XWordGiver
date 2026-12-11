@@ -473,6 +473,11 @@
     - Rejected non-positive AI helper maximum token counts.
     - Rejected negative or non-finite AI helper temperatures.
     - Rejected invalid AI provider ports rather than silently using a default.
+    - Fixed an out-of-bounds access when deleting a board row.
+    - Preserved long clues in the clues window.
+    - Corrected the maximum scroll position for scroll views.
+    - Made clearing non-block cells undoable and detectable as a file change.
+    - Made deleting double-frame marks undoable and detectable as a file change.
 
 # 開発履歴 (Japanese)
 
@@ -1282,3 +1287,8 @@
     - AIヘルパーの最大トークン数に0以下を指定できないように修正。
     - AIヘルパーの温度に負数や非有限値を指定できないように修正。
     - AIプロバイダーのポートが不正な場合、既定値に置き換えずエラーを表示。
+    - 盤面の行削除時に範囲外アクセスする不具合を修正。
+    - 「ヒント」ウィンドウで長いヒントが切り詰められる問題を修正。
+    - スクロールビューの最大スクロール位置を修正。
+    - 文字マスのクリアをUndo可能にし、ファイル変更として認識するように修正。
+    - 二重マスの削除をUndo可能にし、ファイル変更として認識するように修正。

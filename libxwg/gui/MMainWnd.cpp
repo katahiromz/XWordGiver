@@ -3836,7 +3836,12 @@ void MMainWnd::OnUILangID(HWND hwnd) {
 
 // ID_KILLMARKS
 void MMainWnd::OnKillMarks(HWND hwnd) {
+	if (m_display.m_vMarks.empty())
+		return;
+
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_MARKS, 0);
 	m_display.m_vMarks.clear();
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_MARKS, 0);
 	InvalidateImage();
 }
 
@@ -4278,8 +4283,11 @@ void MMainWnd::OnCopyWordList(HWND hwnd) {
 
 // ID_CLEARNONBLOCKS
 void MMainWnd::OnClearNonBlocks(HWND hwnd) {
-	if (m_bSolved) {
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_ALL, 0);
+	BOOL bChanged = FALSE;
+	if (m_bSolved && m_bShowAnswer) {
 		m_bShowAnswer = FALSE;
+		bChanged = TRUE;
 	}
 
 	for (INT i = 0; i < m_board.Rows(); ++i) {
@@ -4287,10 +4295,12 @@ void MMainWnd::OnClearNonBlocks(HWND hwnd) {
 			WCHAR oldch = m_board.GetCell0(j, i);
 			if (XgIsLetter(oldch)) {
 				m_board.SetCell0(j, i, ZEN_SPACE);
+				bChanged = TRUE;
 			}
 		}
 	}
 
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_ALL, !bChanged);
 	InvalidateImage();
 	m_prev_vk = 0;
 }
