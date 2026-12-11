@@ -9,6 +9,7 @@
 #include "MPointSizeRect.h"
 #include "MRegKey.h"
 #include "image-io.h"
+#include <limits>
 
 // ハイライト色。
 constexpr COLORREF c_rgbHighlight = RGB(255, 255, 140);
@@ -1012,6 +1013,8 @@ BOOL __fastcall XgSaveBoardEMF(MBoardDisplay& display, HWND hwnd, LPCWSTR pszFil
 	SIZE siz = XgGetBoardExtent(display, DRAW_MODE_EMF);
 
 	HDC hdcRef = ::GetDC(hwnd);
+	if (!hdcRef)
+		return FALSE;
 	HDC hdc = ::CreateEnhMetaFileW(hdcRef, pszFileName, nullptr, L"XWordGiver");
 	if (!hdc) {
 		::ReleaseDC(hwnd, hdcRef);
@@ -1019,8 +1022,11 @@ BOOL __fastcall XgSaveBoardEMF(MBoardDisplay& display, HWND hwnd, LPCWSTR pszFil
 	}
 
 	XgDrawBoard(display, hdc, &siz, DRAW_MODE_EMF);
-	::CloseEnhMetaFile(hdc);
+	HENHMETAFILE hEMF = ::CloseEnhMetaFile(hdc);
 	::ReleaseDC(hwnd, hdcRef);
+	if (!hEMF)
+		return FALSE;
+	::DeleteEnhMetaFile(hEMF);
 	return TRUE;
 }
 
@@ -1078,13 +1084,15 @@ HENHMETAFILE __fastcall XgEMFFromBoard(MBoardDisplay& display, MBoard& board) {
 	// EMFを作成する。
 	HENHMETAFILE hEMF = nullptr;
 	HDC hdcRef = ::CreateCompatibleDC(nullptr);
+	if (!hdcRef)
+		return nullptr;
 	HDC hdc = ::CreateEnhMetaFileW(hdcRef, nullptr, nullptr, L"XWordGiver");
 	if (hdc) {
 		// EMFに描画する。
 		XgDrawBoard(display, board, hdc, &siz, DRAW_MODE_EMF);
 		hEMF = ::CloseEnhMetaFile(hdc);
-		::DeleteDC(hdcRef);
 	}
+	::DeleteDC(hdcRef);
 
 	return hEMF;
 }
@@ -1102,15 +1110,28 @@ HGLOBAL __fastcall XgDIBFromBoard(MBoardDisplay& display) {
 		return nullptr;
 
 	std::vector<BYTE> data;
-	PackedDIB_CreateFromHandle(data, hbm);
+	if (!PackedDIB_CreateFromHandle(data, hbm) || data.empty()) {
+		DeleteObject(hbm);
+		return nullptr;
+	}
+	if (data.size() > std::numeric_limits<DWORD>::max()) {
+		DeleteObject(hbm);
+		return nullptr;
+	}
 
 	HGLOBAL hDIB = GlobalAlloc(GHND | GMEM_SHARE, static_cast<DWORD>(data.size()));
-	if (hDIB) {
-		if (PVOID pv = GlobalLock(hDIB)) {
-			memcpy(pv, &data[0], data.size());
-			GlobalUnlock(hDIB);
-		}
+	if (!hDIB) {
+		DeleteObject(hbm);
+		return nullptr;
 	}
+	PVOID pv = GlobalLock(hDIB);
+	if (!pv) {
+		GlobalFree(hDIB);
+		DeleteObject(hbm);
+		return nullptr;
+	}
+	memcpy(pv, data.data(), data.size());
+	GlobalUnlock(hDIB);
 	DeleteObject(hbm);
 
 	return hDIB;
