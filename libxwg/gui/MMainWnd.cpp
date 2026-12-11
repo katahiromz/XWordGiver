@@ -4795,36 +4795,11 @@ INT MMainWnd::Run() {
 			continue;
 		if (m_hMarksDlg && IsDialogMessageW(m_hMarksDlg, &msg))
 			continue;
+		if (m_hCluesWnd && IsDialogMessageW(m_hCluesWnd, &msg))
+			continue;
 		if (m_ai_helper.GetWindow() && IsDialogMessageW(m_ai_helper.GetWindow(), &msg))
 			continue;
-
-		// ヒントの編集キーをメインウィンドウのアクセラレータより優先する。
-		bool cluesEditKey = false;
-		if (m_hCluesWnd && (msg.hwnd == HWND(m_hCluesWnd) || ::IsChild(m_hCluesWnd, msg.hwnd)) &&
-			msg.message == WM_KEYDOWN &&
-			::GetKeyState(VK_MENU) >= 0)
-		{
-			const bool ctrl = ::GetKeyState(VK_CONTROL) < 0;
-			const bool shift = ::GetKeyState(VK_SHIFT) < 0;
-			switch (msg.wParam) {
-			case 'C': case 'X': case 'V': case 'Z': case 'Y':
-				cluesEditKey = ctrl && !shift;
-				break;
-			case VK_INSERT:
-				cluesEditKey = ctrl != shift;
-				break;
-			case VK_DELETE:
-				cluesEditKey = shift && !ctrl;
-				break;
-			case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN:
-				cluesEditKey = true;
-				break;
-			case VK_BACK: case VK_RETURN:
-				cluesEditKey = !ctrl && !shift;
-				break;
-			}
-		}
-		if (!cluesEditKey && TranslateAcceleratorW(m_hwnd, m_hAccel, &msg))
+		if (TranslateAcceleratorW(m_hwnd, m_hAccel, &msg))
 			continue;
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
