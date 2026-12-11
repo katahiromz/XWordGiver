@@ -445,6 +445,7 @@
     - Adjusted the print layout for large boards.
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
 - 20XX-YY-ZZ ver.5.4.8
+    - Updated scroll information when a file is loaded.
     - Added "Your orders" label to "AI Helper Console".
     - In addition, minor improvements were made to the "AI Helper Console".
     - Displayed an error when PAT.txt cannot be loaded.
@@ -1231,6 +1232,7 @@
     - 大きな盤面において、印刷レイアウトを修正。
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
 - 20XX-YY-ZZ ver.5.4.8
+    - ファイル読込時にスクロール情報を更新するように修正。
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
     - その他、「AI ヘルパー コンソール」に軽微な改良を行った。
     - PAT.txtの読み込みに失敗したときにエラーを表示。
