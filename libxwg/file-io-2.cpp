@@ -248,6 +248,7 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_mapNumCro2 = std::move(mapNumCro2);
 	display.m_vMarks = std::move(vMarks);
 	display.m_nViewMode = view_mode;
+	// XD の NUMCRO 行はモード情報として扱い、番号は解から再生成する。
 	if (display.m_mapNumCro1.size())
 		XgMakeItNumCro(display);
 	return TRUE;
@@ -373,7 +374,7 @@ BOOL XgSaveXDFile(MBoardDisplay& display, LPCWSTR filename) {
 		// ビューモード。
 		fprintf(fout, "ViewMode: %d\n\n", display.m_nViewMode);
 
-		// ナンクロモード。
+		// NUMCRO-%04d: <文字> の行を番号順に出力する。読み込み時は解から番号を再生成する。
 		if (display.m_bNumCroMode) {
 			std::map<INT, WCHAR> mapping;
 			for (auto& pair : display.m_mapNumCro1) {
@@ -1128,6 +1129,7 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		const bool is_solved = j0["is_solved"];
 		const bool has_mark = j0["has_mark"];
 		const bool has_hints = j0["has_hints"];
+		// XWJ は is_numcro でモードを保持し、番号対応は解から再生成する。
 		const bool is_numcro = j0.contains("is_numcro") && j0["is_numcro"];
 		INT rules = XG_STANDARD_RULES;
 		if (j0["policy"].is_number_integer()) {
@@ -1401,6 +1403,8 @@ BOOL XgSaveXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		// ナンクロモード。
 		if (display.m_bNumCroMode) {
 			j0["is_numcro"] = true;
+			// 番号キーは4桁以上のゼロ埋め10進数、値は対応する1文字。
+			// 読み込み時はこの表を復元せず、解から番号を再生成する。
 			for (auto& pair : display.m_mapNumCro1) {
 				auto ch = pair.first;
 				auto number = pair.second;
@@ -1912,6 +1916,7 @@ BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	}
 	std::unordered_map<WCHAR, INT> map1;
 	std::unordered_map<INT, WCHAR> map2;
+	// HTML 埋め込みデータでは、ナンクロのモードと文字・番号の対応表を個別に保存する。
 	if (!in.ReadInt(count) || count < 0 || count > board.Count())
 		return FALSE;
 	for (INT i = 0; i < count; ++i) {
@@ -2328,6 +2333,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	for (const auto& mark : display.m_vMarks)
 		data += std::to_string(mark.m_j) + ' ' + std::to_string(mark.m_i) + '\n';
 	data += std::to_string(display.m_mapNumCro1.size()) + '\n';
+	// HTML 埋め込みデータの対応表は「文字 番号」の組で、読み込み時にそのまま復元する。
 	for (const auto& pair : display.m_mapNumCro1)
 		data += XgHtmlEncodeData(MStringW(1, pair.first)) + ' ' + std::to_string(pair.second) + '\n';
 

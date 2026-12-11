@@ -1776,7 +1776,8 @@ BOOL __fastcall XgValidateNumCro(MBoardDisplay& display) {
 	return TRUE;
 }
 
-// ナンクロの写像を生成する。
+// 解を左上から行優先で走査し、初出の文字に1から順に番号を割り当てる。
+// 同じ文字は同じ番号を共有し、空白と黒マスは番号を持たない。
 void __fastcall XgMakeItNumCro(MBoardDisplay& display) {
 	display.m_mapNumCro1.clear();
 	display.m_mapNumCro2.clear();

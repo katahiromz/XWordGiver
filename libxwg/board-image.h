@@ -101,8 +101,8 @@ struct MBoardDisplay {
 	BOOL m_bShowAnswer = TRUE; // 答えを表示するか？
 	BOOL m_bShowCaret = TRUE; // キャレットを表示するか？
 	std::unordered_set<MBoardPos> m_slots;
-	std::unordered_map<WCHAR, INT> m_mapNumCro1; // ナンクロ用写像。
-	std::unordered_map<INT, WCHAR> m_mapNumCro2; // ナンクロ用写像。
+	std::unordered_map<WCHAR, INT> m_mapNumCro1; // 解の文字から番号への写像。同じ文字は同じ番号を共有し、空白・黒マスは含まない。
+	std::unordered_map<INT, WCHAR> m_mapNumCro2; // m_mapNumCro1 の逆写像（番号から解の文字）。
 	MStringW m_strDoubleFrameLetters = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; // 二重マスの文字。
 	MStringW m_strBlackCellImage; // 黒マスの画像ファイル名。
 	MStringW m_header; // ヘッダー。
