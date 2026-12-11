@@ -377,20 +377,24 @@ struct ECW_ENTRY {
 };
 
 BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW& line, BOOL across) {
-	std::vector<MStringW> fields;
-	XgStrSplit(fields, line, L":");
-	if (fields.size() < 3)
+	const auto firstColon = line.find(L':');
+	if (firstColon == line.npos)
 		return FALSE;
-	XgStrTrim(fields[0]);
-	XgStrTrim(fields[1]);
-	XgStrTrim(fields[2]);
-	if (fields[0].empty())
+	const auto secondColon = line.find(L':', firstColon + 1);
+	if (secondColon == line.npos)
 		return FALSE;
-	if (fields[1].empty())
+
+	MStringW word = line.substr(0, firstColon);
+	MStringW location = line.substr(firstColon + 1, secondColon - firstColon - 1);
+	MStringW clue = line.substr(secondColon + 1);
+	XgStrTrim(word);
+	XgStrTrim(location);
+	XgStrTrim(clue);
+	if (word.empty() || location.empty())
 		return FALSE;
 
 	MStringListW column_and_row;
-	XgStrSplit(column_and_row, fields[1], L",");
+	XgStrSplit(column_and_row, location, L",");
 	if (column_and_row.size() != 2)
 		return FALSE;
 
@@ -401,7 +405,9 @@ BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW&
 	if (iColumn <= 0 || iRow <= 0)
 		return FALSE;
 
-	ECW_ENTRY entry = { XgNormalizeString(fields[0]), iColumn, iRow, fields[2], across };
+	ECW_ENTRY entry = { XgNormalizeString(word), iColumn, iRow, clue, across };
+	if (entry.word.empty())
+		return FALSE;
 	entries.push_back(entry);
 	return TRUE;
 }
@@ -505,6 +511,15 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 		return FALSE;
 	if (width > XG_MAX_SIZE || height > XG_MAX_SIZE)
 		return FALSE;
+
+	for (const auto& entry : entries) {
+		if (entry.iColumn > width || entry.iRow > height ||
+			(entry.across && entry.word.size() > size_t(width - entry.iColumn + 1)) ||
+			(!entry.across && entry.word.size() > size_t(height - entry.iRow + 1)))
+		{
+			return FALSE;
+		}
+	}
 
 	MBoard board(width, height, display.m_board.Rules(), ZEN_BLACK);
 	for (auto& entry : entries) {
@@ -720,7 +735,7 @@ BOOL XgParseClues(MStringMapW& word2clue, const MStringW& text) {
 }
 
 // XWDファイルの二重マスを読み込む。
-static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, LPCWSTR psz) {
+static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, const MBoard& board, LPCWSTR psz) {
 	// 初期化する。
 	vMarks.clear();
 
@@ -745,8 +760,8 @@ static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, LPCWSTR psz) {
 		if (!(L'0' <= *psz && *psz <= L'9'))
 			break;
 
-		// 行のインデックスを読み込む。
-		const INT i = _wtoi(psz) - 1;
+		// 列のインデックスを読み込む。
+		const INT j = _wtoi(psz) - 1;
 		while (L'0' <= *psz && *psz <= L'9')
 			psz++;
 		if (!*psz || *psz == ZEN_ULEFT)
@@ -760,8 +775,8 @@ static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, LPCWSTR psz) {
 		if (!(L'0' <= *psz && *psz <= L'9'))
 			break;
 
-		// 列のインデックスを読み込む。
-		const INT j = _wtoi(psz) - 1;
+		// 行のインデックスを読み込む。
+		const INT i = _wtoi(psz) - 1;
 
 		// 読み飛ばし。
 		while ((L'0' <= *psz && *psz <= L'9') || *psz == L')')
@@ -778,8 +793,11 @@ static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, LPCWSTR psz) {
 		if (!*psz || *psz == ZEN_ULEFT)
 			break;
 
-		// マークを設定する。
-		XgSetMark(vMarks, MBoardPos(j, i));
+		if (0 <= j && j < board.Columns() && 0 <= i && i < board.Rows() &&
+			board.GetCell(j, i) != ZEN_BLACK)
+		{
+			XgSetMark(vMarks, MBoardPos(j, i));
+		}
 	}
 }
 
@@ -831,9 +849,9 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// 妥当性チェック。
 	const INT nColumns = board.Columns(), nRows = board.Rows();
-	if (nColumns < XG_MIN_SIZE && nRows < XG_MIN_SIZE)
+	if (nColumns < XG_MIN_SIZE || nRows < XG_MIN_SIZE)
 		return FALSE;
-	if (nColumns > XG_MAX_SIZE && nRows > XG_MAX_SIZE)
+	if (nColumns > XG_MAX_SIZE || nRows > XG_MAX_SIZE)
 		return FALSE;
 
 	// カギの処理。
@@ -850,7 +868,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// XWDファイルの二重マスを読み込む。
 	std::vector<MBoardPos> vMarks;
-	XgSetStringOfMarks(vMarks, text.c_str());
+	XgSetStringOfMarks(vMarks, board, text.c_str());
 
 	// 盤面を構築する。
 	display.m_vHorzInfo = std::move(vHorzInfo);
