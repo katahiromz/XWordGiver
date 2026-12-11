@@ -183,13 +183,13 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 
 	MStringA longCrpClue =
-		"[Cross]\nWidth=2\nHeight=2\nLine1=AA\nLine2=BB\n"
-		"[Clue]\nCount=1\nClue1=AA:";
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
+		"[Clue]\nCount=1\nClue1=AB:";
 	longCrpClue.append(600, 'x');
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, longCrpClue));
 	XG_FILE_LOAD_CHECK(XgLoadCrpFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_word2clue.size() == 1 &&
-		display.m_word2clue.begin()->second.size() == 600);
+		display.m_word2clue.begin()->second == MStringW(600, L'x'));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
@@ -303,6 +303,10 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A\0B\0", 6)));
+	XG_FILE_LOAD_CHECK(XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
+	XG_FILE_LOAD_CHECK(malformedUtf16 == L"AB");
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A\0\0\0B\0", 8)));
 	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("A\0B", 3)));
