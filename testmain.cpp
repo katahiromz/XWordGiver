@@ -112,6 +112,26 @@ static void XgHtmlFileUnitTest() {
 		loaded.m_vMarks[1].m_j == 0 && loaded.m_vMarks[1].m_i == 1);
 	XG_HTML_CHECK(loaded.m_nViewMode == source.m_nViewMode && loaded.m_mapNumCro1 == source.m_mapNumCro1);
 
+	const auto dataStart = html.find("<!-- XWordGiver-data-v1\n");
+	const auto dataEnd = html.find("\n-->", dataStart);
+	XG_HTML_CHECK(dataStart != html.npos && dataEnd != html.npos);
+	MStringA invalidHtml = html;
+	const MStringA originalPlace = "\n2\n0 0 1 ";
+	const MStringA movedPlace = "\n2\n0 1 1 ";
+	auto placeData = invalidHtml.find(originalPlace, dataStart);
+	XG_HTML_CHECK(placeData != invalidHtml.npos && placeData < dataEnd);
+	invalidHtml.replace(placeData, originalPlace.size(), movedPlace);
+	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), invalidHtml));
+	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
+
+	invalidHtml = html;
+	auto duplicateMark = invalidHtml.rfind("\n0 1\n", dataEnd);
+	XG_HTML_CHECK(duplicateMark != invalidHtml.npos && duplicateMark > dataStart);
+	invalidHtml.replace(duplicateMark, 5, "\n1 1\n");
+	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), invalidHtml));
+	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
+	XG_HTML_CHECK(loaded.m_board == source.m_board);
+
 	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.css").c_str()));
 	XG_HTML_CHECK(DeleteFileW((dir + L"xwordgiver.js").c_str()));
 	source.m_board = source.m_solution;
@@ -234,6 +254,21 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. first across ~ AB\nA3. second across ~ CD\n"
+		"D1. first down ~ AC\nD2. second down ~ BD\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile) && display.m_bSolved);
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. first across ~ AB\nD1. first down ~ AC\nD2. second down ~ BD\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. first across ~ AB\nA1. duplicate across ~ AB\n"
+		"D1. first down ~ AC\nD2. second down ~ BD\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n"
 		"* Across words\nAB: 1, 1: first\nCD: 1, 2: second\n"
 		"* Down words\nAX: 1, 1: conflict\nBD: 2, 1: fourth\n"));
@@ -294,6 +329,18 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgLoadXwdFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
 	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
+
+	MStringW duplicateClueXwd = boardText + L"\n≪" +
+		XgNormalizeString(L"AB") + L"≫first clue\n≪" +
+		XgNormalizeString(L"AB") + L"≫duplicate clue\n";
+	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	XG_FILE_LOAD_CHECK(hFile != INVALID_HANDLE_VALUE);
+	XG_FILE_LOAD_CHECK(WriteFile(hFile, duplicateClueXwd.data(),
+		DWORD(duplicateClueXwd.size() * sizeof(WCHAR)), &bytesWritten, nullptr));
+	XG_FILE_LOAD_CHECK(bytesWritten == DWORD(duplicateClueXwd.size() * sizeof(WCHAR)));
+	XG_FILE_LOAD_CHECK(CloseHandle(hFile));
+	XG_FILE_LOAD_CHECK(!XgLoadXwdFile(display, tempFile));
 
 	MStringW invalidClueXwd = boardText + L"\n≪ZZ≫not on board\n";
 	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,

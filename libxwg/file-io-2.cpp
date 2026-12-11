@@ -10,6 +10,7 @@
 #include <climits>
 #include <cstdint>
 #include <map>
+#include <set>
 
 static BOOL __fastcall XgParseStrictInteger(const MStringW& text, INT& value) {
 	if (text.empty())
@@ -187,17 +188,22 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull() && clues.size()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
+			std::set<std::pair<WCHAR, INT>> clueSlots;
 			// 単語からカギへの写像を構築する。
 			for (auto& str0 : clues) {
 				XgStrTrim(str0);
-				if (str0.empty() || (str0[0] != L'A' && str0[0] != L'D'))
+				if (str0 == L"(No clues)" && clueSlots.empty())
 					break;
+				if (str0.empty() || (str0[0] != L'A' && str0[0] != L'D'))
+					return FALSE;
 				const auto iDot = str0.find(L'.');
 				const auto iTilda = str0.rfind(L'~');
 				if (iDot == str0.npos || iTilda == str0.npos || iTilda <= iDot)
 					return FALSE;
 				INT number;
 				if (!XgParseStrictInteger(str0.substr(1, iDot - 1), number) || number <= 0)
+					return FALSE;
+				if (!clueSlots.emplace(str0[0], number).second)
 					return FALSE;
 				auto word = str0.substr(iTilda + 1);
 				XgStrTrim(word);
@@ -215,6 +221,11 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 				auto hint = str0.substr(iDot + 1, iTilda - (iDot + 1));
 				XgStrTrim(hint);
 				word2clue[word] = hint;
+			}
+			if (!clueSlots.empty() &&
+				clueSlots.size() != vHorzInfo.size() + vVertInfo.size())
+			{
+				return FALSE;
 			}
 			display.m_bSolved = !word2clue.empty();
 		}
@@ -840,7 +851,9 @@ BOOL XgParseClues(MStringMapW& word2clue, const MStringW& text) {
 			XgStrReplace(hint, L"\n", L"");
 			XgStrReplace(hint, L"\t", L"");
 			XgStrTrim(hint);
-			word2clue[word] = hint;
+			auto inserted = word2clue.emplace(word, hint);
+			if (!inserted.second && inserted.first->second != hint)
+				return FALSE;
 			break;
 		} else {
 			auto hint = text.substr(i4, i5 - i4);
@@ -848,7 +861,9 @@ BOOL XgParseClues(MStringMapW& word2clue, const MStringW& text) {
 			XgStrReplace(hint, L"\n", L"");
 			XgStrReplace(hint, L"\t", L"");
 			XgStrTrim(hint);
-			word2clue[word] = hint;
+			auto inserted = word2clue.emplace(word, hint);
+			if (!inserted.second && inserted.first->second != hint)
+				return FALSE;
 			i = i5;
 		}
 	}
@@ -1884,10 +1899,11 @@ BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	std::vector<MBoardPos> marks;
 	if (!in.ReadInt(count) || count < 0 || count > board.Count())
 		return FALSE;
+	std::unordered_set<MBoardPos> markedPositions;
 	for (INT i = 0; i < count; ++i) {
 		INT x, y;
 		if (!in.ReadInt(x) || !in.ReadInt(y) || x < 0 || x >= board.Columns() || y < 0 || y >= board.Rows() ||
-			board.GetCell(x, y) == ZEN_BLACK)
+			board.GetCell(x, y) == ZEN_BLACK || !markedPositions.emplace(x, y).second)
 			return FALSE;
 		marks.emplace_back(x, y);
 	}
@@ -1904,6 +1920,39 @@ BOOL XgLoadHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	}
 	if (!in.AtEnd())
 		return FALSE;
+
+	if (solved) {
+		std::vector<MPlaceInfo> expectedHorz, expectedVert;
+		if (!XgDoNumbering(solution, expectedHorz, expectedVert) ||
+			expectedHorz.size() != horz.size() || expectedVert.size() != vert.size())
+		{
+			return FALSE;
+		}
+		auto samePlaces = [](const std::vector<MPlaceInfo>& actual,
+			const std::vector<MPlaceInfo>& expected) {
+			for (size_t i = 0; i < actual.size(); ++i) {
+				if (actual[i].m_jCol != expected[i].m_jCol ||
+					actual[i].m_iRow != expected[i].m_iRow ||
+					actual[i].m_number != expected[i].m_number ||
+					actual[i].m_word != expected[i].m_word)
+				{
+					return FALSE;
+				}
+			}
+			return TRUE;
+		};
+		if (!samePlaces(horz, expectedHorz) || !samePlaces(vert, expectedVert))
+			return FALSE;
+		for (const auto& clue : clues) {
+			BOOL found = FALSE;
+			for (const auto& place : expectedHorz)
+				found = found || place.m_word == clue.first;
+			for (const auto& place : expectedVert)
+				found = found || place.m_word == clue.first;
+			if (!found)
+				return FALSE;
+		}
+	}
 
 	display.m_board = std::move(board);
 	display.m_solution = std::move(solution);
