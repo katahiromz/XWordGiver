@@ -2941,7 +2941,7 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 		if (::StartDocW(hdc, &di) <= 0)
 			continue;
 
-		size_t ich, ichOld;
+		size_t ichOld;
 		MStringW str, strMarkWord, strHints;
 		INT yLast = 0;
 
@@ -2994,18 +2994,17 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 				HENHMETAFILE hEMF = ::CloseEnhMetaFile(hdcEMF);
 				if (hEMF) {
 					// EMFを描画する領域を計算する。
-					INT x, y, cx, cy;
-					if (m_board.Columns() >= 10) {
-						x = cxPaper / 6;
-						y = cyPaper / 8;
-						cx = cxPaper * 2 / 3;
-						cy = cxPaper * nLogPixelY * siz.cy / nLogPixelX / siz.cx * 2 / 3;
-					} else {
-						x = cxPaper / 4;
-						y = cyPaper / 8;
-						cx = cxPaper / 2;
-						cy = cxPaper * nLogPixelY * siz.cy / nLogPixelX / siz.cx / 2;
+					const INT maxCx = (m_board.Columns() >= 10) ? cxPaper * 2 / 3 : cxPaper / 2;
+					const INT maxCy = m_bSolved ? cyPaper * 2 / 5 : cyPaper * 3 / 4;
+					const double cyPerCx = double(nLogPixelY) * siz.cy / (double(nLogPixelX) * siz.cx);
+					INT cx = maxCx;
+					INT cy = static_cast<INT>(cx * cyPerCx);
+					if (cy > maxCy) {
+						cy = maxCy;
+						cx = static_cast<INT>(cy / cyPerCx);
 					}
+					const INT x = (cxPaper - cx) / 2;
+					const INT y = cyPaper / 8;
 					rc = { x, y, x + cx, y + cy };
 
 					// EMFを描画する。
@@ -3041,64 +3040,51 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 			hFont = ::CreateFontIndirectW(&lf);
 			hFontOld = ::SelectObject(hdc, hFont);
 
-			// ヒントを一行ずつ描画する。
-			rc = { cxPaper / 8, cyPaper / 2, cxPaper * 7 / 8, cyPaper * 8 / 9 };
+			// ヒントをページ内に収まる分だけ描画する。
+			TEXTMETRICW tm = {};
+			::GetTextMetricsW(hdc, &tm);
 			ichOld = 0;
-			for (ich = 0; rc.bottom <= cyPaper * 8 / 9;) {
-				ich = strHints.find(L"\n", ichOld);
-				if (ich == strHints.npos)
+			const INT clueGap = __max(tm.tmHeight, cyPaper / 180);
+			INT yHints = yLast + clueGap;
+			for (;;) {
+				const INT yBottom = cyPaper * 8 / 9;
+				size_t ichEnd = ichOld;
+				INT y = yHints;
+				while (ichEnd < strHints.size()) {
+					const size_t ichNewline = strHints.find(L'\n', ichEnd);
+					const size_t ichLineEnd = (ichNewline == MStringW::npos) ? strHints.size() : ichNewline;
+					size_t ichTextEnd = ichLineEnd;
+					if (ichTextEnd > ichEnd && strHints[ichTextEnd - 1] == L'\r')
+						--ichTextEnd;
+
+					RECT rcMeasure = { cxPaper / 8, y, cxPaper * 7 / 8, y };
+					::DrawTextW(hdc, strHints.data() + ichEnd, INT(ichTextEnd - ichEnd), &rcMeasure,
+						DT_LEFT | DT_TOP | DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
+					const INT cyLine = __max(tm.tmHeight, rcMeasure.bottom - rcMeasure.top);
+					if (y + cyLine > yBottom && ichEnd != ichOld)
+						break;
+					y += cyLine;
+					ichEnd = (ichNewline == MStringW::npos) ? strHints.size() : ichNewline + 1;
+				}
+
+				if (ichEnd > ichOld) {
+					str = strHints.substr(ichOld, ichEnd - ichOld);
+					rc = { cxPaper / 8, yHints, cxPaper * 7 / 8, yBottom };
+					::DrawTextW(hdc, str.data(), INT(str.size()), &rc, DT_LEFT | DT_TOP | DT_NOPREFIX | DT_WORDBREAK);
+					ichOld = ichEnd;
+				}
+
+				::EndPage(hdc);
+				if (ichOld >= strHints.size())
 					break;
-				str = strHints.substr(0, ich);  // 一行取り出す。
-				rc = { cxPaper / 8, yLast, cxPaper * 7 / 8, cyPaper * 8 / 9 };
-				::DrawTextW(hdc, str.data(), INT(str.size()), &rc,
-					DT_LEFT | DT_TOP | DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
-				if (rc.bottom <= cyPaper * 8 / 9)
-					ichOld = ich + 1;
-			}
-			// 最後の行を描画する。
-			rc = { cxPaper / 8, yLast, cxPaper * 7 / 8, cyPaper * 8 / 9 };
-			if (ich == MStringW::npos) {
-				str = strHints;
-				::DrawTextW(hdc, str.data(), INT(str.size()), &rc, DT_LEFT | DT_TOP | DT_NOCLIP | DT_NOPREFIX | DT_WORDBREAK);
-				strHints.clear();
-			} else {
-				str = strHints.substr(0, ichOld);
-				::DrawTextW(hdc, str.data(), INT(str.size()), &rc, DT_LEFT | DT_TOP | DT_NOCLIP | DT_NOPREFIX | DT_WORDBREAK);
-				strHints = strHints.substr(ichOld);
+				if (::StartPage(hdc) <= 0)
+					break;
+				yHints = cyPaper / 9;
 			}
 
 			// 文字のフォントの選択を解除して削除する。
 			::SelectObject(hdc, hFontOld);
 			::DeleteFont(hFont);
-
-			// ページ終了。
-			::EndPage(hdc);
-		}
-
-		// ヒントの残りを描画する。
-		if (!strHints.empty()) {
-			// ページ開始。
-			if (::StartPage(hdc) > 0) {
-				// 文字のフォントを作成する。
-				hFont = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
-				::GetObjectW(hFont, sizeof(LOGFONTW), &lf);
-				lf.lfHeight = cyPaper / 2 / 45;
-				lf.lfWidth = 0;
-				lf.lfWeight = FW_NORMAL;
-				lf.lfQuality = ANTIALIASED_QUALITY;
-
-				// ヒントの残りを描画する。
-				hFont = ::CreateFontIndirectW(&lf);
-				hFontOld = ::SelectObject(hdc, hFont);
-				str = strHints;
-				rc = { cxPaper / 8, cyPaper / 9, cxPaper * 7 / 8, cyPaper * 8 / 9 };
-				::DrawTextW(hdc, str.data(), INT(str.size()), &rc, DT_LEFT | DT_TOP | DT_NOCLIP | DT_NOPREFIX | DT_WORDBREAK);
-				::SelectObject(hdc, hFontOld);
-				::DeleteFont(hFont);
-
-				// ページ終了。
-				::EndPage(hdc);
-			}
 		}
 		// 文書終了。
 		::EndDoc(hdc);
