@@ -55,6 +55,9 @@ jobs:
       - name: Run C++ HTML I/O test
         run: .\build\${{ matrix.configuration }}\testmain.exe --html-io-only
 
+      - name: Run file loading regression tests
+        run: .\build\${{ matrix.configuration }}\testmain.exe --file-load-regressions-only
+
       - name: Run fixed-word solve test
         run: .\build\${{ matrix.configuration }}\testmain.exe --fixed-word-solve-only
 
@@ -90,6 +93,10 @@ jobs:
       - name: Run C++ HTML I/O test
         shell: msys2 {0}
         run: ./build/testmain.exe --html-io-only
+
+      - name: Run file loading regression tests
+        shell: msys2 {0}
+        run: ./build/testmain.exe --file-load-regressions-only
 
       - name: Run fixed-word solve test
         shell: msys2 {0}

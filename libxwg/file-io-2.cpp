@@ -76,15 +76,19 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 				break;
 			case 3:
 				// 二重マス単語。
-				if (line.find(L"MARK") == 0 && L'0' <= line[4] && line[4] <= L'9') {
+				if (line.size() > 4 && line.find(L"MARK") == 0 &&
+					L'0' <= line[4] && line[4] <= L'9') {
 					marks.push_back(line);
-				} else if (line.find(L"NUMCRO-") == 0 && L'0' <= line[7] && line[7] <= L'9') {
+				} else if (line.size() > 7 && line.find(L"NUMCRO-") == 0 &&
+					L'0' <= line[7] && line[7] <= L'9') {
 					// ナンクロモード。
 					const auto ich = line.find(L": ");
-					INT number = wcstoul(&line.c_str()[7], nullptr, 10);
-					WCHAR ch = line.c_str()[ich + 2];
-					mapNumCro1[ch] = number;
-					mapNumCro2[number] = ch;
+					if (ich != line.npos && ich + 2 < line.size()) {
+						INT number = wcstoul(&line.c_str()[7], nullptr, 10);
+						WCHAR ch = line.c_str()[ich + 2];
+						mapNumCro1[ch] = number;
+						mapNumCro2[number] = ch;
+					}
 				} else if (line.find(L"Box: ") == 0) {
 					// ボックスは廃止。
 				} else if (line.find(L"ViewMode:") == 0) {
@@ -138,9 +142,12 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// 二重マスを解析する。
 	for (auto& mark : marks) {
-		if (mark.substr(0, 4) == L"MARK" && L'0' <= mark[4] && mark[4] <= L'9') {
+		if (mark.size() > 4 && mark.substr(0, 4) == L"MARK" &&
+			L'0' <= mark[4] && mark[4] <= L'9') {
 			const auto i0 = mark.find(L'(');
 			const auto i1 = mark.find(L", ");
+			if (i0 == mark.npos || i1 == mark.npos || i0 >= i1 || i1 + 2 >= mark.size())
+				continue;
 			const INT x = _wtoi(&mark[i0 + 1]) - 1;
 			const INT y = _wtoi(&mark[i1 + 2]) - 1;
 			XgSetMark(vMarks, MBoardPos(x, y));
@@ -553,9 +560,9 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 	// サイズのチェック。
 	const INT nWidth = GetPrivateProfileIntW(L"Cross", L"Width", -1, filename);
 	const INT nHeight = GetPrivateProfileIntW(L"Cross", L"Height", -1, filename);
-	if (nWidth < XG_MIN_SIZE && nHeight < XG_MIN_SIZE)
+	if (nWidth < XG_MIN_SIZE || nHeight < XG_MIN_SIZE)
 		return FALSE;
-	if (nWidth > XG_MAX_SIZE && nHeight > XG_MAX_SIZE)
+	if (nWidth > XG_MAX_SIZE || nHeight > XG_MAX_SIZE)
 		return FALSE;
 
 	// マスの処理。
@@ -940,7 +947,7 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		if (j0["dictionary"].is_string()) {
 			dictionary = XgWideFromJson(j0["dictionary"]);
 		}
-		XG_VIEW_MODE nViewMode;
+		XG_VIEW_MODE nViewMode = XG_VIEW_NORMAL;
 		if (j0["view_mode"].is_number_integer()) {
 			switch (int(j0["view_mode"])) {
 			case XG_VIEW_NORMAL:
