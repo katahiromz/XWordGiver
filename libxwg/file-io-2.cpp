@@ -380,6 +380,21 @@ struct ECW_ENTRY {
 	BOOL across;
 };
 
+static BOOL __fastcall XgParseEcwInteger(const MStringW& text, INT& value) {
+	if (text.empty())
+		return FALSE;
+	WCHAR *end = nullptr;
+	errno = 0;
+	const long parsed = wcstol(text.c_str(), &end, 10);
+	if (errno == ERANGE || end == text.c_str() || *end != L'\0' ||
+		parsed < INT_MIN || parsed > INT_MAX)
+	{
+		return FALSE;
+	}
+	value = INT(parsed);
+	return TRUE;
+}
+
 BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW& line, BOOL across) {
 	const auto firstColon = line.find(L':');
 	if (firstColon == line.npos)
@@ -404,9 +419,10 @@ BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW&
 
 	XgStrTrim(column_and_row[0]);
 	XgStrTrim(column_and_row[1]);
-	INT iColumn = _wtoi(column_and_row[0].c_str());
-	INT iRow = _wtoi(column_and_row[1].c_str());
-	if (iColumn <= 0 || iRow <= 0)
+	INT iColumn, iRow;
+	if (!XgParseEcwInteger(column_and_row[0], iColumn) ||
+		!XgParseEcwInteger(column_and_row[1], iRow) ||
+		iColumn <= 0 || iRow <= 0)
 		return FALSE;
 
 	ECW_ENTRY entry = { XgNormalizeString(word), iColumn, iRow, clue, across };
@@ -460,16 +476,16 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 
 		index = line.find(L"Width:");
 		if (index == 0) {
-			width = _wtoi(&line.c_str()[6]);
-			if (width <= 1 || width > XG_MAX_SIZE)
+			if (!XgParseEcwInteger(line.substr(6), width) ||
+				width <= 1 || width > XG_MAX_SIZE)
 				return FALSE;
 			continue;
 		}
 
 		index = line.find(L"Height:");
 		if (index == 0) {
-			height = _wtoi(&line.c_str()[7]);
-			if (height <= 1 || height > XG_MAX_SIZE)
+			if (!XgParseEcwInteger(line.substr(7), height) ||
+				height <= 1 || height > XG_MAX_SIZE)
 				return FALSE;
 			continue;
 		}
@@ -489,24 +505,25 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 		if (line[0] == L'*') {
 			line = line.substr(1);
 			XgStrTrim(line);
+			across = down = FALSE;
 			if (lstrcmpiW(line.c_str(), L"Across words") == 0) {
 				across = TRUE;
-				down = FALSE;
 				continue;
 			}
 			if (lstrcmpiW(line.c_str(), L"Down words") == 0) {
-				across = FALSE;
 				down = TRUE;
-				continue;
 			}
+			continue;
 		}
 
 		if (across) {
-			XgParseEcwEntry(entries, line, TRUE);
+			if (!XgParseEcwEntry(entries, line, TRUE))
+				return FALSE;
 			continue;
 		}
 		if (down) {
-			XgParseEcwEntry(entries, line, FALSE);
+			if (!XgParseEcwEntry(entries, line, FALSE))
+				return FALSE;
 			continue;
 		}
 	}

@@ -194,19 +194,21 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 			strText = WideFromUtf8(&strBinary[3]);
 			return TRUE;
 		}
-		if (memcmp(strBinary.c_str(), "\xFF\xFE", 2) == 0) { // UTF-16 LE
-			auto ptr = reinterpret_cast<LPWSTR>(&strBinary[2]);
-			const size_t len = (strBinary.size() - 1) / sizeof(WCHAR);
-			strText.assign(ptr, len);
-			return TRUE;
-		}
-		if (memcmp(strBinary.c_str(), "\xFE\xFF", 2) == 0) { // UTF-16 BE
-			auto ptr = reinterpret_cast<LPWSTR>(&strBinary[2]);
-			const size_t len = (strBinary.size() - 1) / sizeof(WCHAR);
-			strText.assign(ptr, len);
-			XgSwab(reinterpret_cast<LPBYTE>(&strText[0]), len * sizeof(WCHAR));
-			return TRUE;
-		}
+	}
+	if (strBinary.size() >= 2 &&
+		(memcmp(strBinary.c_str(), "\xFF\xFE", 2) == 0 ||
+		 memcmp(strBinary.c_str(), "\xFE\xFF", 2) == 0))
+	{
+		const size_t payloadSize = strBinary.size() - 2;
+		if (payloadSize % sizeof(WCHAR) != 0)
+			return FALSE;
+		const size_t len = payloadSize / sizeof(WCHAR);
+		strText.resize(len);
+		if (payloadSize)
+			memcpy(&strText[0], strBinary.data() + 2, payloadSize);
+		if (payloadSize && static_cast<BYTE>(strBinary[0]) == 0xFE)
+			XgSwab(reinterpret_cast<LPBYTE>(&strText[0]), payloadSize);
+		return TRUE;
 	}
 
 	size_t index = 0;

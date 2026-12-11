@@ -196,6 +196,16 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2junk\nHeight: 2\n"
+		"* Across words\nAB: 1, 1: invalid width\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAB: 1x, 1: invalid coordinate\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n* Across words\nABC: 1, 1: too long\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
 
@@ -252,6 +262,10 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_nViewMode == XG_VIEW_NORMAL);
 #endif
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A", 3)));
+	MStringW malformedUtf16;
+	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	XG_FILE_LOAD_CHECK(DeleteFileW(tempFile));
 }
