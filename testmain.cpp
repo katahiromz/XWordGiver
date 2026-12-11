@@ -182,6 +182,15 @@ static void XgFileLoadRegressionTest() {
 		"[Cross]\nWidth=2junk\nHeight=2\nLine1=AA\nLine2=BB\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 
+	MStringA longCrpClue =
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
+		"[Clue]\nCount=1\nClue1=AB:";
+	longCrpClue.append(600, 'x');
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, longCrpClue));
+	XG_FILE_LOAD_CHECK(XgLoadCrpFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_word2clue.size() == 1 &&
+		display.m_word2clue.begin()->second == MStringW(600, L'x'));
+
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
@@ -264,6 +273,22 @@ static void XgFileLoadRegressionTest() {
 		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
+		"\"is_solved\":false,\"has_mark\":true,\"marks\":[[1.5,1,\"A\"]],"
+		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	MStringA nulTerminatedXwj =
+		"\xEF\xBB\xBF"
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"
+		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}";
+	nulTerminatedXwj.push_back('\0');
+	nulTerminatedXwj += "trailing data";
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, nulTerminatedXwj));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
 	display.m_nViewMode = XG_VIEW_SKELETON;
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"
@@ -275,6 +300,13 @@ static void XgFileLoadRegressionTest() {
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A", 3)));
 	MStringW malformedUtf16;
+	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A\0B\0", 6)));
+	XG_FILE_LOAD_CHECK(XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
+	XG_FILE_LOAD_CHECK(malformedUtf16 == L"AB");
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A\0\0\0B\0", 8)));
 	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("A\0B", 3)));

@@ -185,12 +185,16 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 		return TRUE;
 
 	if (ecw) { // EclipseCrossword
+		if (strBinary.find('\0') != strBinary.npos)
+			return FALSE;
 		strText = WideFromAnsi(strBinary, XgDetectCodePageFromEcw(strBinary));
 		return TRUE;
 	}
 
 	if (strBinary.size() >= 3) {
 		if (memcmp(strBinary.c_str(), u8"\xEF\xBB\xBF", 3) == 0) { // UTF-8 BOM
+			if (strBinary.find('\0', 3) != strBinary.npos)
+				return FALSE;
 			strText = WideFromUtf8(&strBinary[3]);
 			return TRUE;
 		}
@@ -208,6 +212,10 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 			memcpy(&strText[0], strBinary.data() + 2, payloadSize);
 		if (payloadSize && static_cast<BYTE>(strBinary[0]) == 0xFE)
 			XgSwab(reinterpret_cast<LPBYTE>(&strText[0]), payloadSize);
+		if (strText.find(L'\0') != strText.npos) {
+			strText.clear();
+			return FALSE;
+		}
 		return TRUE;
 	}
 
@@ -233,8 +241,7 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 
 	if (bUTF16BE && bUTF16LE) {
 		// binary
-		strText = WideFromUtf8(strBinary);
-		return TRUE;
+		return FALSE;
 	}
 
 	if (bUTF16BE || bUTF16LE) {
@@ -247,8 +254,15 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 			memcpy(&strText[0], strBinary.data(), strBinary.size());
 		if (bUTF16BE)
 			XgSwab(reinterpret_cast<LPBYTE>(&strText[0]), len * sizeof(WCHAR));
+		if (strText.find(L'\0') != strText.npos) {
+			strText.clear();
+			return FALSE;
+		}
 		return TRUE;
 	}
+
+	if (strBinary.find('\0') != strBinary.npos)
+		return FALSE;
 
 	const BOOL bNotUTF8 = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, strBinary.c_str(), -1,
 											  nullptr, 0) == 0;

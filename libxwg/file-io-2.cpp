@@ -406,6 +406,18 @@ static BOOL __fastcall XgReadCrpInteger(LPCWSTR key, LPCWSTR filename, INT& valu
 	return XgParseEcwInteger(valueText, value);
 }
 
+static BOOL __fastcall XgReadCrpString(
+	LPCWSTR section, LPCWSTR key, LPCWSTR filename, MStringW& value)
+{
+	WCHAR text[32768];
+	const DWORD length = GetPrivateProfileStringW(
+		section, key, L"", text, _countof(text), filename);
+	if (length >= _countof(text) - 1)
+		return FALSE;
+	value.assign(text, length);
+	return TRUE;
+}
+
 BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW& line, BOOL across) {
 	const auto firstColon = line.find(L':');
 	if (firstColon == line.npos)
@@ -624,11 +636,12 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 	// マスの処理。
 	std::vector<MStringW> rows;
 	for (INT i = 0; i < nHeight; ++i) {
-		WCHAR szName[128], szText[523];
+		WCHAR szName[128];
 		StringCchPrintf(szName, _countof(szName), L"Line%d", i + 1);
-		GetPrivateProfileStringW(L"Cross", szName, L"", szText, _countof(szText), filename);
+		MStringW str;
+		if (!XgReadCrpString(L"Cross", szName, filename, str))
+			return FALSE;
 
-		MStringW str = szText;
 		XgStrTrim(str);
 		XgStrReplace(str, L",", L"");
 		XgStrReplace(str, { ZEN_UNDERLINE } , { ZEN_SPACE });
@@ -647,7 +660,7 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// カギの処理。
 	std::vector<MPlaceInfo> vHorzInfo, vVertInfo;
-	display.m_bSolved = FALSE;
+	BOOL isSolved = FALSE;
 	MStringMapW word2clue;
 	if (board.IsFull()) {
 		// 番号付け。
@@ -655,10 +668,11 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 			const INT nClueCount = GetPrivateProfileIntW(L"Clue", L"Count", 0, filename);
 			if (nClueCount > 0) { // CRP形式の場合。
 				for (INT i = 0; i < nClueCount; ++i) {
-					WCHAR szName[128], szText[523];
+					WCHAR szName[128];
 					StringCchPrintfW(szName, _countof(szName), L"Clue%d", i + 1);
-					GetPrivateProfileStringW(L"Clue", szName, L"", szText, _countof(szText), filename);
-					MStringW str = szText;
+					MStringW str;
+					if (!XgReadCrpString(L"Clue", szName, filename, str))
+						return FALSE;
 					XgStrTrim(str);
 					if (str.empty())
 						break;
@@ -674,11 +688,12 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 			} else { // CRX形式の場合。
 				// タテ。
 				for (INT i = 0; i < 512; ++i) {
-					WCHAR szName[128], szText[523];
+					WCHAR szName[128];
 					StringCchPrintfW(szName, _countof(szName), L"Down%d", i + 1);
-					GetPrivateProfileStringW(L"Clue", szName, L"", szText, _countof(szText), filename);
+					MStringW str;
+					if (!XgReadCrpString(L"Clue", szName, filename, str))
+						return FALSE;
 
-					MStringW str = szText;
 					XgStrTrim(str);
 					if (str.empty())
 						break;
@@ -693,11 +708,12 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 				}
 				// ヨコ。
 				for (INT i = 0; i < 512; ++i) {
-					WCHAR szName[128], szText[523];
+					WCHAR szName[128];
 					StringCchPrintfW(szName, _countof(szName), L"Across%d", i + 1);
-					GetPrivateProfileStringW(L"Clue", szName, L"", szText, _countof(szText), filename);
+					MStringW str;
+					if (!XgReadCrpString(L"Clue", szName, filename, str))
+						return FALSE;
 
-					MStringW str = szText;
 					XgStrTrim(str);
 					if (str.empty())
 						break;
@@ -711,7 +727,7 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 					}
 				}
 			}
-			display.m_bSolved = !word2clue.empty();
+			isSolved = !word2clue.empty();
 		}
 	}
 
@@ -721,6 +737,7 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_board = board;
 	xg_nRules = board.Rules();
 	display.m_solution = board;
+	display.m_bSolved = isSolved;
 	if (display.m_bSolved)
 		display.m_board.ClearLetters();
 	display.m_caret_pos = { 0, 0 };
@@ -1061,14 +1078,13 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 				if (!mark.is_array() || mark.size() < 2) {
 					throw 6;
 				}
-				INT i = INT(mark[0]) - 1;
-				INT j = INT(mark[1]) - 1;
-				if (i < 0 || row_count <= i) {
+				if (!mark[0].is_number_integer() || mark[0] < 1 || mark[0] > row_count ||
+					!mark[1].is_number_integer() || mark[1] < 1 || mark[1] > column_count)
+				{
 					throw 6;
 				}
-				if (j < 0 || column_count <= j) {
-					throw 6;
-				}
+				INT i = mark[0].get<INT>() - 1;
+				INT j = mark[1].get<INT>() - 1;
 				if (board.GetCell(j, i) == ZEN_BLACK ||
 					!markedPositions.emplace(j, i).second)
 				{
