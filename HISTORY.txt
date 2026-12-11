@@ -441,7 +441,7 @@
     - Added "Copy candidates" button to "Marking" dialog.
     - Added settings for providing information to "AI Helper" dialog.
     - AI Helper now allows for the creation of double-frame word tailored to specific season or theme.
-- 20XX-YY-ZZ ver.5.4.7
+- 2026-10-11 ver.5.4.7
     - Adjusted the print layout for large boards.
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
 
@@ -1201,6 +1201,6 @@
     - 「二重マス単語の候補と配置」ダイアログに「候補一覧をコピー」ボタンを追加。
     - 「AIヘルパー」ダイアログに情報提供の設定を追加。
     - AIヘルパーで季節やテーマに沿った二重マス単語の設定が可能に。
-- 20XX-YY-ZZ ver.5.4.7
+- 2026-10-11 ver.5.4.7
     - 大きな盤面において、印刷レイアウトを修正。
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
