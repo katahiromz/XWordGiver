@@ -444,6 +444,7 @@
 - 2026-10-11 ver.5.4.7
     - Adjusted the print layout for large boards.
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
+- 20XX-YY-ZZ ver.5.4.8
 
 # 開発履歴 (Japanese)
 
@@ -1204,3 +1205,4 @@
 - 2026-12-11 ver.5.4.7
     - 大きな盤面において、印刷レイアウトを修正。
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
+- 20XX-YY-ZZ ver.5.4.8
