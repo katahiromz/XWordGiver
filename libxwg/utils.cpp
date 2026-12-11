@@ -290,13 +290,12 @@ BOOL XgSetClipboardUnicodeText(HWND hwnd, const MStringW& str) noexcept {
 		// クリップボードを開く。
 		if (::OpenClipboard(hwnd)) {
 			// クリップボードを空にする。
-			if (::EmptyClipboard()) {
-				// Unicodeテキストを設定。
-				::SetClipboardData(CF_UNICODETEXT, hGlobal);
-			}
+			const BOOL ok = ::EmptyClipboard() &&
+			                ::SetClipboardData(CF_UNICODETEXT, hGlobal) != nullptr;
 			// クリップボードを閉じる。
 			::CloseClipboard();
-			return TRUE;
+			if (ok)
+				return TRUE;
 		}
 		// 確保したメモリを解放する。
 		::GlobalFree(hGlobal);

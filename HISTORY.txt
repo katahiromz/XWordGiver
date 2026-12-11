@@ -465,6 +465,14 @@
     - Preserved the Gemini conversation when reset fails.
     - Preserved the Gemini model and conversation when switching models fails.
     - Kept the Gemini conversation when selecting the current model again.
+    - Prevented repeated visits from exploding the word-connectivity search.
+    - Preserved the board and clues when finalizing a solution fails.
+    - Applied adjacent-block restrictions to isolated-letter solver candidates.
+    - Reported clipboard failures and released memory when copying fails.
+    - Prevented duplicate cell feeding after an IME composition in exported HTML.
+    - Rejected non-positive AI helper maximum token counts.
+    - Rejected negative or non-finite AI helper temperatures.
+    - Rejected invalid AI provider ports rather than silently using a default.
 
 # 開発履歴 (Japanese)
 
@@ -1266,3 +1274,11 @@
     - Geminiの履歴リセット失敗時に既存の会話を保持。
     - Geminiのモデル切り替え失敗時に元のモデルと会話を保持。
     - Geminiで現在のモデルを再選択しても会話を保持。
+    - 単語の連結性検査で同じ単語を繰り返し探索する問題を修正。
+    - 解の仕上げに失敗した場合、盤面とカギを保持。
+    - 孤立文字の候補にも連黒禁止の制約を適用。
+    - クリップボードへのコピー失敗を通知し、確保したメモリを解放。
+    - 出力したHTMLでIME確定後に文字が二重に送られる問題を修正。
+    - AIヘルパーの最大トークン数に0以下を指定できないように修正。
+    - AIヘルパーの温度に負数や非有限値を指定できないように修正。
+    - AIプロバイダーのポートが不正な場合、既定値に置き換えずエラーを表示。

@@ -17,10 +17,10 @@ check_connectivity(const std::unordered_set<MStringW>& words, MStringW& nonconne
 	std::queue<size_t> queue; // 待ち行列。
 	std::unordered_set<size_t> indexes;
 	queue.emplace(0); // 待ち行列に初期の種を添える。。
+	indexes.insert(0);
 
 	while (!queue.empty()) {
 		const size_t index0 = queue.front();
-		indexes.insert(index0);
 		queue.pop(); // 種を取り除く。
 
 		auto& w0 = vec_words[index0];
@@ -32,7 +32,7 @@ check_connectivity(const std::unordered_set<MStringW>& words, MStringW& nonconne
 			for (auto ch0 : w0) {
 				for (auto ch1 : w1) {
 					if (ch0 == ch1) {
-						if (indexes.count(index1) == 0) {
+						if (indexes.insert(index1).second) {
 							queue.emplace(index1);
 							goto skip;
 						}

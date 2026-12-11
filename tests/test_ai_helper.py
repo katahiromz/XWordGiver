@@ -1,6 +1,7 @@
 import contextlib
 import importlib
 import io
+import sys
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -24,6 +25,33 @@ def interactive(module, client, inputs, provider="openai", prompts=None, **kwarg
 
 
 class AIHelperTests(unittest.TestCase):
+    def test_invalid_cli_generation_parameters_are_rejected(self):
+        for module in MODULES:
+            for option, value in (("--max-tokens", "0"), ("--max-tokens", "-1"),
+                                  ("--temperature", "nan"), ("--temperature", "inf"),
+                                  ("--temperature", "-0.1")):
+                with self.subTest(module=module.__name__, option=option, value=value):
+                    with patch.object(sys, "argv", [module.__name__, option, value]), \
+                         contextlib.redirect_stderr(io.StringIO()), \
+                         self.assertRaises(SystemExit) as error:
+                        module.main()
+                    self.assertEqual(error.exception.code, 2)
+
+            self.assertEqual(module._positive_tokens("1"), 1)
+            self.assertEqual(module._temperature("0"), 0)
+            self.assertEqual(module._temperature("2"), 2)
+
+    def test_invalid_endpoint_ports_are_not_silently_replaced(self):
+        for module in MODULES:
+            for port in ("oops", "0", "-1", "65536"):
+                with self.subTest(module=module.__name__, port=port):
+                    with self.assertRaisesRegex(ValueError, "Invalid port"):
+                        module._build_base_url("localhost", port, "/v1/chat/completions", False)
+            self.assertEqual(module._build_base_url("localhost", "11434", "/v1/chat/completions", False),
+                             "http://localhost:11434/v1")
+            self.assertEqual(module._build_base_url("example.com", "", "/v1/chat/completions", True),
+                             "https://example.com/v1")
+
     def test_failed_requests_do_not_pollute_history(self):
         for module in MODULES:
             for stream in (False, True):

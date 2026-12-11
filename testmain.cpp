@@ -15,6 +15,8 @@
 #include "file-io-2.h"
 #include "pat-file-io.h"
 #include "flip-board.h"
+#include "connectivity.h"
+#include "pat-match.h"
 #include "utils.h"
 #include "MPointSizeRect.h"
 #include "gui/MColorBox.h"
@@ -464,6 +466,43 @@ static void XgFileLoadRegressionTest() {
 }
 #undef XG_FILE_LOAD_CHECK
 
+#define XG_CORE_CHECK(expr) do { if (!(expr)) { \
+	fprintf(stderr, "Core regression failed at line %d: %s\n", __LINE__, #expr); abort(); \
+} } while (0)
+
+static void XgCoreRegressionTest() {
+	MStringSetW words;
+	for (INT i = 0; i < 20; ++i)
+		words.insert(L"A" + std::to_wstring(i));
+	MStringW nonconnected;
+	XG_CORE_CHECK(check_connectivity(words, nonconnected));
+	words.insert(L"XYZ");
+	XG_CORE_CHECK(!check_connectivity(words, nonconnected) && nonconnected == L"XYZ");
+
+	MDict dict;
+	std::vector<MStringW> candidates;
+	INT skip = 0;
+	const MStringW isolated = MStringW(1, ZEN_SPACE) + L"A" + ZEN_SPACE;
+	XG_CORE_CHECK(XgGetCandidatesAddBlack(dict, candidates, isolated, skip, FALSE, FALSE));
+	XG_CORE_CHECK(candidates.size() == 1 && skip == 1);
+	XG_CORE_CHECK(!XgGetCandidatesAddBlack(dict, candidates, isolated, skip, TRUE, FALSE));
+	XG_CORE_CHECK(candidates.empty() && skip == 0);
+	XG_CORE_CHECK(!XgGetCandidatesAddBlack(dict, candidates, isolated, skip, FALSE, TRUE));
+	XG_CORE_CHECK(candidates.empty() && skip == 0);
+
+	MBoardDisplay display;
+	display.m_board = XgMakeBoard({L"AB", L"CD"}, 0);
+	display.m_solution = XgMakeBoard({L"AA", L"AA"}, 0);
+	const MBoard original = display.m_board;
+	display.m_word2clue[L"old"] = L"clue";
+	XG_CORE_CHECK(FAILED(XgFinalizeBoard(display, dict, display.m_word2clue)));
+	XG_CORE_CHECK(display.m_board == original && display.m_word2clue[L"old"] == L"clue");
+	display.m_solution = original;
+	XG_CORE_CHECK(SUCCEEDED(XgFinalizeBoard(display, dict, display.m_word2clue)));
+	XG_CORE_CHECK(display.m_bSolved && display.m_board.GetCell0(0, 0) == ZEN_SPACE);
+}
+#undef XG_CORE_CHECK
+
 #define XG_SOLVE_CHECK(expr) do { if (!(expr)) { \
 	fprintf(stderr, "Solve test failed at line %d: %s\n", __LINE__, #expr); abort(); \
 } } while (0)
@@ -603,6 +642,11 @@ int main(int argc, char** argv) {
 			XgUninitialize();
 			return S_OK;
 		}
+		if (argc == 2 && strcmp(argv[1], "--core-regressions-only") == 0) {
+			XgCoreRegressionTest();
+			XgUninitialize();
+			return S_OK;
+		}
 		if (argc == 2 && strcmp(argv[1], "--file-load-regressions-only") == 0) {
 			XgFileLoadRegressionTest();
 			XgUninitialize();
@@ -610,6 +654,7 @@ int main(int argc, char** argv) {
 		}
 
 		XgUnitTest();
+		XgCoreRegressionTest();
 		MDict::unittest();
 		XgHistogramUnitTest();
 		XgBoardTextIOUnitTest();

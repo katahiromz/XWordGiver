@@ -13,6 +13,7 @@ Mistral / Llama を切り替えて質問できるシンプルなCLIプログラ�
 """
 
 import argparse
+import math
 import os
 import sys
 
@@ -41,8 +42,10 @@ def _build_base_url(host, port, path, use_https):
     protocol = "https" if use_https else "http"
     try:
         port_num = int(port) if port else (443 if use_https else 80)
-    except ValueError:
-        port_num = 443 if use_https else 80
+    except ValueError as exc:
+        raise ValueError(f"Invalid port for {host}: {port}") from exc
+    if not 1 <= port_num <= 65535:
+        raise ValueError(f"Invalid port for {host}: {port}")
     if (use_https and port_num == 443) or (not use_https and port_num == 80):
         port_part = ""
     else:
@@ -106,6 +109,20 @@ def _load_ai_models_dat():
 PROVIDERS, DEFAULT_MODELS, OPENAI_COMPATIBLE_CONFIG = _load_ai_models_dat()
 
 DEFAULT_MAX_TOKENS = 1024
+
+
+def _positive_tokens(value):
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("max tokens must be positive")
+    return number
+
+
+def _temperature(value):
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("temperature must be finite and non-negative")
+    return number
 
 
 # --- エラーメッセージの整形（状態を持たないのでモジュール関数のまま） ---
@@ -251,7 +268,7 @@ class AIClient:
     # --- Claude ---
     def ask_claude(self, messages: list, model: str, max_tokens=None, temperature=None) -> str:
         client = self.get_claude_client()
-        kwargs = {"model": model, "max_tokens": max_tokens or DEFAULT_MAX_TOKENS, "messages": messages}
+        kwargs = {"model": model, "max_tokens": DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens, "messages": messages}
         if temperature is not None:
             kwargs["temperature"] = temperature
         response = client.messages.create(**kwargs)
@@ -259,7 +276,7 @@ class AIClient:
 
     def ask_claude_stream(self, messages: list, model: str, max_tokens=None, temperature=None):
         client = self.get_claude_client()
-        kwargs = {"model": model, "max_tokens": max_tokens or DEFAULT_MAX_TOKENS, "messages": messages}
+        kwargs = {"model": model, "max_tokens": DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens, "messages": messages}
         if temperature is not None:
             kwargs["temperature"] = temperature
         with client.messages.stream(**kwargs) as stream:
@@ -526,15 +543,15 @@ def main():
     )
     parser.add_argument(
         "--max-tokens",
-        type=int,
+        type=_positive_tokens,
         default=None,
-        help=f"最大出力トークン数（デフォルト: {DEFAULT_MAX_TOKENS}）",
+        help=f"最大出力トークン数（正の整数、デフォルト: {DEFAULT_MAX_TOKENS}）",
     )
     parser.add_argument(
         "--temperature",
-        type=float,
+        type=_temperature,
         default=None,
-        help="生成の温度（0.0〜2.0程度、指定しない場合は各プロバイダのデフォルト）",
+        help="生成の温度（有限の0以上の値、0.0〜2.0程度、指定しない場合は各プロバイダのデフォルト）",
     )
     parser.add_argument(
         "--stream",
