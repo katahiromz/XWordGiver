@@ -1,4 +1,4 @@
-#include "xwg.h"
+﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
 #include <cstdio>
 #include <cstdlib>
