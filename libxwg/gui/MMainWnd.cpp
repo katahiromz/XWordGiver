@@ -249,6 +249,7 @@ BOOL MMainWnd::LoadFile0(HWND hwnd, LPCWSTR file) {
 	}
 
 	m_bShowAnswer = m_bShowAnswerOnOpen;
+	UpdateScrollInfo(0, 0);
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, 0, MAKELPARAM(FALSE, TRUE));
 
 	DestroyCandsWnd();
