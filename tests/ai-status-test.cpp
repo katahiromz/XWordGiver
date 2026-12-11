@@ -1,5 +1,6 @@
 ﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
+#include "MFile.hpp"
 #include <cstdio>
 #include <cstdlib>
 
