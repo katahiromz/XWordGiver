@@ -78,7 +78,9 @@ BOOL __fastcall XgLoadImage(const MStringW& filename, HBITMAP& hbm, HENHMETAFILE
 
 	// パス名をセット。
 	WCHAR szFullPath[MAX_PATH];
-	if (!GetFullPathNameW(filename.c_str(), _countof(szFullPath), szFullPath, nullptr))
+	const DWORD pathLength = GetFullPathNameW(
+		filename.c_str(), _countof(szFullPath), szFullPath, nullptr);
+	if (!pathLength || pathLength >= static_cast<DWORD>(_countof(szFullPath)))
 		return FALSE;
 
 	LPCWSTR pchDotExt = PathFindExtensionW(szFullPath);
@@ -119,24 +121,28 @@ BOOL __fastcall XgLoadImage(const MStringW& filename, HBITMAP& hbm, HENHMETAFILE
 			GdipDisposeImage)
 		{
 			GdiplusStartupInput gdiplusStartupInput;
-			ULONG_PTR gdiplusToken;
+			ULONG_PTR gdiplusToken = 0;
 
 			// GDI+の初期化。
-			GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+			if (GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr) == Ok) {
+				Color c;
+				c.SetFromCOLORREF(RGB(255, 255, 255));
 
-			Color c;
-			c.SetFromCOLORREF(RGB(255, 255, 255));
+				GpBitmap *pBitmap = nullptr;
+				if (GdipCreateBitmapFromFile(szFullPath, &pBitmap) == Ok && pBitmap) {
+					HBITMAP loadedBitmap = nullptr;
+					if (GdipCreateHBITMAPFromBitmap(
+							pBitmap, &loadedBitmap, c.ToCOLORREF()) == Ok) {
+						hbm = loadedBitmap;
+					} else if (loadedBitmap) {
+						DeleteObject(loadedBitmap);
+					}
+					GdipDisposeImage(pBitmap);
+				}
 
-			GpBitmap *pBitmap = nullptr;
-			GdipCreateBitmapFromFile(szFullPath, &pBitmap);
-			if (pBitmap)
-			{
-				GdipCreateHBITMAPFromBitmap(pBitmap, &hbm, c.ToCOLORREF());
-				GdipDisposeImage(pBitmap);
+				// GDI+の後処理。
+				GdiplusShutdown(gdiplusToken);
 			}
-
-			// GDI+の後処理。
-			GdiplusShutdown(gdiplusToken);
 		}
 
 		FreeLibrary(hGdiPlus);

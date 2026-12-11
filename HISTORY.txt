@@ -481,6 +481,11 @@
     - Rejected word-list entries larger than the maximum board dimension.
     - Detected write and close failures when saving XD files.
     - Closed XD output files and removed incomplete files after serialization exceptions.
+    - Reported enhanced metafile creation and finalization failures accurately.
+    - Released enhanced metafile handles and compatible device contexts on every path.
+    - Rejected clipboard DIB creation failures instead of returning invalid clipboard data.
+    - Rejected image paths that exceed the supported full-path buffer.
+    - Handled GDI+ startup and image conversion failures safely.
 
 # 開発履歴 (Japanese)
 
@@ -1298,3 +1303,8 @@
     - 盤面の最大寸法を超える単語リスト項目を拒否するように修正。
     - XDファイル保存時の書き込み・クローズエラーを検出するように修正。
     - XD保存の例外時にファイルを閉じ、未完成のファイルを削除するように修正。
+    - 拡張メタファイルの作成・確定失敗を正しく報告するように修正。
+    - 拡張メタファイルと互換デバイスコンテキストを全経路で解放するように修正。
+    - クリップボード用DIBの作成失敗時に不正なデータを返さないように修正。
+    - サポートするフルパス長を超える画像パスを拒否するように修正。
+    - GDI+の初期化・画像変換失敗を安全に扱うように修正。
