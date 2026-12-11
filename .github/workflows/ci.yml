@@ -29,6 +29,9 @@ jobs:
       - name: Run HTML script tests
         run: node --test tests/html-script.test.js
 
+      - name: Run AI helper tests
+        run: python3 -m unittest discover -s tests -p test_ai_helper.py
+
   windows-build:
     name: Windows (${{ matrix.architecture }} / MSVC / ${{ matrix.configuration }})
     runs-on: windows-latest

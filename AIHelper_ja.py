@@ -160,6 +160,22 @@ def _build_gemini_config(temperature, max_tokens):
     return types.GenerateContentConfig(**kwargs)
 
 
+def _require_text(text):
+    if not isinstance(text, str) or not text:
+        raise RuntimeError("プロバイダからテキストの応答がありませんでした。")
+    return text
+
+
+def _require_stream(pieces):
+    received = False
+    for piece in pieces:
+        if piece:
+            received = True
+            yield piece
+    if not received:
+        raise RuntimeError("プロバイダからテキストの応答がありませんでした。")
+
+
 class AIClient:
     """各プロバイダのSDKクライアントをインスタンス単位でキャッシュするクラス。
 
@@ -226,13 +242,11 @@ class AIClient:
     def ask_gemini_single(self, prompt: str, model: str, max_tokens=None, temperature=None) -> str:
         session = self.create_gemini_chat_session(model, temperature, max_tokens)
         response = session.send_message(prompt)
-        return response.text
+        return _require_text(response.text)
 
     def ask_gemini_single_stream(self, prompt: str, model: str, max_tokens=None, temperature=None):
         session = self.create_gemini_chat_session(model, temperature, max_tokens)
-        for chunk in session.send_message_stream(prompt):
-            if chunk.text:
-                yield chunk.text
+        yield from _require_stream(chunk.text for chunk in session.send_message_stream(prompt))
 
     # --- Claude ---
     def ask_claude(self, messages: list, model: str, max_tokens=None, temperature=None) -> str:
@@ -241,7 +255,7 @@ class AIClient:
         if temperature is not None:
             kwargs["temperature"] = temperature
         response = client.messages.create(**kwargs)
-        return "".join(block.text for block in response.content if block.type == "text")
+        return _require_text("".join(block.text for block in response.content if block.type == "text"))
 
     def ask_claude_stream(self, messages: list, model: str, max_tokens=None, temperature=None):
         client = self.get_claude_client()
@@ -249,8 +263,7 @@ class AIClient:
         if temperature is not None:
             kwargs["temperature"] = temperature
         with client.messages.stream(**kwargs) as stream:
-            for text in stream.text_stream:
-                yield text
+            yield from _require_stream(stream.text_stream)
 
     # --- OpenAI 互換 (chatgpt / grok / deepseek / sakana) ---
     def ask_openai_compatible(self, provider: str, messages: list, model: str, max_tokens=None, temperature=None) -> str:
@@ -261,7 +274,9 @@ class AIClient:
         if temperature is not None:
             kwargs["temperature"] = temperature
         response = client.chat.completions.create(**kwargs)
-        return response.choices[0].message.content
+        if not response.choices:
+            raise RuntimeError("プロバイダからテキストの応答がありませんでした。")
+        return _require_text(response.choices[0].message.content)
 
     def ask_openai_compatible_stream(self, provider: str, messages: list, model: str, max_tokens=None, temperature=None):
         client = self.get_openai_compatible_client(provider)
@@ -270,10 +285,8 @@ class AIClient:
             kwargs["max_tokens"] = max_tokens
         if temperature is not None:
             kwargs["temperature"] = temperature
-        for chunk in client.chat.completions.create(**kwargs):
-            delta = chunk.choices[0].delta.content
-            if delta:
-                yield delta
+        chunks = client.chat.completions.create(**kwargs)
+        yield from _require_stream(chunk.choices[0].delta.content for chunk in chunks if chunk.choices)
 
     # --- 単発質問（履歴なし）: --question / ask() 互換 ---
     def ask(self, provider: str, prompt: str, model: str = None, max_tokens=None, temperature=None) -> str:
@@ -336,7 +349,7 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
         print(f"現在のプロバイダ: {provider}（モデル: {current_models[provider]}）")
         if stream:
             print("(ストリーミング出力: ON)")
-        print("『provider:gemini』のように入力するとプロバイダを切り替えられます。")
+        print("『provider:google』のように入力するとプロバイダを切り替えられます。")
         print("『model:モデル名』のように入力すると現在のプロバイダのモデルを切り替えられます。")
         print("『model』だけ入力すると現在のモデルを表示します。")
         print("『reset』でその時点のプロバイダの会話履歴をクリアします。")
@@ -355,9 +368,6 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
             print(describe_error("google", e))
             return None
 
-    if provider == "google":
-        gemini_chat_session = init_gemini_chat(current_models["google"])
-
     def ask_once(user_input: str):
         """現在のプロバイダ/モデルへ1回分の質問を送って回答を表示する。
 
@@ -372,39 +382,42 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
             if provider == "google":
                 if gemini_chat_session is None:
                     gemini_chat_session = init_gemini_chat(current_model)
+                    if gemini_chat_session is None:
+                        return
 
                 if stream:
                     print()
-                    for chunk_text in gemini_chat_session.send_message_stream(user_input):
-                        if chunk_text.text:
-                            print(chunk_text.text, end="", flush=True)
+                    pieces = (chunk.text for chunk in gemini_chat_session.send_message_stream(user_input))
+                    for text in _require_stream(pieces):
+                        print(text, end="", flush=True)
                     print("\n")
                 else:
                     response = gemini_chat_session.send_message(user_input)
-                    print(f"\n{response.text}\n")
+                    print(f"\n{_require_text(response.text)}\n")
             else:
                 history = histories[provider]
-                history.append({"role": "user", "content": user_input})
+                messages = history + [{"role": "user", "content": user_input}]
 
                 if stream:
                     print()
                     answer_parts = []
                     if provider == "anthropic":
-                        gen = client.ask_claude_stream(history, current_model, max_tokens, temperature)
+                        gen = client.ask_claude_stream(messages, current_model, max_tokens, temperature)
                     else:
-                        gen = client.ask_openai_compatible_stream(provider, history, current_model, max_tokens, temperature)
-                    for piece in gen:
+                        gen = client.ask_openai_compatible_stream(provider, messages, current_model, max_tokens, temperature)
+                    for piece in _require_stream(gen):
                         print(piece, end="", flush=True)
                         answer_parts.append(piece)
                     print("\n")
-                    history.append({"role": "assistant", "content": "".join(answer_parts)})
+                    answer = "".join(answer_parts)
                 else:
                     if provider == "anthropic":
-                        answer = client.ask_claude(history, current_model, max_tokens, temperature)
+                        answer = client.ask_claude(messages, current_model, max_tokens, temperature)
                     else:
-                        answer = client.ask_openai_compatible(provider, history, current_model, max_tokens, temperature)
-                    history.append({"role": "assistant", "content": answer})
+                        answer = client.ask_openai_compatible(provider, messages, current_model, max_tokens, temperature)
+                    _require_text(answer)
                     print(f"\n{answer}\n")
+                history.extend((messages[-1], {"role": "assistant", "content": answer}))
 
         except Exception as e:
             print(f"\n{describe_error(provider, e)}\n")
@@ -433,7 +446,10 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
 
         if user_input.lower() == "reset":
             if provider == "google":
-                gemini_chat_session = init_gemini_chat(current_models["google"])
+                new_session = init_gemini_chat(current_models["google"])
+                if new_session is None:
+                    continue
+                gemini_chat_session = new_session
             else:
                 histories[provider] = []
             print(f"→ {provider} の会話履歴をクリアしました。\n")
@@ -449,13 +465,20 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
                 print("→ モデル名を指定してください（例: model:gpt-4o）\n")
                 continue
 
-            current_models[provider] = new_model
-            print(f"→ {provider} のモデルを {new_model} に切り替えました。")
+            if new_model == current_models[provider]:
+                print(f"→ 現在のモデル（{provider}）: {new_model}\n")
+                continue
 
             if provider == "google":
                 # Geminiはモデルとセッションが結びついているため、
                 # モデルを切り替えると会話履歴もリセットされる。
-                gemini_chat_session = init_gemini_chat(new_model)
+                new_session = init_gemini_chat(new_model)
+                if new_session is None:
+                    continue
+                gemini_chat_session = new_session
+            current_models[provider] = new_model
+            print(f"→ {provider} のモデルを {new_model} に切り替えました。")
+            if provider == "google":
                 print("  （Geminiはモデル切り替えに伴い会話履歴もリセットされます）")
             print()
             continue
@@ -476,9 +499,6 @@ def interactive_mode(client: AIClient, initial_provider: str, model_override: st
             if new_provider in PROVIDERS:
                 provider = new_provider
                 print(f"→ プロバイダを {provider} に切り替えました（モデル: {current_models[provider]}）。\n")
-
-                if provider == "google" and gemini_chat_session is None:
-                    gemini_chat_session = init_gemini_chat(current_models["google"])
             else:
                 print(f"→ 不明なプロバイダです（選択肢: {', '.join(PROVIDERS)}）\n")
             continue

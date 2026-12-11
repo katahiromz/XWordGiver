@@ -457,6 +457,14 @@
     - Rejected embedded NUL characters in text files.
     - Rejected non-integer XWJ double-frame coordinates.
     - Preserved long CRP clues without truncation.
+    - Kept failed AI requests out of conversation history.
+    - Accepted OpenAI-compatible streaming chunks without choices.
+    - Reported missing text in non-streaming AI responses.
+    - Reported empty AI streams without recording an empty answer.
+    - Avoided duplicate errors when Gemini session initialization fails.
+    - Preserved the Gemini conversation when reset fails.
+    - Preserved the Gemini model and conversation when switching models fails.
+    - Kept the Gemini conversation when selecting the current model again.
 
 # 開発履歴 (Japanese)
 
@@ -1250,3 +1258,11 @@
     - XDファイルの重複したヒント番号とヒント不足を拒否。
     - XWDファイルの矛盾する重複解答語ヒントを拒否。
     - HTMLファイルの重複二重マスと盤面に合わない配置情報を拒否。
+    - AIへのリクエスト失敗時に会話履歴を汚さないように修正。
+    - OpenAI互換APIの選択肢のないストリーミングデータに対応。
+    - AIの非ストリーミング応答にテキストがない場合にエラーを表示。
+    - AIの空のストリームをエラーとして扱い、空の回答を履歴に残さないように修正。
+    - Geminiのセッション初期化失敗時のエラー重複を修正。
+    - Geminiの履歴リセット失敗時に既存の会話を保持。
+    - Geminiのモデル切り替え失敗時に元のモデルと会話を保持。
+    - Geminiで現在のモデルを再選択しても会話を保持。
