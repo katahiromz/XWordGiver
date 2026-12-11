@@ -17,6 +17,7 @@
 #include "flip-board.h"
 #include "connectivity.h"
 #include "pat-match.h"
+#include "resize-board.h"
 #include "utils.h"
 #include "MPointSizeRect.h"
 #include "gui/MColorBox.h"
@@ -471,6 +472,12 @@ static void XgFileLoadRegressionTest() {
 } } while (0)
 
 static void XgCoreRegressionTest() {
+	MBoard row_board = XgMakeBoard({ L"AB", L"CD", L"EF" });
+	XgDeleteRow(row_board, 1);
+	XG_CORE_CHECK(row_board.Columns() == 2 && row_board.Rows() == 2);
+	XG_CORE_CHECK(row_board.GetCell0(0, 0) == L'A' && row_board.GetCell0(1, 0) == L'B');
+	XG_CORE_CHECK(row_board.GetCell0(0, 1) == L'E' && row_board.GetCell0(1, 1) == L'F');
+
 	MStringSetW words;
 	for (INT i = 0; i < 20; ++i) {
 		MStringW word(L"A");

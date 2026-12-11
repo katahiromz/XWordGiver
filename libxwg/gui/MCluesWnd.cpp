@@ -4,6 +4,18 @@
 
 #include "MCluesWnd.h"
 
+static MStringW XgGetWindowTextString(HWND hwnd) {
+	const INT cch = ::GetWindowTextLengthW(hwnd);
+	if (cch <= 0)
+		return MStringW();
+
+	std::vector<WCHAR> buffer(static_cast<size_t>(cch) + 1, L'\0');
+	const INT copied = ::GetWindowTextW(hwnd, buffer.data(), cch + 1);
+	if (copied <= 0)
+		return MStringW();
+	return MStringW(buffer.data(), static_cast<size_t>(copied));
+}
+
 BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 	if (m_nWindowX == CW_USEDEFAULT) {
 		AdjustPosInfo();
@@ -114,23 +126,20 @@ BOOL MCluesWnd::UpdateHintData() {
 	if (!m_hwnd)
 		return FALSE;
 
-	WCHAR sz[512];
 	BOOL updated = FALSE;
 
 	::SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_CLUES, 0);
 	for (size_t i = 0; i < m_ahwndVertEdits.size(); ++i) {
 		if (::SendMessageW(m_ahwndVertEdits[i], EM_GETMODIFY, 0, 0)) {
 			updated = TRUE;
-			::GetWindowTextW(m_ahwndVertEdits[i], sz, INT(_countof(sz)));
-			m_word2clue[m_vVertInfo[i].m_word] = sz;
+			m_word2clue[m_vVertInfo[i].m_word] = XgGetWindowTextString(m_ahwndVertEdits[i]);
 			::SendMessageW(m_ahwndVertEdits[i], EM_SETMODIFY, FALSE, 0);
 		}
 	}
 	for (size_t i = 0; i < m_ahwndHorzEdits.size(); ++i) {
 		if (::SendMessageW(m_ahwndHorzEdits[i], EM_GETMODIFY, 0, 0)) {
 			updated = TRUE;
-			::GetWindowTextW(m_ahwndHorzEdits[i], sz, INT(_countof(sz)));
-			m_word2clue[m_vHorzInfo[i].m_word] = sz;
+			m_word2clue[m_vHorzInfo[i].m_word] = XgGetWindowTextString(m_ahwndHorzEdits[i]);
 			::SendMessageW(m_ahwndHorzEdits[i], EM_SETMODIFY, FALSE, 0);
 		}
 	}
@@ -140,19 +149,16 @@ BOOL MCluesWnd::UpdateHintData() {
 }
 
 void MCluesWnd::LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2) {
-	WCHAR szText[512];
 	const MRect rcCtrl(MPoint(0, y + 4), MSize(rcClient.Width(), size1.cy + 4));
 	m_svHintsScrollView.AddCtrlInfo(m_hwndHorzCaptionStatic, rcCtrl);
 	y += size1.cy + 8;
 	if (rcClient.Width() - size2.cx - 8 > 0) {
 		for (size_t i = 0; i < m_ahwndHorzEdits.size(); ++i) {
-			::GetWindowTextW(m_ahwndHorzEdits[i], szText, _countof(szText));
+			auto text = XgGetWindowTextString(m_ahwndHorzEdits[i]);
 			MRect rcCtrl(MPoint(size2.cx, y), MSize(rcClient.Width() - size2.cx - 8, 0));
-			if (szText[0] == 0) {
-				szText[0] = L' ';
-				szText[1] = 0;
-			}
-			::DrawTextW(hdc, szText, -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
+			if (text.empty())
+				text = L" ";
+			::DrawTextW(hdc, text.c_str(), -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
 			rcCtrl.right = rcClient.right;
 			rcCtrl.bottom += 8;
 			m_svHintsScrollView.AddCtrlInfo(m_ahwndHorzEdits[i], rcCtrl);
@@ -165,19 +171,16 @@ void MCluesWnd::LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSi
 }
 
 void MCluesWnd::LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2) {
-	WCHAR szText[512];
 	const MRect rcCtrl(MPoint(0, y + 4), MSize(rcClient.Width(), size1.cy + 4));
 	m_svHintsScrollView.AddCtrlInfo(m_hwndVertCaptionStatic, rcCtrl);
 	y += size1.cy + 8;
 	if (rcClient.Width() - size2.cx - 8 > 0) {
 		for (size_t i = 0; i < m_ahwndVertEdits.size(); ++i) {
-			::GetWindowTextW(m_ahwndVertEdits[i], szText, _countof(szText));
+			auto text = XgGetWindowTextString(m_ahwndVertEdits[i]);
 			MRect rcCtrl(MPoint(size2.cx, y), MSize(rcClient.Width() - size2.cx - 8, 0));
-			if (szText[0] == 0) {
-				szText[0] = L' ';
-				szText[1] = 0;
-			}
-			::DrawTextW(hdc, szText, -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
+			if (text.empty())
+				text = L" ";
+			::DrawTextW(hdc, text.c_str(), -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
 			rcCtrl.right = rcClient.right;
 			rcCtrl.bottom += 8;
 			m_svHintsScrollView.AddCtrlInfo(m_ahwndVertEdits[i], rcCtrl);

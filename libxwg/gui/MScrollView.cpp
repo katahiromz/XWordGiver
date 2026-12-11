@@ -167,10 +167,14 @@ void MScrollView::UpdateCtrlsPos() noexcept
 
 int MScrollView::GetNextPos(int bar, int nSB_, int pos) const noexcept
 {
-    SCROLLINFO si;
+    SCROLLINFO si = { sizeof(si) };
     si.cbSize = sizeof(si);
     si.fMask = SIF_ALL;
-    ::GetScrollInfo(m_hwndParent, bar, &si);
+    if (!::GetScrollInfo(m_hwndParent, bar, &si))
+        return -1;
+
+    const int nPageOffset = (si.nPage > 0) ? static_cast<int>(si.nPage - 1) : 0;
+    const int nMaxPos = __max(0, si.nMax - nPageOffset);
 
     switch (nSB_)
     {
@@ -178,28 +182,28 @@ int MScrollView::GetNextPos(int bar, int nSB_, int pos) const noexcept
         return 0;
 
     case SB_BOTTOM:
-        return si.nMax - si.nPage;
+        return nMaxPos;
 
     case SB_LINELEFT:
         return __max(0, int(si.nPos - 40));
 
     case SB_LINERIGHT:
-        return __min(int(si.nMax - si.nPage), int(si.nPos + 40));
+        return __min(nMaxPos, int(si.nPos + 40));
 
     case SB_PAGELEFT:
         return __max(0, int(si.nPos - si.nPage));
 
     case SB_PAGERIGHT:
-        return __min(int(si.nMax - si.nPage), int(si.nPos + si.nPage));
+        return __min(nMaxPos, int(si.nPos + si.nPage));
 
     case SB_THUMBPOSITION:
         pos = __max(0, int(pos));
-        pos = __min(int(si.nMax - si.nPage), int(pos));
+        pos = __min(nMaxPos, int(pos));
         return pos;
 
     case SB_THUMBTRACK:
         pos = __max(0, int(si.nTrackPos));
-        pos = __min(int(si.nMax - si.nPage), int(pos));
+        pos = __min(nMaxPos, int(pos));
         return pos;
 
     default:
