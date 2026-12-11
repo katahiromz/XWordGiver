@@ -163,6 +163,10 @@ BOOL __fastcall XgBoardFromText2(MBoard& board, const MStringW& text) {
 	XgStrSplit(lines, str.c_str(), L"\n");
 	if (lines.empty())
 		return FALSE;
+	for (const auto& line : lines) {
+		if (line.empty())
+			return FALSE;
+	}
 
 	// 最大タブ数を取得する。
 	INT max_tab_count = 0;
@@ -412,5 +416,15 @@ void __fastcall XgBoardTextIOUnitTest(void) {
 			assert(board.GetCell(1, 2) == L'ア');
 			assert(board.NonSpaceCount() == 1);
 		}
+	}
+
+	// --- 6. 空行を含む表データは拒否し、盤面を変更しない ---
+	{
+		MBoard board(3, 3, RULE_DONTCORNERBLACK);
+		board.SetCell(1, 1, L'ア');
+		assert(!XgBoardFromText2(board, L"ABC\n\nDEF"));
+		assert(board.Columns() == 3 && board.Rows() == 3);
+		assert(board.Rules() == RULE_DONTCORNERBLACK);
+		assert(board.GetCell(1, 1) == L'ア');
 	}
 }
