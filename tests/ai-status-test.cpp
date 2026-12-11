@@ -1,4 +1,4 @@
-#include "xwg.h"
+﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
 #include <cstdio>
 #include <cstdlib>
@@ -28,8 +28,7 @@ static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	display.m_vMarks.clear();
 	display.m_bSolved = FALSE;
 	auto status = helper.GetAIStatus();
-	CHECK(status.find(japanese ? L"\u5019\u88DC\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093" :
-		L"candidates yet") != MStringW::npos);
+	CHECK(status.find(japanese ? L"候補はまだありません" : L"candidates yet") != MStringW::npos);
 	CHECK(status.find(L"ABC") == MStringW::npos);
 
 	display.m_bSolved = TRUE;
@@ -37,22 +36,21 @@ static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	display.m_vMarks.emplace_back(2, 0);
 	display.m_vMarks.emplace_back(4, 0);
 	status = helper.GetAIStatus();
-	CHECK(status.find(japanese ? L"\u73FE\u5728\u3001\u4E8C\u91CD\u30DE\u30B9\u5358\u8A9E\u306F\u300CABC\u300D\u3067\u3059\u3002" :
+	CHECK(status.find(japanese ? L"現在、二重マス単語は「ABC」です。" :
 		L"Currently, the double-frame word is 'ABC'. ") != MStringW::npos);
-	CHECK(status.find(japanese ? L"\u4E8C\u91CD\u30DE\u30B9\u5358\u8A9E\u306E\u5019\u88DC: ABC, CBA\u3002" :
+	CHECK(status.find(japanese ? L"二重マス単語の候補: ABC, CBA。" :
 		L"Double-frame word candidates: ABC, CBA. ") != MStringW::npos);
 	CHECK(status.find(L"AXB") == MStringW::npos);
 
 	display.m_vMarks.clear();
 	display.m_solution.SetCell(4, 0, L'D');
 	status = helper.GetAIStatus();
-	CHECK(status.find(japanese ? L"\u5019\u88DC\u306F\u3042\u308A\u307E\u305B\u3093" :
-		L"no double-frame word candidates.") != MStringW::npos);
+	CHECK(status.find(japanese ? L"候補はありません" : L"no double-frame word candidates.") != MStringW::npos);
 	CHECK(status.find(L"ABC") == MStringW::npos);
 
 	mainWnd.m_dict.m_word2clue[L"ABD"] = L"";
 	status = helper.GetAIStatus();
-	CHECK(status.find(japanese ? L"\u4E8C\u91CD\u30DE\u30B9\u5358\u8A9E\u306E\u5019\u88DC: ABD\u3002" :
+	CHECK(status.find(japanese ? L"二重マス単語の候補: ABD。" :
 		L"Double-frame word candidates: ABD. ") != MStringW::npos);
 
 	mainWnd.m_bAIWatchesMarking = FALSE;
@@ -60,8 +58,7 @@ static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	mainWnd.m_bAIWatchesClues = TRUE;
 	status = helper.GetAIStatus();
 	CHECK(!status.empty());
-	CHECK(status.find(japanese ? L"\u4E8C\u91CD\u30DE\u30B9\u5358\u8A9E\u306E\u5019\u88DC" :
-		L"Double-frame word candidates") == MStringW::npos);
+	CHECK(status.find(japanese ? L"二重マス単語の候補" : L"Double-frame word candidates") == MStringW::npos);
 	CHECK(status.find(L"ABD") == MStringW::npos);
 }
 
