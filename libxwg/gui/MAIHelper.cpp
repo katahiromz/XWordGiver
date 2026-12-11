@@ -1609,7 +1609,6 @@ void MAIHelper::CustomPrompt(INT type, const MStringW& clue_name) {
 // ===========================================================================
 #ifndef MAIHELPER_NO_GUI
 
-static PCWSTR const MAIHELPER_CLASSNAME = L"AIHelperConsoleClass";
 static PCWSTR const MAIHELPER_PROP_THIS = L"MAIHelper.this";
 static const INT g_nFontPointSizeMin = 6;
 static const INT g_nFontPointSizeMax = 36;
@@ -1640,25 +1639,6 @@ static void ComputeDialogBaseUnits(HFONT hFont, LONG &baseUnitX, LONG &baseUnitY
 
 static inline int DuToPixelX(LONG du, LONG baseUnitX) { return MulDiv((int)du, (int)baseUnitX, 4); }
 static inline int DuToPixelY(LONG du, LONG baseUnitY) { return MulDiv((int)du, (int)baseUnitY, 8); }
-
-// AIHelperConsoleクラスを登録する（DefDlgProcWをウィンドウプロシージャに指定し、
-// DLGWINDOWEXTRA分の拡張バイトを確保しておくことで、"ダイアログ"として振る舞える）
-static ATOM RegisterConsoleClass(HINSTANCE hInstance) {
-	static ATOM s_atom = 0;
-	if (s_atom)
-		return s_atom;
-
-	WNDCLASSEXW wc = { sizeof(wc) };
-	wc.lpfnWndProc = DefDlgProcW;
-	wc.cbWndExtra = DLGWINDOWEXTRA;
-	wc.hInstance = hInstance;
-	wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-	wc.hbrBackground = (HBRUSH)(COLOR_3DFACE + 1);
-	wc.lpszClassName = MAIHELPER_CLASSNAME;
-
-	s_atom = RegisterClassExW(&wc);
-	return s_atom;
-}
 
 // オーナーウィンドウの中央に配置する（DS_CENTER相当）
 static void CenterOnOwner(HWND hwnd, HWND hwndOwner) {
@@ -1852,14 +1832,22 @@ void MAIHelper::OnZoom(int nDelta) {
 		DeleteObject(hFontOld);
 }
 
-// lst1, edt1, IDOKの子コントロールを作成する。
-// IDD_AIHELPERCONSOLE (283x133 DU) と同じレイアウトを、DIALOGリソースを使わずに
-// 再現している。座標・スタイルはrcスクリプトの値をそのまま踏襲している。
-void MAIHelper::CreateControls(HWND hwnd) {
+// IDD_AIHELPERCONSOLE から作られた子コントロールを、ユーザー指定フォント
+// (m_lfAIHelper / m_nFontPointSize) に合わせて初期化する。
+// リソースのレイアウトはテンプレートのフォント基準なので、ダイアログ基準単位の比で
+// 子コントロールとウィンドウ全体を拡大縮小し、従来どおりフォントに追従させる。
+void MAIHelper::InitControls(HWND hwnd) {
 	m_hFont = CreateFont_(hwnd, m_nFontPointSize);
 
-	LONG baseUnitX, baseUnitY;
-	ComputeDialogBaseUnits(m_hFont, baseUnitX, baseUnitY);
+	// テンプレートのフォントと、使用するフォントの基準単位から拡大率を求める。
+	HFONT hDlgFont = (HFONT)SendMessageW(hwnd, WM_GETFONT, 0, 0);
+	if (!hDlgFont)
+		hDlgFont = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+	LONG oldX, oldY, newX, newY;
+	ComputeDialogBaseUnits(hDlgFont, oldX, oldY);
+	ComputeDialogBaseUnits(m_hFont, newX, newY);
+	auto SX = [=](int v) { return MulDiv(v, newX, oldX); };
+	auto SY = [=](int v) { return MulDiv(v, newY, oldY); };
 
 	// イメージを読み込み
 	m_hbmFairy = LoadBitmapW(m_hInst, MAKEINTRESOURCEW(4));
@@ -1867,60 +1855,34 @@ void MAIHelper::CreateControls(HWND hwnd) {
 	if (m_hbmFairy)
 		GetObjectW(m_hbmFairy, sizeof(bm), &bm);
 
-	auto X = [baseUnitX](LONG du) { return DuToPixelX(du, baseUnitX); };
-	auto Y = [baseUnitY](LONG du) { return DuToPixelY(du, baseUnitY); };
-
-	HWND hLst1 = CreateWindowExW(0, L"EDIT", nullptr,
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | WS_VSCROLL |
-		ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
-		X(5), Y(7), X(270), Y(92),
-		hwnd, (HMENU)(INT_PTR)lst1, m_hInst, nullptr);
-
-	HWND hStc1 = CreateWindowExW(0, L"STATIC", nullptr,
-		WS_CHILD | WS_VISIBLE | SS_BITMAP,
-		X(5), Y(100), X(20), Y(20),
-		hwnd, (HMENU)(INT_PTR)stc1, m_hInst, nullptr);
-
-	// edt1のすぐ上のラベル。edt1より前に作る(ニーモニック&Oでedt1へ移動するため)。
-	HWND hStc2 = CreateWindowExW(0, L"STATIC",
-		XgIsUserJapanese() ? L"ご命令を(&O):" : L"Your &orders:",
-		WS_CHILD | WS_VISIBLE | SS_LEFT,
-		X(35), Y(101), X(170), Y(10),
-		hwnd, (HMENU)(INT_PTR)stc2, m_hInst, nullptr);
-
-	HWND hEdt1 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr,
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-		X(35), Y(112), X(170), Y(14),
-		hwnd, (HMENU)(INT_PTR)edt1, m_hInst, nullptr);
-
-	HWND hOk = CreateWindowExW(0, L"BUTTON", L"&Enter",
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-		X(215), Y(112), X(60), Y(14),
-		hwnd, (HMENU)(INT_PTR)IDOK, m_hInst, nullptr);
-
-	SendMessageW(hLst1, WM_SETFONT, (WPARAM)m_hFont, FALSE);
-	SendMessageW(hStc2, WM_SETFONT, (WPARAM)m_hFont, FALSE);
-	SendMessageW(hEdt1, WM_SETFONT, (WPARAM)m_hFont, FALSE);
-	SendMessageW(hOk, WM_SETFONT, (WPARAM)m_hFont, FALSE);
-
-	// hStc1のサイズを調整。
-	if (m_hbmFairy) {
-		RECT rc2;
-		GetWindowRect(hStc1, &rc2);
-		MapWindowRect(nullptr, hwnd, &rc2);
-		MoveWindow(hStc1, rc2.left, rc2.top, bm.bmWidth, bm.bmHeight, TRUE);
+	// 子コントロールの位置・サイズを拡大縮小し、フォントを設定する。
+	const int ids[] = { lst1, stc1, stc2, edt1, IDOK };
+	for (int id : ids) {
+		HWND hCtl = GetDlgItem(hwnd, id);
+		if (!hCtl)
+			continue;
+		RECT rc;
+		GetWindowRect(hCtl, &rc);
+		MapWindowRect(nullptr, hwnd, &rc);
+		int x = SX(rc.left), y = SY(rc.top);
+		int cx = SX(rc.right - rc.left), cy = SY(rc.bottom - rc.top);
+		if (id == stc1 && m_hbmFairy) { // イメージの大きさに合わせる
+			cx = bm.bmWidth;
+			cy = bm.bmHeight;
+		}
+		MoveWindow(hCtl, x, y, cx, cy, FALSE);
+		if (id != stc1)
+			SendMessageW(hCtl, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	}
 
-	// クライアント領域が283x133DU相当のサイズになるよう、ウィンドウ全体をリサイズする
-	RECT rc = { 0, 0, X(283), Y(133) };
+	// クライアント領域も同じ比率で拡大縮小する。
+	RECT rcClient;
+	GetClientRect(hwnd, &rcClient);
+	RECT rc = { 0, 0, SX(rcClient.right), SY(rcClient.bottom) };
 	AdjustWindowRectEx(&rc, (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE), FALSE,
 		(DWORD)GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
 	SetWindowPos(hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
 		SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-
-	// Enterボタンを既定ボタンとして登録する
-	// （本来はダイアログマネージャがDEFPUSHBUTTONを見つけて自動的に行う処理）
-	SendMessageW(hwnd, DM_SETDEFID, IDOK, 0);
 
 	// ダイアログをリサイズ可能にする
 	m_resizable.OnParentCreate(hwnd, TRUE, TRUE);
@@ -1940,8 +1902,8 @@ BOOL MAIHelper::OnInitDialog(HWND hwnd) {
 	m_hwnd = hwnd;          // AddLineがlst1へ書けるよう、先に設定する
 	m_bGuiReady = false;
 
-	// DIALOGリソースの代わりに、子コントロールをここで作成する
-	CreateControls(hwnd);
+	// IDD_AIHELPERCONSOLE の子コントロールをフォント設定に合わせて初期化する
+	InitControls(hwnd);
 
 	// Subclassing lst1 (for Ctrl+A / Ctrl+C / ズーム)
 	HWND hLst1 = GetDlgItem(hwnd, lst1);
@@ -2045,6 +2007,8 @@ void MAIHelper::OnDestroy() {
 }
 
 INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	if (uMsg == WM_INITDIALOG) // CreateDialogParamWのlParamでthisが渡される
+		SetWindowLongPtrW(hwnd, DWLP_USER, lParam);
 	MAIHelper* self = (MAIHelper*)GetWindowLongPtrW(hwnd, DWLP_USER);
 	if (!self)
 		return 0;
@@ -2108,28 +2072,12 @@ BOOL MAIHelper::OpenGUI(HWND hwndOwner) {
 		return TRUE;
 	}
 
-	RegisterConsoleClass(m_hInst);
-
-	PCWSTR pszCaption = XgIsUserJapanese() ? L"AI ヘルパー コンソール" : L"AI Helper Console";
-
-	// DIALOGリソース(IDD_AIHELPERCONSOLE)は使わず、通常のウィンドウとして作成する。
-	// STYLE/EXSTYLEはrcスクリプトのDS_CENTER|WS_POPUPWINDOW|WS_CAPTION|
-	// WS_THICKFRAME|WS_MAXIMIZEBOX / WS_EX_TOOLWINDOWをそのまま踏襲している
-	// （DS_CENTER相当の中央寄せは、作成後にCenterOnOwnerで行う）。
-	HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, MAIHELPER_CLASSNAME, pszCaption,
-		WS_POPUPWINDOW | WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX,
-		CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-		hwndOwner, nullptr, m_hInst, nullptr);
+	// DIALOGリソース IDD_AIHELPERCONSOLE からモードレスで作成する。
+	// WM_INITDIALOG は作成中に DialogProc へ送られる(OnInitDialog)。
+	HWND hwnd = CreateDialogParamW(m_hInst, MAKEINTRESOURCEW(IDD_AIHELPERCONSOLE),
+		hwndOwner, DialogProc, (LPARAM)this);
 	if (!hwnd)
 		return FALSE;
-
-	// このウィンドウを「ダイアログ」として振る舞わせる。
-	// CreateDialog系APIが内部で行っている処理（DLGPROCの登録とWM_INITDIALOGの
-	// 送信）を手動で再現している。以後はIsDialogMessageWによるTab移動・
-	// Enterでの既定ボタン起動・Escでの終了などがそのまま機能する。
-	SetWindowLongPtrW(hwnd, DWLP_USER, (LONG_PTR)this); // DWLP_DLGPROCより先に設定する
-	SetWindowLongPtrW(hwnd, DWLP_DLGPROC, (LONG_PTR)DialogProc);
-	SendMessageW(hwnd, WM_INITDIALOG, (WPARAM)hwnd, 0);
 
 	// 中央揃え。前回の位置・サイズが保存されている場合はそれを尊重し、
 	// ここでの中央寄せは初回起動時（保存値が無い場合）のみ行う。

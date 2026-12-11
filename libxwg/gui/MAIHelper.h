@@ -211,7 +211,7 @@ private:
 	static LRESULT CALLBACK Lst1Proc(HWND, UINT, WPARAM, LPARAM);
 	static INT_PTR CALLBACK DialogProc(HWND, UINT, WPARAM, LPARAM);
 
-	void CreateControls(HWND hwnd);
+	void InitControls(HWND hwnd);
 	HFONT CreateFont_(HWND hwnd, int nPointSize);
 	void OnZoom(int nDelta);
 	BOOL OnInitDialog(HWND hwnd);
