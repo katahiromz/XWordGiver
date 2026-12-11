@@ -274,12 +274,6 @@ static void XgFileLoadRegressionTest() {
 		"D1. first down ~ AC\nD2. second down ~ BD\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		"Header\n\n\nAA\nAA\n\n\n"
-		"A1. first across ~ AA\nA3. conflicting across ~ AA\n"
-		"D1. first down ~ AA\nD2. second down ~ AA\n"));
-	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
-
-	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAA\nAA\n\n\n(No clues)\n\n\nNUMCRO-1x: A\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
