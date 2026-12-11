@@ -192,6 +192,16 @@ static void XgFileLoadRegressionTest() {
 		display.m_word2clue.begin()->second == MStringW(600, L'x'));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
+		"[Clue]\nCount=2\nClue1=AB:first clue\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
+		"[Clue]\nCount=1\nClue1=ZZ:not on board\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"[Cross]\nWidth=4\nHeight=4\n"
 		"Line1=AB##\nLine2=CD#E\nLine3=FGHI\nLine4=JKLM\n"
 		"[Clue]\nDown1=first clue\nDown4=clue after missing number\n"));
@@ -216,6 +226,12 @@ static void XgFileLoadRegressionTest() {
 		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1. (99, 99): X\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. first across ~ ZZ\nA3. second across ~ CD\n"
+		"D1. first down ~ AC\nD2. second down ~ BD\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n"
@@ -244,6 +260,11 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgLoadEcwFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_bSolved);
 	XG_FILE_LOAD_CHECK(display.m_word2clue[L"\uff21\uff22"] == L"clue: with colon");
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAB: 1, 1: first\nCD: 1, 2: second\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n"
@@ -331,6 +352,14 @@ static void XgFileLoadRegressionTest() {
 		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue.size() == 4);
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
+		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":true,"
+		"\"hints\":{\"v\":[[1,\"AC\",\"first down\"],[2,\"BD\",\"second down\"]],"
+		"\"h\":[[1,\"AB\",\"first across\"]]},"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"A\\u3000\",\"\\u3000\\u3000\"],"
