@@ -1,5 +1,8 @@
 ﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
+#define MString MString
+#include "MFile.hpp"
+#undef MString
 #include <cstdio>
 #include <cstdlib>
 
@@ -137,6 +140,21 @@ static void TestUndoableBoardCommands(MMainWnd& mainWnd) {
 	mainWnd.ClearUndoBuffer();
 }
 
+static void TestReadAllReportsErrors() {
+	WCHAR path[MAX_PATH];
+	WCHAR tempPath[MAX_PATH];
+	CHECK(GetTempPathW(_countof(tempPath), tempPath) != 0);
+	CHECK(GetTempFileNameW(tempPath, L"xwg", 0, path) != 0);
+
+	MFile file;
+	CHECK(file.CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+	MStringA contents;
+	CHECK(!file.ReadAll(contents));
+	file.CloseHandle();
+	DeleteFileW(path);
+}
+
 int main() {
 	CHECK(SUCCEEDED(XgInitialize()));
 	const LCID oldLocale = GetThreadLocale();
@@ -146,6 +164,7 @@ int main() {
 		TestLanguage(mainWnd, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), FALSE);
 		TestRowAndColumnNormalization(mainWnd);
 		TestUndoableBoardCommands(mainWnd);
+		TestReadAllReportsErrors();
 	}
 	CHECK(SetThreadLocale(oldLocale));
 	XgUninitialize();

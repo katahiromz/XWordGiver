@@ -38,15 +38,22 @@ BOOL __fastcall XgReadFileAll(LPCWSTR file, MStringA& strBinary) {
 	strBinary.clear();
 	if (FILE *fin = _wfopen(file, L"rb")) {
 		CHAR buf[1024];
+		BOOL success = TRUE;
 		for (;;) {
 			size_t count = fread(buf, 1, 1024, fin);
-			if (!count)
+			if (count)
+				strBinary.append(buf, count);
+			if (count < sizeof(buf)) {
+				if (ferror(fin))
+					success = FALSE;
 				break;
-			strBinary.append(&buf[0], &buf[count]);
+			}
 		}
-
-		fclose(fin);
-		return TRUE;
+		if (fclose(fin) != 0)
+			success = FALSE;
+		if (!success)
+			strBinary.clear();
+		return success;
 	}
 	return FALSE;
 }
@@ -55,9 +62,18 @@ BOOL __fastcall XgReadFileAll(LPCWSTR file, MStringA& strBinary) {
 BOOL __fastcall XgWriteFileAll(LPCWSTR file, const MStringA& strBinary) noexcept {
 	if (FILE *fout = _wfopen(file, L"wb")) {
 		BOOL ret = TRUE;
-		if (strBinary.size())
-			ret = !!fwrite(strBinary.c_str(), 1, strBinary.size(), fout);
-		fclose(fout);
+		size_t written = 0;
+		while (written < strBinary.size()) {
+			const size_t count = fwrite(strBinary.data() + written, 1,
+										strBinary.size() - written, fout);
+			if (!count) {
+				ret = FALSE;
+				break;
+			}
+			written += count;
+		}
+		if (fclose(fout) != 0)
+			ret = FALSE;
 		return ret;
 	}
 	return FALSE;
