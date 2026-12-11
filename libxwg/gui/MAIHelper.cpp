@@ -1204,8 +1204,10 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		// 二重マス単語の候補
 		MStringListW candidates;
 		XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
-		if (!m_bSolved || candidates.empty()) {
+		if (!m_bSolved) {
 			ret += L"二重マス単語の候補はまだありません。";
+		} else if (candidates.empty()) {
+			ret += L"二重マス単語の候補はありません。";
 		} else {
 			ret += L"二重マス単語の候補: ";
 			ret += XgStrJoin(candidates, MStringW(L", "));
@@ -1282,8 +1284,10 @@ MStringW MAIHelper::GetAIStatus_en() {
 		// 二重マス単語の候補
 		MStringListW candidates;
 		XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
-		if (!m_bSolved || candidates.empty()) {
+		if (!m_bSolved) {
 			ret += L"There are no double-frame word candidates yet. ";
+		} else if (candidates.empty()) {
+			ret += L"There are no double-frame word candidates. ";
 		} else {
 			ret += L"Double-frame word candidates: ";
 			ret += XgStrJoin(candidates, MStringW(L", "));
