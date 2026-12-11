@@ -1,12 +1,10 @@
-﻿(Japanese/English)
+﻿(Japanese / English)
 
 # AIヘルパーの使い方
 
-クロスワード ギバーの「AIヘルパー」は、たわいない会話やカギの再生成、カギの品質チェックなどができる、あなたの相棒です。
+クロスワード ギバーの「AIヘルパー」は、たわいない会話やカギの再生成、カギの品質チェック、二重マス単語の設定などができる、あなたの相棒です。
 
 ## セットアップ手順
-
-(バージョン 5.3.5以降はPython不要になりました)
 
 1. お使いの生成AIのAPIキーを取得する
    - 各プロバイダーの管理画面からAPIキーを発行してください。
@@ -74,8 +72,6 @@
 XWordGiver's "AI Helper" is your partner, capable of casual conversation, regenerating clues, checking clue quality, and more.
 
 ## Setup Steps
-
-(Python is no longer required for version 5.3.5 or later)
 
 1. Obtain the API key for the generative AI you plan to use
    - Get an API key from your chosen provider's dashboard.
