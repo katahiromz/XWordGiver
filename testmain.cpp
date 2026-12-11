@@ -221,8 +221,8 @@ static void XgFileLoadRegressionTest() {
 		"[Clue]\nCount=1\nClue1=ZZ:not on board\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		"[Cross]\nWidth=2\nHeight=2\nLine1=AA\nLine2=AA\n"
-		"[Clue]\nCount=2\nClue1=AA:first clue\nClue2=AA:conflicting clue\n"));
+		"[Cross]\nWidth=2\nHeight=2\nLine1=AB\nLine2=CD\n"
+		"[Clue]\nCount=2\nClue1=AB:first clue\nClue2=AB:conflicting clue\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
