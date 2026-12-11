@@ -251,9 +251,9 @@ static void XgFileLoadRegressionTest() {
 
 #ifdef USE_JSON
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		u8"\xEF\xBB\xBF"
-		u8"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"■A\",\"BC\"],"
-		u8"\"is_solved\":false,\"has_mark\":true,\"marks\":[[1,1,\"■\"]],"
+		"\xEF\xBB\xBF"
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"\xE2\x96\xA0""A\",\"BC\"],"
+		"\"is_solved\":false,\"has_mark\":true,\"marks\":[[1,1,\"\xE2\x96\xA0\"]],"
 		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
