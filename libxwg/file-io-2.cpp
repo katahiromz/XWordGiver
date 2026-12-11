@@ -11,6 +11,21 @@
 #include <cstdint>
 #include <map>
 
+static BOOL __fastcall XgParseStrictInteger(const MStringW& text, INT& value) {
+	if (text.empty())
+		return FALSE;
+	WCHAR *end = nullptr;
+	errno = 0;
+	const long parsed = wcstol(text.c_str(), &end, 10);
+	if (errno == ERANGE || end == text.c_str() || *end != L'\0' ||
+		parsed < INT_MIN || parsed > INT_MAX)
+	{
+		return FALSE;
+	}
+	value = INT(parsed);
+	return TRUE;
+}
+
 #ifdef USE_JSON
 	#include "../json/include/nlohmann/json.hpp"
 	using json = nlohmann::json;
@@ -179,14 +194,27 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 					break;
 				const auto iDot = str0.find(L'.');
 				const auto iTilda = str0.rfind(L'~');
-				if (iDot != str0.npos && iTilda != str0.npos) {
-					auto word = str0.substr(iTilda + 1);
-					XgStrTrim(word);
-					auto hint = str0.substr(iDot + 1, iTilda - (iDot + 1));
-					XgStrTrim(hint);
-					word = XgNormalizeString(word);
-					word2clue[word] = hint;
+				if (iDot == str0.npos || iTilda == str0.npos || iTilda <= iDot)
+					return FALSE;
+				INT number;
+				if (!XgParseStrictInteger(str0.substr(1, iDot - 1), number) || number <= 0)
+					return FALSE;
+				auto word = str0.substr(iTilda + 1);
+				XgStrTrim(word);
+				word = XgNormalizeString(word);
+				const auto& places = str0[0] == L'A' ? vHorzInfo : vVertInfo;
+				BOOL found = FALSE;
+				for (const auto& place : places) {
+					if (place.m_number == number && place.m_word == word) {
+						found = TRUE;
+						break;
+					}
 				}
+				if (!found)
+					return FALSE;
+				auto hint = str0.substr(iDot + 1, iTilda - (iDot + 1));
+				XgStrTrim(hint);
+				word2clue[word] = hint;
 			}
 			display.m_bSolved = !word2clue.empty();
 		}
@@ -381,21 +409,6 @@ struct ECW_ENTRY {
 	BOOL across;
 };
 
-static BOOL __fastcall XgParseEcwInteger(const MStringW& text, INT& value) {
-	if (text.empty())
-		return FALSE;
-	WCHAR *end = nullptr;
-	errno = 0;
-	const long parsed = wcstol(text.c_str(), &end, 10);
-	if (errno == ERANGE || end == text.c_str() || *end != L'\0' ||
-		parsed < INT_MIN || parsed > INT_MAX)
-	{
-		return FALSE;
-	}
-	value = INT(parsed);
-	return TRUE;
-}
-
 static BOOL __fastcall XgReadCrpInteger(LPCWSTR key, LPCWSTR filename, INT& value) {
 	WCHAR text[64];
 	const DWORD length = GetPrivateProfileStringW(
@@ -404,7 +417,7 @@ static BOOL __fastcall XgReadCrpInteger(LPCWSTR key, LPCWSTR filename, INT& valu
 		return FALSE;
 	MStringW valueText = text;
 	XgStrTrim(valueText);
-	return XgParseEcwInteger(valueText, value);
+	return XgParseStrictInteger(valueText, value);
 }
 
 static BOOL __fastcall XgReadCrpString(
@@ -444,8 +457,8 @@ BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW&
 	XgStrTrim(column_and_row[0]);
 	XgStrTrim(column_and_row[1]);
 	INT iColumn, iRow;
-	if (!XgParseEcwInteger(column_and_row[0], iColumn) ||
-		!XgParseEcwInteger(column_and_row[1], iRow) ||
+	if (!XgParseStrictInteger(column_and_row[0], iColumn) ||
+		!XgParseStrictInteger(column_and_row[1], iRow) ||
 		iColumn <= 0 || iRow <= 0)
 		return FALSE;
 
@@ -500,7 +513,7 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 
 		index = line.find(L"Width:");
 		if (index == 0) {
-			if (!XgParseEcwInteger(line.substr(6), width) ||
+			if (!XgParseStrictInteger(line.substr(6), width) ||
 				width <= 1 || width > XG_MAX_SIZE)
 				return FALSE;
 			continue;
@@ -508,7 +521,7 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 
 		index = line.find(L"Height:");
 		if (index == 0) {
-			if (!XgParseEcwInteger(line.substr(7), height) ||
+			if (!XgParseStrictInteger(line.substr(7), height) ||
 				height <= 1 || height > XG_MAX_SIZE)
 				return FALSE;
 			continue;
@@ -591,19 +604,34 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
+			std::vector<bool> matchedAcross(vHorzInfo.size(), false);
+			std::vector<bool> matchedDown(vVertInfo.size(), false);
 			for (const auto& entry : entries) {
 				const auto& places = entry.across ? vHorzInfo : vVertInfo;
+				auto& matched = entry.across ? matchedAcross : matchedDown;
 				BOOL found = FALSE;
-				for (const auto& place : places) {
+				for (size_t i = 0; i < places.size(); ++i) {
+					const auto& place = places[i];
 					if (place.m_jCol == entry.iColumn - 1 &&
 						place.m_iRow == entry.iRow - 1 &&
 						place.m_word == entry.word)
 					{
+						if (matched[i])
+							return FALSE;
+						matched[i] = true;
 						found = TRUE;
 						break;
 					}
 				}
 				if (!found)
+					return FALSE;
+			}
+			for (bool matched : matchedAcross) {
+				if (!matched)
+					return FALSE;
+			}
+			for (bool matched : matchedDown) {
+				if (!matched)
 					return FALSE;
 			}
 
@@ -682,8 +710,19 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
-			const INT nClueCount = GetPrivateProfileIntW(L"Clue", L"Count", 0, filename);
+			MStringW clueCountText;
+			if (!XgReadCrpString(L"Clue", L"Count", filename, clueCountText))
+				return FALSE;
+			XgStrTrim(clueCountText);
+			INT nClueCount = 0;
+			if (!clueCountText.empty() &&
+				(!XgParseStrictInteger(clueCountText, nClueCount) || nClueCount < 0))
+			{
+				return FALSE;
+			}
 			if (nClueCount > 0) { // CRP形式の場合。
+				if (nClueCount > INT(vHorzInfo.size() + vVertInfo.size()))
+					return FALSE;
 				for (INT i = 0; i < nClueCount; ++i) {
 					WCHAR szName[128];
 					StringCchPrintfW(szName, _countof(szName), L"Clue%d", i + 1);
@@ -692,7 +731,7 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 						return FALSE;
 					XgStrTrim(str);
 					if (str.empty())
-						break;
+						return FALSE;
 					auto ich0 = str.find(L':');
 					if (ich0 != str.npos) {
 						auto word = XgNormalizeString(str.substr(0, ich0));
@@ -733,6 +772,23 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 						continue;
 					word2clue[item.m_word] = str;
 				}
+			}
+			for (const auto& clue : word2clue) {
+				BOOL found = FALSE;
+				for (const auto& place : vHorzInfo) {
+					if (place.m_word == clue.first) {
+						found = TRUE;
+						break;
+					}
+				}
+				for (const auto& place : vVertInfo) {
+					if (place.m_word == clue.first) {
+						found = TRUE;
+						break;
+					}
+				}
+				if (!found)
+					return FALSE;
 			}
 			isSolved = !word2clue.empty();
 		}
@@ -1149,6 +1205,8 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 			auto h = hints["h"];
 			auto readHints = [&](const json& entries, const std::vector<MPlaceInfo>& places) {
 				if (!entries.is_array())
+					throw 7;
+				if (is_solved && entries.size() != places.size())
 					throw 7;
 				for (const auto& data : entries) {
 					if (!data.is_array() || data.size() != 3 ||
