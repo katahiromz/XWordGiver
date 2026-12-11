@@ -194,7 +194,7 @@ static void XgFileLoadRegressionTest() {
 		"* Down words\nAC: 1, 1: third clue\nBD: 2, 1: fourth clue\n"));
 	XG_FILE_LOAD_CHECK(XgLoadEcwFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_bSolved);
-	XG_FILE_LOAD_CHECK(display.m_word2clue[L"AB"] == L"clue: with colon");
+	XG_FILE_LOAD_CHECK(display.m_word2clue[L"\uff21\uff22"] == L"clue: with colon");
 
 	MBoard xwdBoard(2, 2, 0);
 	xwdBoard.SetCell(0, 0, L'A');
@@ -203,8 +203,9 @@ static void XgFileLoadRegressionTest() {
 	xwdBoard.SetCell(1, 1, L'D');
 	MStringW boardText;
 	XG_FILE_LOAD_CHECK(XgTextFromBoard(boardText, xwdBoard));
-	MStringW xwd = L"Header\r\n----------(FROM HERE)-----------\r\n" + boardText;
-	xwd += L"----------------------------\r\n2, 1) B\r\n99, 99) X\r\n";
+	MStringW xwd = boardText;
+	xwd += XgIsUserJapanese() ? MStringW(14, L'\u2015') : L"----------------------------";
+	xwd += L"\r\n(99, 99)X\r\n(2, 1)B\r\n";
 	HANDLE hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 		FILE_ATTRIBUTE_NORMAL, nullptr);
 	XG_FILE_LOAD_CHECK(hFile != INVALID_HANDLE_VALUE);
