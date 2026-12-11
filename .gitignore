@@ -1,4 +1,6 @@
 *.autosave
+__pycache__/
+*.pyc
 *.cmake
 *.dir
 *.exe
