@@ -281,12 +281,12 @@ static void XgFileLoadRegressionTest() {
 		"NUMCRO-0001: A\nNUMCRO-0002: A\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		"Header\n\n\nAA\nAA\n\n\n"
-		"A1. across one ~ AA\nA3. across two ~ AA\n"
-		"D1. down one ~ AA\nD2. down two ~ AA\n\n\n"
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. across one ~ AB\nA3. across two ~ CD\n"
+		"D1. down one ~ AC\nD2. down two ~ BD\n\n\n"
 		"NUMCRO-0001: A\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
-	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.size() == 1 &&
+	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.size() == 4 &&
 		display.m_mapNumCro1[L'A'] == 1 && display.m_mapNumCro2[1] == L'A');
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
