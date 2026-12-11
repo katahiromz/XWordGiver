@@ -1,6 +1,8 @@
 ﻿#include "xwg.h"
 #include "gui/MMainWnd.h"
+#define MString MString
 #include "MFile.hpp"
+#undef MString
 #include <cstdio>
 #include <cstdlib>
 
