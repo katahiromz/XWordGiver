@@ -164,6 +164,40 @@ static void XgHtmlFileUnitTest() {
 }
 #undef XG_HTML_CHECK
 
+#define XG_FILE_LOAD_CHECK(expr) do { if (!(expr)) { \
+	fprintf(stderr, "File load test failed at line %d: %s\n", __LINE__, #expr); abort(); \
+} } while (0)
+
+static void XgFileLoadRegressionTest() {
+	WCHAR tempPath[MAX_PATH], tempFile[MAX_PATH];
+	XG_FILE_LOAD_CHECK(GetTempPathW(_countof(tempPath), tempPath));
+	XG_FILE_LOAD_CHECK(GetTempFileNameW(tempPath, L"xwg", 0, tempFile));
+
+	MBoardDisplay display;
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=2\nHeight=1\nLine1=AA\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
+	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.empty() && display.m_mapNumCro2.empty());
+
+#ifdef USE_JSON
+	display.m_nViewMode = XG_VIEW_SKELETON;
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"
+		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_nViewMode == XG_VIEW_NORMAL);
+#endif
+
+	XG_FILE_LOAD_CHECK(DeleteFileW(tempFile));
+}
+#undef XG_FILE_LOAD_CHECK
+
 #define XG_SOLVE_CHECK(expr) do { if (!(expr)) { \
 	fprintf(stderr, "Solve test failed at line %d: %s\n", __LINE__, #expr); abort(); \
 } } while (0)
@@ -303,12 +337,18 @@ int main(int argc, char** argv) {
 			XgUninitialize();
 			return S_OK;
 		}
+		if (argc == 2 && strcmp(argv[1], "--file-load-regressions-only") == 0) {
+			XgFileLoadRegressionTest();
+			XgUninitialize();
+			return S_OK;
+		}
 
 		XgUnitTest();
 		MDict::unittest();
 		XgHistogramUnitTest();
 		XgBoardTextIOUnitTest();
 		XgHtmlFileUnitTest();
+		XgFileLoadRegressionTest();
 		//XgPatFileUnitTest(); // 時間がかかる
 		XgFlipBoardUnitTest();
 		//XgAlgo1UnitTest();
