@@ -395,6 +395,17 @@ static BOOL __fastcall XgParseEcwInteger(const MStringW& text, INT& value) {
 	return TRUE;
 }
 
+static BOOL __fastcall XgReadCrpInteger(LPCWSTR key, LPCWSTR filename, INT& value) {
+	WCHAR text[64];
+	const DWORD length = GetPrivateProfileStringW(
+		L"Cross", key, L"", text, _countof(text), filename);
+	if (length == 0 || length >= _countof(text) - 1)
+		return FALSE;
+	MStringW valueText = text;
+	XgStrTrim(valueText);
+	return XgParseEcwInteger(valueText, value);
+}
+
 BOOL __fastcall XgParseEcwEntry(std::vector<ECW_ENTRY>& entries, const MStringW& line, BOOL across) {
 	const auto firstColon = line.find(L':');
 	if (firstColon == line.npos)
@@ -599,8 +610,12 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 // CRP/CRXファイル（Crossword Builder）を読み込む。
 BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 	// サイズのチェック。
-	const INT nWidth = GetPrivateProfileIntW(L"Cross", L"Width", -1, filename);
-	const INT nHeight = GetPrivateProfileIntW(L"Cross", L"Height", -1, filename);
+	INT nWidth, nHeight;
+	if (!XgReadCrpInteger(L"Width", filename, nWidth) ||
+		!XgReadCrpInteger(L"Height", filename, nHeight))
+	{
+		return FALSE;
+	}
 	if (nWidth < XG_MIN_SIZE || nHeight < XG_MIN_SIZE)
 		return FALSE;
 	if (nWidth > XG_MAX_SIZE || nHeight > XG_MAX_SIZE)
@@ -836,6 +851,8 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 	MAutoCloseHandle auto_close(hFile);
 	DWORD size = GetFileSize(hFile, nullptr);
 	if (size == INVALID_FILE_SIZE)
+		return FALSE;
+	if (size % sizeof(WCHAR) != 0)
 		return FALSE;
 	size /= sizeof(WCHAR);
 	MStringW text;

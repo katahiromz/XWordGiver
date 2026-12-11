@@ -239,9 +239,12 @@ BOOL __fastcall XgReadTextFileAll(LPCWSTR file, MStringW& strText, BOOL ecw) {
 
 	if (bUTF16BE || bUTF16LE) {
 		// UTF-16 BE/LE
-		auto ptr = reinterpret_cast<LPCWSTR>(strBinary.c_str());
+		if (strBinary.size() % sizeof(WCHAR) != 0)
+			return FALSE;
 		const size_t len = strBinary.size() / sizeof(WCHAR);
-		strText.assign(ptr, len);
+		strText.resize(len);
+		if (!strBinary.empty())
+			memcpy(&strText[0], strBinary.data(), strBinary.size());
 		if (bUTF16BE)
 			XgSwab(reinterpret_cast<LPBYTE>(&strText[0]), len * sizeof(WCHAR));
 		return TRUE;
