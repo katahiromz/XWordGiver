@@ -8,6 +8,7 @@
 #include "marks.h"
 #include <cerrno>
 #include <climits>
+#include <cstdint>
 #include <map>
 
 #ifdef USE_JSON
@@ -687,44 +688,34 @@ BOOL XgLoadCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 				}
 			} else { // CRX形式の場合。
 				// タテ。
-				for (INT i = 0; i < 512; ++i) {
+				for (const auto& item : vVertInfo) {
 					WCHAR szName[128];
-					StringCchPrintfW(szName, _countof(szName), L"Down%d", i + 1);
+					StringCchPrintfW(szName, _countof(szName), L"Down%d", item.m_number);
 					MStringW str;
 					if (!XgReadCrpString(L"Clue", szName, filename, str))
 						return FALSE;
 
 					XgStrTrim(str);
 					if (str.empty())
-						break;
+						continue;
 					if (str == L"{N/A}")
 						continue;
-					for (auto& item : vVertInfo) {
-						if (item.m_number == i + 1) {
-							word2clue[item.m_word] = str;
-							break;
-						}
-					}
+					word2clue[item.m_word] = str;
 				}
 				// ヨコ。
-				for (INT i = 0; i < 512; ++i) {
+				for (const auto& item : vHorzInfo) {
 					WCHAR szName[128];
-					StringCchPrintfW(szName, _countof(szName), L"Across%d", i + 1);
+					StringCchPrintfW(szName, _countof(szName), L"Across%d", item.m_number);
 					MStringW str;
 					if (!XgReadCrpString(L"Clue", szName, filename, str))
 						return FALSE;
 
 					XgStrTrim(str);
 					if (str.empty())
-						break;
+						continue;
 					if (str == L"{N/A}")
 						continue;
-					for (auto& item : vHorzInfo) {
-						if (item.m_number == i + 1) {
-							word2clue[item.m_word] = str;
-							break;
-						}
-					}
+					word2clue[item.m_word] = str;
 				}
 			}
 			isSolved = !word2clue.empty();
@@ -767,6 +758,7 @@ BOOL XgParseClues(MStringMapW& word2clue, const MStringW& text) {
 		if (i4 == text.npos)
 			return FALSE;
 		auto word = text.substr(i3, i4 - i3);
+		word = XgNormalizeString(word);
 		i4 += wcslen(L"≫"); // U+226B
 
 		auto i5 = text.find(L'\n', i4);
@@ -921,8 +913,26 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
-			if (XgParseClues(word2clue, text))
+			if (XgParseClues(word2clue, text)) {
+				for (const auto& pair : word2clue) {
+					BOOL found = FALSE;
+					for (const auto& place : vHorzInfo) {
+						if (place.m_word == pair.first) {
+							found = TRUE;
+							break;
+						}
+					}
+					for (const auto& place : vVertInfo) {
+						if (place.m_word == pair.first) {
+							found = TRUE;
+							break;
+						}
+					}
+					if (!found)
+						return FALSE;
+				}
 				display.m_bSolved = !word2clue.empty();
+			}
 		}
 	}
 
@@ -1007,8 +1017,23 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 	try {
 		MStringA utf8 = Utf8FromWide(wide);
 		json j0 = json::parse(utf8.c_str());
-		INT row_count = j0["row_count"];
-		INT column_count = j0["column_count"];
+		auto readDimension = [&](const char* name) {
+			const auto& value = j0[name];
+			if (!value.is_number_integer())
+				throw 1;
+			if (value.is_number_unsigned()) {
+				const auto number = value.get<std::uint64_t>();
+				if (number > INT_MAX)
+					throw 1;
+				return static_cast<INT>(number);
+			}
+			const auto number = value.get<std::int64_t>();
+			if (number < INT_MIN || number > INT_MAX)
+				throw 1;
+			return static_cast<INT>(number);
+		};
+		INT row_count = readDimension("row_count");
+		INT column_count = readDimension("column_count");
 		auto cell_data = j0["cell_data"];
 		const bool is_solved = j0["is_solved"];
 		const bool has_mark = j0["has_mark"];

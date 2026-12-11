@@ -192,6 +192,21 @@ static void XgFileLoadRegressionTest() {
 		display.m_word2clue.begin()->second == MStringW(600, L'x'));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=4\nHeight=4\n"
+		"Line1=AB##\nLine2=CD#E\nLine3=FGHI\nLine4=JKLM\n"
+		"[Clue]\nDown1=first clue\nDown4=clue after missing number\n"));
+	XG_FILE_LOAD_CHECK(XgLoadCrpFile(display, tempFile));
+	BOOL foundDown4 = FALSE;
+	for (const auto& place : display.m_vVertInfo) {
+		if (place.m_number == 4) {
+			auto clue = display.m_word2clue.find(place.m_word);
+			foundDown4 = clue != display.m_word2clue.end() &&
+				clue->second == L"clue after missing number";
+		}
+	}
+	XG_FILE_LOAD_CHECK(foundDown4);
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
@@ -252,6 +267,16 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
 	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
 
+	MStringW invalidClueXwd = boardText + L"\n≪ZZ≫not on board\n";
+	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	XG_FILE_LOAD_CHECK(hFile != INVALID_HANDLE_VALUE);
+	XG_FILE_LOAD_CHECK(WriteFile(hFile, invalidClueXwd.data(),
+		DWORD(invalidClueXwd.size() * sizeof(WCHAR)), &bytesWritten, nullptr));
+	XG_FILE_LOAD_CHECK(bytesWritten == DWORD(invalidClueXwd.size() * sizeof(WCHAR)));
+	XG_FILE_LOAD_CHECK(CloseHandle(hFile));
+	XG_FILE_LOAD_CHECK(!XgLoadXwdFile(display, tempFile));
+
 	MStringA malformedXwd(reinterpret_cast<const char *>(xwd.data()),
 		xwd.size() * sizeof(WCHAR));
 	malformedXwd.push_back('X');
@@ -277,6 +302,24 @@ static void XgFileLoadRegressionTest() {
 		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
 		"\"is_solved\":false,\"has_mark\":true,\"marks\":[[1.5,1,\"A\"]],"
 		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2.5,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"
+		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2.5,\"cell_data\":[\"..\",\"..\"],"
+		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":4294967298,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"
+		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
 	MStringA nulTerminatedXwj =
