@@ -1821,7 +1821,7 @@ LRESULT CALLBACK MAIHelper::Lst1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 	return CallWindowProcW(g_fnOldLst1WndProc, hwnd, uMsg, wParam, lParam);
 }
 
-// Ctrl+ホイールによるズーム。lst1/edt1/IDOKのフォントを一括で変更する。
+// Ctrl+ホイールによるズーム。lst1/stc2/edt1/IDOKのフォントを一括で変更する。
 void MAIHelper::OnZoom(int nDelta) {
 	if (!m_hwnd)
 		return;
@@ -1840,7 +1840,7 @@ void MAIHelper::OnZoom(int nDelta) {
 
 	m_nFontPointSize = nNewSize;
 
-	const int ids[] = { lst1, edt1, IDOK };
+	const int ids[] = { lst1, stc2, edt1, IDOK };
 	for (int id : ids) {
 		if (HWND hCtl = GetDlgItem(m_hwnd, id))
 			SendMessageW(hCtl, WM_SETFONT, (WPARAM)hNewFont, TRUE);
@@ -1881,17 +1881,25 @@ void MAIHelper::CreateControls(HWND hwnd) {
 		X(5), Y(100), X(20), Y(20),
 		hwnd, (HMENU)(INT_PTR)stc1, m_hInst, nullptr);
 
+	// edt1のすぐ上のラベル。edt1より前に作る(ニーモニック&Oでedt1へ移動するため)。
+	HWND hStc2 = CreateWindowExW(0, L"STATIC",
+		XgIsUserJapanese() ? L"ご命令を(&O):" : L"Your &orders:",
+		WS_CHILD | WS_VISIBLE | SS_LEFT,
+		X(35), Y(101), X(170), Y(10),
+		hwnd, (HMENU)(INT_PTR)stc2, m_hInst, nullptr);
+
 	HWND hEdt1 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr,
-		WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
 		X(35), Y(112), X(170), Y(14),
 		hwnd, (HMENU)(INT_PTR)edt1, m_hInst, nullptr);
 
-	HWND hOk = CreateWindowExW(0, L"BUTTON", L"Enter",
+	HWND hOk = CreateWindowExW(0, L"BUTTON", L"&Enter",
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
 		X(215), Y(112), X(60), Y(14),
 		hwnd, (HMENU)(INT_PTR)IDOK, m_hInst, nullptr);
 
 	SendMessageW(hLst1, WM_SETFONT, (WPARAM)m_hFont, FALSE);
+	SendMessageW(hStc2, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	SendMessageW(hEdt1, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	SendMessageW(hOk, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 
@@ -1918,6 +1926,7 @@ void MAIHelper::CreateControls(HWND hwnd) {
 	m_resizable.OnParentCreate(hwnd, TRUE, TRUE);
 	m_resizable.SetLayoutAnchor(lst1, mzcLA_TOP_LEFT, mzcLA_BOTTOM_RIGHT);   // 幅・高さとも伸縮
 	m_resizable.SetLayoutAnchor(stc1, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_LEFT);
+	m_resizable.SetLayoutAnchor(stc2, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_LEFT);  // edt1の上のラベル
 	m_resizable.SetLayoutAnchor(edt1, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_RIGHT); // 幅だけ伸縮
 	m_resizable.SetLayoutAnchor(IDOK, mzcLA_BOTTOM_RIGHT);                    // 右下に追従
 
