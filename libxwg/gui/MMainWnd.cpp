@@ -3043,7 +3043,8 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 
 			// ヒントを一行ずつ描画する。
 			rc = { cxPaper / 8, cyPaper / 2, cxPaper * 7 / 8, cyPaper * 8 / 9 };
-			for (ichOld = ich = 0; rc.bottom <= cyPaper * 8 / 9; ichOld = ich + 1) {
+			ichOld = 0;
+			for (ich = 0; rc.bottom <= cyPaper * 8 / 9;) {
 				ich = strHints.find(L"\n", ichOld);
 				if (ich == strHints.npos)
 					break;
@@ -3051,6 +3052,8 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 				rc = { cxPaper / 8, yLast, cxPaper * 7 / 8, cyPaper * 8 / 9 };
 				::DrawTextW(hdc, str.data(), INT(str.size()), &rc,
 					DT_LEFT | DT_TOP | DT_CALCRECT | DT_NOPREFIX | DT_WORDBREAK);
+				if (rc.bottom <= cyPaper * 8 / 9)
+					ichOld = ich + 1;
 			}
 			// 最後の行を描画する。
 			rc = { cxPaper / 8, yLast, cxPaper * 7 / 8, cyPaper * 8 / 9 };
