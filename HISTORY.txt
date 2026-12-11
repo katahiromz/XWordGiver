@@ -446,6 +446,7 @@
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
 - 20XX-YY-ZZ ver.5.4.8
     - Added "Your orders" label to "AI Helper Console".
+    - In addition, minor improvements were made to the "AI Helper Console".
 
 # 開発履歴 (Japanese)
 
@@ -1208,3 +1209,4 @@
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
 - 20XX-YY-ZZ ver.5.4.8
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
+    - その他、「AI ヘルパー コンソール」に軽微な改良を行った。

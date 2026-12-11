@@ -75,7 +75,7 @@ public:
 	MStringW     m_initialQuestion;
 	MStringListW m_promptMapping;
 	HINSTANCE    m_hInst = nullptr;     // GUIで使うリソースのインスタンス
-	INT m_nFontPointSize = 11;          // GUIのフォントサイズ(Ctrl+ホイールで変更)
+	INT m_nFontPointSize = 11;          // GUIのフォントサイズ(m_lfAIHelper.lfHeightから決まる。Ctrl+ホイールで変更)
 	INT m_nX = CW_USEDEFAULT;           // GUIの位置とサイズ
 	INT m_nY = CW_USEDEFAULT;
 	INT m_nCX = CW_USEDEFAULT;
@@ -202,7 +202,6 @@ private:
 	bool         m_bGuiReady = false;   // OnInitDialog完了後にtrue
 	HFONT        m_hFont = nullptr;
 	HBITMAP      m_hbmFairy = nullptr;
-	MResizable   m_resizable;
 	MStringListW m_history;         // 送信履歴(↑↓キーで辿る)
 	size_t       m_nHistoryIndex = 0;
 	MStringW     m_historyPending;
@@ -212,6 +211,7 @@ private:
 	static INT_PTR CALLBACK DialogProc(HWND, UINT, WPARAM, LPARAM);
 
 	void InitControls(HWND hwnd);
+	void ApplyLayout(HWND hwnd);
 	HFONT CreateFont_(HWND hwnd, int nPointSize);
 	void OnZoom(int nDelta);
 	BOOL OnInitDialog(HWND hwnd);

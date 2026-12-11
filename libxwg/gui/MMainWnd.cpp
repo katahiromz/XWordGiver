@@ -1012,6 +1012,12 @@ void MMainWnd::ResetSettings() {
 	GetObjectW(GetStockFont(DEFAULT_GUI_FONT), sizeof(m_lfCluesLogFont), &m_lfCluesLogFont);
 	m_recently_used_files.clear();
 	GetObjectW(GetStockFont(DEFAULT_GUI_FONT), sizeof(m_lfAIHelper), &m_lfAIHelper);
+	{ // AIヘルパーの既定のフォントサイズは11pt。
+		HDC hdc = GetDC(nullptr);
+		m_lfAIHelper.lfHeight = -MulDiv(11, GetDeviceCaps(hdc, LOGPIXELSY), 72);
+		m_lfAIHelper.lfWidth = 0;
+		ReleaseDC(nullptr, hdc);
+	}
 
 	m_bShowAnswerOnOpen = FALSE;
 	m_bShowAnswerOnGenerate = TRUE;

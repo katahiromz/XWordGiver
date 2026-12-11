@@ -1686,7 +1686,20 @@ static bool IsImeComposing(HWND hwnd) {
 	return cbLen > 0;
 }
 
-// 現在の言語・ズーム設定に応じたフォントを作る（呼び出し側でDeleteObjectすること）
+// LOGFONTのlfHeightからポイント数を求める（範囲内に丸める）
+static int PointSizeFromLogFont(HWND hwnd, const LOGFONTW& lf) {
+	HDC hdc = GetDC(hwnd);
+	int dpi = GetDeviceCaps(hdc, LOGPIXELSY);
+	ReleaseDC(hwnd, hdc);
+	int pt = MulDiv(lf.lfHeight < 0 ? -lf.lfHeight : lf.lfHeight, 72, dpi ? dpi : 96);
+	if (pt < g_nFontPointSizeMin)
+		pt = g_nFontPointSizeMin;
+	if (pt > g_nFontPointSizeMax)
+		pt = g_nFontPointSizeMax;
+	return pt;
+}
+
+// m_lfAIHelper（書体・太さなど）と指定ポイント数からフォントを作る（呼び出し側でDeleteObjectすること）
 HFONT MAIHelper::CreateFont_(HWND hwnd, int nPointSize) {
 	LOGFONTW lf = m_hMainWnd.m_lfAIHelper;
 
@@ -1757,6 +1770,11 @@ void MAIHelper::HistoryGoForward(HWND hwndEdit) {
 // edt1 用サブクラスウィンドウプロシージャ（↑↓キーで送信履歴を辿る）
 LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	MAIHelper* self = (MAIHelper*)GetPropW(hwnd, MAIHELPER_PROP_THIS);
+	if (self && uMsg == WM_MOUSEWHEEL && GetKeyState(VK_CONTROL) < 0) { // Ctrl+ホイールでズーム
+		short zDelta = GET_WHEEL_DELTA_WPARAM(wParam);
+		self->OnZoom((zDelta > 0) ? +1 : -1);
+		return 0;
+	}
 	if (self && uMsg == WM_KEYDOWN && (wParam == VK_UP || wParam == VK_DOWN)) {
 		// IME変換中は候補選択を優先させ、履歴呼び出しは行わない
 		if (!IsImeComposing(hwnd)) {
@@ -1801,7 +1819,8 @@ LRESULT CALLBACK MAIHelper::Lst1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 	return CallWindowProcW(g_fnOldLst1WndProc, hwnd, uMsg, wParam, lParam);
 }
 
-// Ctrl+ホイールによるズーム。lst1/stc2/edt1/IDOKのフォントを一括で変更する。
+// Ctrl+ホイールによるズーム。フォントを変更し、レイアウトも再計算する。
+// 新しいサイズは m_lfAIHelper.lfHeight にも書き戻すので、アプリの設定として保存される。
 void MAIHelper::OnZoom(int nDelta) {
 	if (!m_hwnd)
 		return;
@@ -1819,82 +1838,113 @@ void MAIHelper::OnZoom(int nDelta) {
 		return;
 
 	m_nFontPointSize = nNewSize;
+	{
+		HDC hdc = GetDC(m_hwnd);
+		m_hMainWnd.m_lfAIHelper.lfHeight = -MulDiv(nNewSize, GetDeviceCaps(hdc, LOGPIXELSY), 72);
+		m_hMainWnd.m_lfAIHelper.lfWidth = 0;
+		ReleaseDC(m_hwnd, hdc);
+	}
 
 	const int ids[] = { lst1, stc2, edt1, IDOK };
 	for (int id : ids) {
 		if (HWND hCtl = GetDlgItem(m_hwnd, id))
-			SendMessageW(hCtl, WM_SETFONT, (WPARAM)hNewFont, TRUE);
+			SendMessageW(hCtl, WM_SETFONT, (WPARAM)hNewFont, FALSE);
 	}
 
 	HFONT hFontOld = m_hFont;
 	m_hFont = hNewFont;
 	if (hFontOld)
 		DeleteObject(hFontOld);
+
+	// 新しいフォントに合わせて、各コントロールの位置とサイズを計算し直す。
+	ApplyLayout(m_hwnd);
+	InvalidateRect(m_hwnd, nullptr, TRUE);
+}
+
+// 現在のフォント(m_hFont)の基準単位から、各コントロールを配置する。
+// 元のリソース(283x133 DU)と同じ並びで、lst1が伸縮し、下の入力欄は下端に追従する。
+// 起動時・リサイズ時・ズーム時に呼ぶ。
+void MAIHelper::ApplyLayout(HWND hwnd) {
+	LONG baseUnitX, baseUnitY;
+	ComputeDialogBaseUnits(m_hFont, baseUnitX, baseUnitY);
+	auto X = [baseUnitX](LONG du) { return DuToPixelX(du, baseUnitX); };
+	auto Y = [baseUnitY](LONG du) { return DuToPixelY(du, baseUnitY); };
+
+	RECT rcClient;
+	GetClientRect(hwnd, &rcClient);
+	const int W = rcClient.right, H = rcClient.bottom;
+
+	int cxFairy = X(20), cyFairy = Y(20);
+	if (m_hbmFairy) {
+		BITMAP bm = { 0 };
+		GetObjectW(m_hbmFairy, sizeof(bm), &bm);
+		cxFairy = bm.bmWidth;
+		cyFairy = bm.bmHeight;
+	}
+
+	const int xCtl = X(35);
+	const int xOK = W - X(68);
+	const int yRow = H - Y(21);          // edt1とIDOKの行
+	int cxEdt = xOK - X(10) - xCtl;
+	if (cxEdt < X(20))
+		cxEdt = X(20);
+	int cyLst = H - Y(34) - Y(7);
+	if (cyLst < Y(10))
+		cyLst = Y(10);
+	int cxLst = W - X(10);
+	if (cxLst < X(10))
+		cxLst = X(10);
+
+	struct ITEM { int id, x, y, cx, cy; };
+	const ITEM items[] = {
+		{ lst1, X(5),  Y(7),        cxLst,  cyLst },
+		{ stc1, X(5),  H - Y(33),   cxFairy, cyFairy },
+		{ stc2, xCtl,  yRow - Y(11), cxEdt, Y(10) },
+		{ edt1, xCtl,  yRow,        cxEdt,  Y(14) },
+		{ IDOK, xOK,   yRow,        X(60),  Y(14) },
+	};
+
+	HDWP hdwp = BeginDeferWindowPos((int)(sizeof(items) / sizeof(items[0])));
+	for (const ITEM& item : items) {
+		HWND hCtl = GetDlgItem(hwnd, item.id);
+		if (!hCtl || !hdwp)
+			continue;
+		hdwp = DeferWindowPos(hdwp, hCtl, nullptr, item.x, item.y, item.cx, item.cy,
+			SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	if (hdwp)
+		EndDeferWindowPos(hdwp);
 }
 
 // IDD_AIHELPERCONSOLE から作られた子コントロールを、ユーザー指定フォント
-// (m_lfAIHelper / m_nFontPointSize) に合わせて初期化する。
-// リソースのレイアウトはテンプレートのフォント基準なので、ダイアログ基準単位の比で
-// 子コントロールとウィンドウ全体を拡大縮小し、従来どおりフォントに追従させる。
+// (m_lfAIHelper)に合わせて初期化する。フォントサイズは m_lfAIHelper.lfHeight が基準。
+// リソースの座標はテンプレートのフォント基準なので使わず、配置は ApplyLayout が行う。
 void MAIHelper::InitControls(HWND hwnd) {
+	m_nFontPointSize = PointSizeFromLogFont(hwnd, m_hMainWnd.m_lfAIHelper);
 	m_hFont = CreateFont_(hwnd, m_nFontPointSize);
 
-	// テンプレートのフォントと、使用するフォントの基準単位から拡大率を求める。
-	HFONT hDlgFont = (HFONT)SendMessageW(hwnd, WM_GETFONT, 0, 0);
-	if (!hDlgFont)
-		hDlgFont = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
-	LONG oldX, oldY, newX, newY;
-	ComputeDialogBaseUnits(hDlgFont, oldX, oldY);
-	ComputeDialogBaseUnits(m_hFont, newX, newY);
-	auto SX = [=](int v) { return MulDiv(v, newX, oldX); };
-	auto SY = [=](int v) { return MulDiv(v, newY, oldY); };
-
-	// イメージを読み込み
+	// イメージを読み込み、セットする
 	m_hbmFairy = LoadBitmapW(m_hInst, MAKEINTRESOURCEW(4));
-	BITMAP bm = { 0 };
 	if (m_hbmFairy)
-		GetObjectW(m_hbmFairy, sizeof(bm), &bm);
+		SendDlgItemMessageW(hwnd, stc1, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)m_hbmFairy);
 
-	// 子コントロールの位置・サイズを拡大縮小し、フォントを設定する。
-	const int ids[] = { lst1, stc1, stc2, edt1, IDOK };
+	// フォントを設定する(stc1はイメージなので不要)
+	const int ids[] = { lst1, stc2, edt1, IDOK };
 	for (int id : ids) {
-		HWND hCtl = GetDlgItem(hwnd, id);
-		if (!hCtl)
-			continue;
-		RECT rc;
-		GetWindowRect(hCtl, &rc);
-		MapWindowRect(nullptr, hwnd, &rc);
-		int x = SX(rc.left), y = SY(rc.top);
-		int cx = SX(rc.right - rc.left), cy = SY(rc.bottom - rc.top);
-		if (id == stc1 && m_hbmFairy) { // イメージの大きさに合わせる
-			cx = bm.bmWidth;
-			cy = bm.bmHeight;
-		}
-		MoveWindow(hCtl, x, y, cx, cy, FALSE);
-		if (id != stc1)
+		if (HWND hCtl = GetDlgItem(hwnd, id))
 			SendMessageW(hCtl, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	}
 
-	// クライアント領域も同じ比率で拡大縮小する。
-	RECT rcClient;
-	GetClientRect(hwnd, &rcClient);
-	RECT rc = { 0, 0, SX(rcClient.right), SY(rcClient.bottom) };
+	// クライアント領域が283x133DU(現在のフォント基準)になるよう、ウィンドウ全体をリサイズする
+	LONG baseUnitX, baseUnitY;
+	ComputeDialogBaseUnits(m_hFont, baseUnitX, baseUnitY);
+	RECT rc = { 0, 0, DuToPixelX(283, baseUnitX), DuToPixelY(133, baseUnitY) };
 	AdjustWindowRectEx(&rc, (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE), FALSE,
 		(DWORD)GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
 	SetWindowPos(hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
 		SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 
-	// ダイアログをリサイズ可能にする
-	m_resizable.OnParentCreate(hwnd, TRUE, TRUE);
-	m_resizable.SetLayoutAnchor(lst1, mzcLA_TOP_LEFT, mzcLA_BOTTOM_RIGHT);   // 幅・高さとも伸縮
-	m_resizable.SetLayoutAnchor(stc1, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_LEFT);
-	m_resizable.SetLayoutAnchor(stc2, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_LEFT);  // edt1の上のラベル
-	m_resizable.SetLayoutAnchor(edt1, mzcLA_BOTTOM_LEFT, mzcLA_BOTTOM_RIGHT); // 幅だけ伸縮
-	m_resizable.SetLayoutAnchor(IDOK, mzcLA_BOTTOM_RIGHT);                    // 右下に追従
-
-	// イメージをセット
-	if (m_hbmFairy)
-		SendDlgItemMessageW(hwnd, stc1, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)m_hbmFairy);
+	ApplyLayout(hwnd);
 }
 
 // WM_INITDIALOG
@@ -1968,7 +2018,7 @@ void MAIHelper::OnSize(HWND hwnd) {
 		return;
 
 	// サイズに合わせてダイアログ項目のレイアウト修正。
-	m_resizable.OnSize();
+	ApplyLayout(hwnd);
 
 	RememberRect(hwnd, m_nX, m_nY, m_nCX, m_nCY);
 }
@@ -1989,7 +2039,6 @@ void MAIHelper::OnDestroy() {
 	m_bGuiReady = false;
 	m_hwnd = nullptr;
 	m_outputBuffer.clear();
-	m_resizable.ClearLayouts();
 
 	// 送信履歴もクリアする
 	m_history.clear();
@@ -2052,6 +2101,15 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 			LPMINMAXINFO lpmmi = (LPMINMAXINFO)lParam;
 			lpmmi->ptMinTrackSize.x = 200;
 			lpmmi->ptMinTrackSize.y = 200;
+		}
+		return 0;
+
+	case WM_MOUSEWHEEL: // ボタンなど他の場所でのCtrl+ホイールもズームにする
+		if (GetKeyState(VK_CONTROL) < 0) {
+			short zDelta = GET_WHEEL_DELTA_WPARAM(wParam);
+			self->OnZoom((zDelta > 0) ? +1 : -1);
+			SetWindowLongPtrW(hwnd, DWLP_MSGRESULT, 0);
+			return TRUE;
 		}
 		return 0;
 
