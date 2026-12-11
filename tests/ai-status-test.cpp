@@ -4,9 +4,20 @@
 #include <cstdlib>
 
 #define CHECK(expr) do { if (!(expr)) { \
-	std::fprintf(stderr, "AI status test failed at line %d: %s\n", __LINE__, #expr); \
+	std::fprintf(stderr, "Regression test failed at line %d: %s\n", __LINE__, #expr); \
 	std::abort(); \
 } } while (0)
+
+static MMainWnd* s_undoTestMainWnd = nullptr;
+
+static LRESULT CALLBACK UndoTestWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+	if (s_undoTestMainWnd &&
+		(message == XGWM_UNDO_UPDATING || message == XGWM_UNDO_UPDATED || message == XGWM_FILECHANGED))
+	{
+		return s_undoTestMainWnd->WindowProcDx(hwnd, message, wParam, lParam);
+	}
+	return DefWindowProcW(hwnd, message, wParam, lParam);
+}
 
 static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	CHECK(SetThreadLocale(MAKELCID(language, SORT_DEFAULT)));
@@ -62,6 +73,70 @@ static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	CHECK(status.find(L"ABD") == MStringW::npos);
 }
 
+static void TestRowAndColumnNormalization(MMainWnd& mainWnd) {
+	mainWnd.m_board = MBoard(3, 3, RULE_DONTDIVIDE);
+	mainWnd.m_solution = mainWnd.m_board;
+	mainWnd.m_bSolved = FALSE;
+
+	const MStringW row = L"ｱｲｳ";
+	const MStringW normalizedRow = XgNormalizeString(row);
+	CHECK(normalizedRow != row);
+	CHECK(mainWnd.SetBoardRowOrColumn(TRUE, 1, row));
+	for (INT x = 0; x < 3; ++x)
+		CHECK(mainWnd.m_board.GetCell(x, 0) == normalizedRow[x]);
+
+	const MStringW column = L"ｱｲｳ";
+	const MStringW normalizedColumn = XgNormalizeString(column);
+	CHECK(normalizedColumn != column);
+	CHECK(mainWnd.SetBoardRowOrColumn(FALSE, 2, column));
+	for (INT y = 0; y < 3; ++y)
+		CHECK(mainWnd.m_board.GetCell(1, y) == normalizedColumn[y]);
+}
+
+static void TestUndoableBoardCommands(MMainWnd& mainWnd) {
+	const WCHAR className[] = L"XWordGiverUndoTestWindow";
+	WNDCLASSW wc = {};
+	wc.lpfnWndProc = UndoTestWindowProc;
+	wc.hInstance = GetModuleHandleW(nullptr);
+	wc.lpszClassName = className;
+	if (!RegisterClassW(&wc))
+		CHECK(GetLastError() == ERROR_CLASS_ALREADY_EXISTS);
+
+	HWND hwnd = CreateWindowExW(0, className, L"", WS_POPUP,
+		0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
+	CHECK(hwnd != nullptr);
+	s_undoTestMainWnd = &mainWnd;
+	mainWnd.m_hwnd = hwnd;
+	xg_hMainWnd = hwnd;
+
+	auto checkUndo = [&](auto action) {
+		mainWnd.ClearUndoBuffer();
+		mainWnd.m_bFileModified = FALSE;
+		mainWnd.m_board = MBoard(3, 3, RULE_DONTDIVIDE);
+		mainWnd.m_board.SetCell(0, 0, L'A');
+		mainWnd.m_board.SetCell(1, 1, L'B');
+		mainWnd.m_solution = mainWnd.m_board;
+		const MBoard before = mainWnd.m_board;
+
+		action(hwnd);
+		CHECK(mainWnd.CanUndo());
+		CHECK(mainWnd.m_bFileModified);
+		CHECK(mainWnd.Undo());
+		CHECK(mainWnd.m_board == before);
+		CHECK(!mainWnd.m_bFileModified);
+	};
+
+	checkUndo([&](HWND h) { mainWnd.OnSwapLeftRight(h); });
+	checkUndo([&](HWND h) { mainWnd.OnSwapTopBottom(h); });
+	checkUndo([&](HWND h) { mainWnd.OnFill(h, TRUE); });
+
+	xg_hMainWnd = nullptr;
+	mainWnd.m_hwnd = nullptr;
+	s_undoTestMainWnd = nullptr;
+	DestroyWindow(hwnd);
+	mainWnd.ClearUndoBuffer();
+}
+
 int main() {
 	CHECK(SUCCEEDED(XgInitialize()));
 	const LCID oldLocale = GetThreadLocale();
@@ -69,6 +144,8 @@ int main() {
 		MMainWnd mainWnd(0, nullptr);
 		TestLanguage(mainWnd, MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT), TRUE);
 		TestLanguage(mainWnd, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), FALSE);
+		TestRowAndColumnNormalization(mainWnd);
+		TestUndoableBoardCommands(mainWnd);
 	}
 	CHECK(SetThreadLocale(oldLocale));
 	XgUninitialize();

@@ -478,6 +478,11 @@
     - Corrected the maximum scroll position for scroll views.
     - Made clearing non-block cells undoable and detectable as a file change.
     - Made deleting double-frame marks undoable and detectable as a file change.
+    - Applied normalized text when setting a board row.
+    - Applied normalized text when setting a board column.
+    - Made horizontal board flips undoable and detectable as file changes.
+    - Made vertical board flips undoable and detectable as file changes.
+    - Made filling the board undoable and detectable as a file change.
 
 # 開発履歴 (Japanese)
 
@@ -1292,3 +1297,8 @@
     - スクロールビューの最大スクロール位置を修正。
     - 文字マスのクリアをUndo可能にし、ファイル変更として認識するように修正。
     - 二重マスの削除をUndo可能にし、ファイル変更として認識するように修正。
+    - 盤面の行設定で正規化済みの文字列を使うように修正。
+    - 盤面の列設定で正規化済みの文字列を使うように修正。
+    - 盤面の左右反転をUndo可能にし、ファイル変更として認識するように修正。
+    - 盤面の上下反転をUndo可能にし、ファイル変更として認識するように修正。
+    - 盤面の塗りつぶしをUndo可能にし、ファイル変更として認識するように修正。
