@@ -2717,7 +2717,7 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 		for (size_t ich = 0; ich < str.size(); ++ich) {
-			m_board.SetCell(INT(ich), nNumber, text[ich]);
+			m_board.SetCell(INT(ich), nNumber, str[ich]);
 		}
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_BOARD, 0);
 	} else {
@@ -2728,7 +2728,7 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 		for (size_t ich = 0; ich < str.size(); ++ich) {
-			m_board.SetCell(nNumber, INT(ich), text[ich]);
+			m_board.SetCell(nNumber, INT(ich), str[ich]);
 		}
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_BOARD, 0);
 	}
@@ -3404,12 +3404,15 @@ void MMainWnd::OnSwapLeftRight(HWND hwnd) {
 	if (m_display.m_bSolved)
 		return;
 	auto new_board = XgFlipBoardH(m_display.m_board);
+	const BOOL bChanged = !(new_board == m_display.m_board);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 	m_display.m_board = new_board;
 	m_display.m_solution = std::move(new_board);
 	m_display.m_bSolved = FALSE;
 	m_display.m_caret_pos = { 0, 0 };
 	UpdateCaretPos();
 	InvalidateImage();
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_BOARD, !bChanged);
 }
 
 // ID_SWAP_TOP_BOTTOM
@@ -3417,12 +3420,15 @@ void MMainWnd::OnSwapTopBottom(HWND hwnd) {
 	if (m_display.m_bSolved)
 		return;
 	auto new_board = XgFlipBoardV(m_display.m_board);
+	const BOOL bChanged = !(new_board == m_display.m_board);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 	m_display.m_board = new_board;
 	m_display.m_solution = std::move(new_board);
 	m_display.m_bSolved = FALSE;
 	m_display.m_caret_pos = { 0, 0 };
 	UpdateCaretPos();
 	InvalidateImage();
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_BOARD, !bChanged);
 }
 
 // 盤面を塗りつぶす。
@@ -3435,12 +3441,15 @@ void MMainWnd::OnFill(HWND hwnd, BOOL bBlacks) {
 	} else {
 		new_board.clear(ZEN_SPACE);
 	}
+	const BOOL bChanged = !(new_board == m_display.m_board);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 	m_display.m_board = new_board;
 	m_display.m_solution = std::move(new_board);
 	m_display.m_bSolved = FALSE;
 	m_display.m_caret_pos = { 0, 0 };
 	UpdateCaretPos();
 	InvalidateImage();
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_BOARD, !bChanged);
 }
 
 // ID_OPENPATTERNS
