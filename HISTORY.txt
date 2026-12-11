@@ -471,6 +471,11 @@
     - Made horizontal board flips undoable and detectable as file changes.
     - Made vertical board flips undoable and detectable as file changes.
     - Made filling the board undoable and detectable as a file change.
+    - Reported read errors instead of treating partial file reads as successful.
+    - Made the shared file reader report Windows read failures.
+    - Detected partial writes and close errors in common file output.
+    - Prevented file writes from looping forever when no bytes are written.
+    - Detected write and flush failures when saving XWJ/CRP files.
 
 # 開発履歴 (Japanese)
 
@@ -1278,3 +1283,8 @@
     - 盤面の左右反転をUndo可能にし、ファイル変更として認識するように修正。
     - 盤面の上下反転をUndo可能にし、ファイル変更として認識するように修正。
     - 盤面の塗りつぶしをUndo可能にし、ファイル変更として認識するように修正。
+    - ファイル読込時のI/Oエラーを成功扱いしないように修正。
+    - 共通ファイル読込関数が読み取りエラーを返すように修正。
+    - 共通ファイル出力で部分書き込みとクローズ時のエラーを検出するように修正。
+    - ファイル書き込みが進まない場合に無限ループしないように修正。
+    - XWJ/CRP保存時に書き込み・フラッシュエラーを検出するように修正。

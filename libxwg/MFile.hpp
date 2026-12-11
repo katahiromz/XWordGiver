@@ -702,44 +702,47 @@ inline BOOL MFile::WriteBinary(LPCVOID pv, DWORD cb)
 	DWORD cbWritten;
 	while (cb != 0)
 	{
-		if (WriteFile(pb, cb, &cbWritten))
+		if (WriteFile(pb, cb, &cbWritten) && cbWritten != 0 && cbWritten <= cb)
 		{
 			cb -= cbWritten;
 			pb += cbWritten;
 		}
 		else
-			break;
+			return FALSE;
 	}
-	return (cb == 0);
+	return TRUE;
 }
 
 inline BOOL MFile::ReadAll(MStringA& data)
 {
-	DWORD cbRead;
+	DWORD cbRead = 0;
 	CHAR szBuf[1024];
 
-	while (ReadFile(szBuf, sizeof(szBuf), &cbRead) && cbRead)
+	for (;;)
 	{
+		if (!ReadFile(szBuf, sizeof(szBuf), &cbRead))
+			return FALSE;
+		if (!cbRead)
+			return TRUE;
 		data.append(szBuf, cbRead);
 	}
-
-	return TRUE;
 }
 
 inline BOOL MFile::ReadAll(MStringA& data, DWORD dwTimeout)
 {
-	DWORD cbRead, dwTick = GetTickCount();
+	DWORD cbRead = 0, dwTick = GetTickCount();
 	CHAR szBuf[1024];
 
-	while (ReadFile(szBuf, sizeof(szBuf), &cbRead) && cbRead)
+	for (;;)
 	{
+		if (!ReadFile(szBuf, sizeof(szBuf), &cbRead))
+			return FALSE;
+		if (!cbRead)
+			return TRUE;
 		if (GetTickCount() - dwTick >= dwTimeout)
 			return FALSE;
-
 		data.append(szBuf, cbRead);
 	}
-
-	return TRUE;
 }
 
 inline /*static*/ HANDLE MFile::CloneHandleDx(HANDLE hFile)

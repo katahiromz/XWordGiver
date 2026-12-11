@@ -1508,10 +1508,14 @@ BOOL XgSaveXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		utf8 = std::move(replaced);
 
 		// ファイルに書き込んで、ファイルを閉じる。
-		auto size = static_cast<DWORD>(utf8.size() * sizeof(CHAR));
-		if (::WriteFile(hFile, utf8.data(), size, &size, nullptr)) {
-			return TRUE;
-		}
+		if (utf8.size() > MAXDWORD)
+			return FALSE;
+		const DWORD size = static_cast<DWORD>(utf8.size());
+		DWORD written = 0;
+		if (!::WriteFile(hFile, utf8.data(), size, &written, nullptr) ||
+			written != size || !::FlushFileBuffers(hFile))
+			return FALSE;
+		return TRUE;
 	}
 	catch(...)
 	{
@@ -1626,8 +1630,9 @@ BOOL XgSaveCrpFile(MBoardDisplay& display, LPCWSTR filename) {
 		"",
 		"");
 
-	fclose(fout);
-	return TRUE;
+	const BOOL write_ok = !ferror(fout);
+	const BOOL close_ok = fclose(fout) == 0;
+	return write_ok && close_ok;
 }
 
 // クロスワードのファイルを読み込む。
