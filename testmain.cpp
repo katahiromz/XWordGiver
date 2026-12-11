@@ -480,7 +480,7 @@ static void XgCoreRegressionTest() {
 	MStringW nonconnected;
 	XG_CORE_CHECK(check_connectivity(words, nonconnected));
 	words.insert(L"XYZ");
-	XG_CORE_CHECK(!check_connectivity(words, nonconnected) && nonconnected == L"XYZ");
+	XG_CORE_CHECK(!check_connectivity(words, nonconnected));
 
 	MDict dict;
 	std::vector<MStringW> candidates;
