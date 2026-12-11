@@ -27,6 +27,10 @@ static BOOL __fastcall XgParseStrictInteger(const MStringW& text, INT& value) {
 	return TRUE;
 }
 
+static BOOL __fastcall XgParseStrictPositiveInteger(const MStringW& text, INT& value) {
+	return XgParseStrictInteger(text, value) && value > 0;
+}
+
 #ifdef USE_JSON
 	#include "../json/include/nlohmann/json.hpp"
 	using json = nlohmann::json;
@@ -101,10 +105,12 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 					// ナンクロモード。
 					const auto ich = line.find(L": ");
 					if (ich != line.npos && ich + 2 < line.size()) {
-						INT number = wcstoul(&line.c_str()[7], nullptr, 10);
-						WCHAR ch = line.c_str()[ich + 2];
-						mapNumCro1[ch] = number;
-						mapNumCro2[number] = ch;
+						INT number;
+						if (XgParseStrictPositiveInteger(line.substr(7, ich - 7), number)) {
+							WCHAR ch = line.c_str()[ich + 2];
+							mapNumCro1[ch] = number;
+							mapNumCro2[number] = ch;
+						}
 					}
 				} else if (line.find(L"Box: ") == 0) {
 					// ボックスは廃止。
@@ -163,10 +169,16 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 			L'0' <= mark[4] && mark[4] <= L'9') {
 			const auto i0 = mark.find(L'(');
 			const auto i1 = mark.find(L", ");
-			if (i0 == mark.npos || i1 == mark.npos || i0 >= i1 || i1 + 2 >= mark.size())
+			const auto i2 = mark.find(L')', i1 == mark.npos ? 0 : i1 + 2);
+			if (i0 == mark.npos || i1 == mark.npos || i0 >= i1 ||
+				i2 == mark.npos || i1 + 2 >= i2)
 				continue;
-			const INT x = _wtoi(&mark[i0 + 1]) - 1;
-			const INT y = _wtoi(&mark[i1 + 2]) - 1;
+			INT x, y;
+			if (!XgParseStrictPositiveInteger(mark.substr(i0 + 1, i1 - i0 - 1), x) ||
+				!XgParseStrictPositiveInteger(mark.substr(i1 + 2, i2 - i1 - 2), y))
+				continue;
+			--x;
+			--y;
 			if (0 <= x && x < INT(rows[0].size()) &&
 				0 <= y && y < INT(rows.size()) && rows[y][x] != ZEN_BLACK)
 			{
@@ -247,6 +259,7 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_mapNumCro1 = std::move(mapNumCro1);
 	display.m_mapNumCro2 = std::move(mapNumCro2);
 	display.m_vMarks = std::move(vMarks);
+	display.m_bNumCroMode = FALSE;
 	display.m_nViewMode = view_mode;
 	// XD の NUMCRO 行はモード情報として扱い、番号は解から再生成する。
 	if (display.m_mapNumCro1.size())
@@ -906,14 +919,14 @@ static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, const MBoard& boa
 		if (*psz == L'\0' || *psz == ZEN_ULEFT)
 			break;
 
-		// 数字がなければ終了。
-		if (!(L'0' <= *psz && *psz <= L'9'))
-			break;
-
 		// 列のインデックスを読み込む。
-		const INT j = _wtoi(psz) - 1;
-		while (L'0' <= *psz && *psz <= L'9')
-			psz++;
+		const WCHAR *end = psz;
+		while (L'0' <= *end && *end <= L'9')
+			++end;
+		INT j;
+		if (end == psz || !XgParseStrictPositiveInteger(MStringW(psz, end), j))
+			break;
+		psz = end;
 		if (!*psz || *psz == ZEN_ULEFT)
 			break;
 
@@ -921,15 +934,19 @@ static void XgSetStringOfMarks(std::vector<MBoardPos>& vMarks, const MBoard& boa
 		while (*psz == L' ' || *psz == L',')
 			psz++;
 
-		// 数字がなければ終了。
-		if (!(L'0' <= *psz && *psz <= L'9'))
-			break;
-
 		// 行のインデックスを読み込む。
-		const INT i = _wtoi(psz) - 1;
+		end = psz;
+		while (L'0' <= *end && *end <= L'9')
+			++end;
+		INT i;
+		if (end == psz || !XgParseStrictPositiveInteger(MStringW(psz, end), i))
+			break;
+		psz = end;
+		--i;
+		--j;
 
 		// 読み飛ばし。
-		while ((L'0' <= *psz && *psz <= L'9') || *psz == L')')
+		while (*psz == L')')
 			psz++;
 
 		while (XgIsCharKanaW(*psz) || XgIsCharHankakuAlphaW(*psz) ||
