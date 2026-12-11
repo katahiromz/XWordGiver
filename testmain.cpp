@@ -333,7 +333,7 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue.size() == 4);
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"A.\",\"..\"],"
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"A\\u3000\",\"\\u3000\\u3000\"],"
 		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":false,"
 		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
