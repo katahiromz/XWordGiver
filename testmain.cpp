@@ -250,6 +250,40 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
 
+	for (const auto& coordinates : {
+		MStringA("2147483648, 1"),
+		MStringA("1, 2147483648")
+	}) {
+		const MStringA malformedMark =
+			"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1. (" + coordinates + "): X\n";
+		XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, malformedMark));
+		XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+		XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
+	}
+
+	display.m_bNumCroMode = TRUE;
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nBB\n\n\nX\n\n\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(!display.m_bNumCroMode);
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAB\nCD\n\n\n"
+		"A1. first across ~ AB\nA3. second across ~ CD\n"
+		"D1. first down ~ AC\nD2. second down ~ BD\n\n\n"
+		"NUMCRO-2147483648: A\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved && !display.m_bNumCroMode);
+
+	MBoardDisplay legacyMarks;
+	legacyMarks.m_solution = XgMakeBoard({ L"AB", L"CD" });
+	const MStringW markSeparator = XgIsUserJapanese()
+		? L"――――――――――――――"
+		: L"----------------------------";
+	const MStringW legacyMarkText = markSeparator + L"\r\n(99, 99)A\r\n";
+	XgSetStringOfMarks(legacyMarks, legacyMarkText.c_str());
+	XG_FILE_LOAD_CHECK(legacyMarks.m_vMarks.empty());
+
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAB\nCD\n\n\n"
 		"A1. first across ~ ZZ\nA3. second across ~ CD\n"
@@ -332,6 +366,25 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgLoadXwdFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
 	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
+
+	const MStringW xwdSeparator = XgIsUserJapanese()
+		? L"――――――――――――――"
+		: L"----------------------------";
+	auto checkInvalidXwdMark = [&](LPCWSTR mark) {
+		MStringW malformedMarkXwd = boardText + L"\r\n" + xwdSeparator + L"\r\n" + mark + L"\r\n";
+		HANDLE markFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+			FILE_ATTRIBUTE_NORMAL, nullptr);
+		XG_FILE_LOAD_CHECK(markFile != INVALID_HANDLE_VALUE);
+		DWORD written = 0;
+		XG_FILE_LOAD_CHECK(WriteFile(markFile, malformedMarkXwd.data(),
+			DWORD(malformedMarkXwd.size() * sizeof(WCHAR)), &written, nullptr));
+		XG_FILE_LOAD_CHECK(written == DWORD(malformedMarkXwd.size() * sizeof(WCHAR)));
+		XG_FILE_LOAD_CHECK(CloseHandle(markFile));
+		XG_FILE_LOAD_CHECK(XgLoadXwdFile(display, tempFile));
+		XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
+	};
+	checkInvalidXwdMark(L"(2147483648, 1)A");
+	checkInvalidXwdMark(L"(1, 2147483648)A");
 
 	MStringW duplicateClueXwd = boardText + L"\n≪" +
 		XgNormalizeString(L"AB") + L"≫first clue\n≪" +

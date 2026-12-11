@@ -486,6 +486,8 @@
     - Rejected clipboard DIB creation failures instead of returning invalid clipboard data.
     - Rejected image paths that exceed the supported full-path buffer.
     - Handled GDI+ startup and image conversion failures safely.
+    - Rejected overflowing mark coordinates in XD/XWD files and prevented out-of-board marks in the legacy parser.
+    - Validated XD number-crossword labels before enabling the mode and reset that mode when loading a plain XD file.
 
 # 開発履歴 (Japanese)
 
@@ -1308,3 +1310,5 @@
     - クリップボード用DIBの作成失敗時に不正なデータを返さないように修正。
     - サポートするフルパス長を超える画像パスを拒否するように修正。
     - GDI+の初期化・画像変換失敗を安全に扱うように修正。
+    - XD/XWDファイルの二重マス座標のオーバーフローを拒否し、旧形式解析で盤面外マークを保存しないように修正。
+    - XDファイルのナンクロ番号を厳密に検証し、通常ファイル読込時にナンクロモードを解除するように修正。

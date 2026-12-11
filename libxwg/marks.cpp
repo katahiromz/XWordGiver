@@ -3,6 +3,8 @@
 // License: MIT
 
 #include "marks.h"
+#include <cerrno>
+#include <climits>
 #include <random>
 #include <set>
 #include <cmath>
@@ -23,6 +25,22 @@ static MStringW XgGetHLine(void) {
 	if (XgIsUserJapanese())
 		return L"――――――――――――――";
 	return L"----------------------------";
+}
+
+static BOOL XgReadPositiveMarkCoordinate(LPCWSTR& psz, INT& value) {
+	const WCHAR *start = psz;
+	while (L'0' <= *psz && *psz <= L'9')
+		++psz;
+	if (psz == start)
+		return FALSE;
+
+	WCHAR *end = nullptr;
+	errno = 0;
+	const long parsed = wcstol(start, &end, 10);
+	if (errno == ERANGE || end != psz || parsed <= 0 || parsed > INT_MAX)
+		return FALSE;
+	value = INT(parsed) - 1;
+	return TRUE;
 }
 
 // マーク文字列を取得する。
@@ -111,6 +129,8 @@ void __fastcall XgDeleteMark(MBoardDisplay& display, INT j, INT i) {
 void __fastcall XgSetStringOfMarks(MBoardDisplay& display, LPCWSTR psz) {
 	// 初期化する。
 	display.m_vMarks.clear();
+	if (!psz)
+		return;
 
 	// 区切り線があるか？
 	auto str = XgGetHLine();
@@ -134,14 +154,10 @@ void __fastcall XgSetStringOfMarks(MBoardDisplay& display, LPCWSTR psz) {
 		if (*psz == UNICODE_NULL || *psz == ZEN_ULEFT)
 			break;
 
-		// 数字がなければ終了。
-		if (!(L'0' <= *psz && *psz <= L'9'))
-			break;
-
 		// 行のインデックスを読み込む。
-		const INT i = _wtoi(psz) - 1;
-		while (L'0' <= *psz && *psz <= L'9')
-			psz++;
+		INT i;
+		if (!XgReadPositiveMarkCoordinate(psz, i))
+			break;
 		if (*psz == UNICODE_NULL || *psz == ZEN_ULEFT)
 			break;
 
@@ -149,15 +165,13 @@ void __fastcall XgSetStringOfMarks(MBoardDisplay& display, LPCWSTR psz) {
 		while (*psz == L' ' || *psz == L',')
 			psz++;
 
-		// 数字がなければ終了。
-		if (!(L'0' <= *psz && *psz <= L'9'))
+		// 列のインデックスを読み込む。
+		INT j;
+		if (!XgReadPositiveMarkCoordinate(psz, j))
 			break;
 
-		// 列のインデックスを読み込む。
-		const INT j = _wtoi(psz) - 1;
-
 		// 読み飛ばし。
-		while ((L'0' <= *psz && *psz <= L'9') || *psz == L')')
+		while (*psz == L')')
 			psz++;
 
 		while (XgIsCharKanaW(*psz) || XgIsCharHankakuAlphaW(*psz) ||
@@ -171,8 +185,13 @@ void __fastcall XgSetStringOfMarks(MBoardDisplay& display, LPCWSTR psz) {
 		if (*psz == UNICODE_NULL || *psz == ZEN_ULEFT)
 			break;
 
-		// マークを設定する。
-		XgSetMark(display, j, i);
+		// 盤面外の座標は保存しない。
+		if (0 <= j && j < display.m_solution.Columns() &&
+			0 <= i && i < display.m_solution.Rows() &&
+			display.m_solution.GetCell(j, i) != ZEN_BLACK)
+		{
+			XgSetMark(display, j, i);
+		}
 	}
 }
 
