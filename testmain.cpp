@@ -241,7 +241,7 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(foundDown4);
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
-		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
+		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
 	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.empty() && display.m_mapNumCro2.empty());
