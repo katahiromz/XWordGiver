@@ -19,6 +19,7 @@
 #include "pat-match.h"
 #include "resize-board.h"
 #include "utils.h"
+#include "marks.h"
 #include "MPointSizeRect.h"
 #include "gui/MColorBox.h"
 #include "gui/MJumpDialog.h"
