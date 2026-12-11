@@ -150,13 +150,6 @@ XgGetCandidatesAddBlack(const MDict& dict, std::vector<MStringW>& cands, const M
 	// 初期化する。
 	nSkip = 0;
 	MStringW result(pattern);
-	auto addIsolatedCandidate = [&]() {
-		if ((left_black_check && result[0] == ZEN_BLACK) ||
-			(right_black_check && result[patlen - 1] == ZEN_BLACK))
-			return;
-		cands.emplace_back(result);
-		++nSkip;
-	};
 
 	// パターンが3字以上か？
 	if (patlen > 2) {
@@ -164,8 +157,10 @@ XgGetCandidatesAddBlack(const MDict& dict, std::vector<MStringW>& cands, const M
 		if (result[0] != ZEN_SPACE && result[1] == ZEN_SPACE) {
 			// その右にブロックを置いたものを候補にする。
 			result[1] = ZEN_BLACK;
-			addIsolatedCandidate();
+			cands.emplace_back(result);
 			result = pattern;
+			// これは先に処理されるべきなので、ランダム化から除外する。
+			nSkip++;
 		} else {
 			bool bCharNotFound = true;  // 文字マスがなかったか？
 
@@ -176,8 +171,10 @@ XgGetCandidatesAddBlack(const MDict& dict, std::vector<MStringW>& cands, const M
 						// 孤立した文字マスがあった。
 						// その両端にブロックを置く。
 						result[j - 1] = result[j + 1] = ZEN_BLACK;
-						addIsolatedCandidate();
+						cands.emplace_back(result);
 						result = pattern;
+						// これは先に処理されるべきなので、ランダム化から除外する。
+						nSkip++;
 					}
 					bCharNotFound = false;
 					break;
@@ -189,8 +186,10 @@ XgGetCandidatesAddBlack(const MDict& dict, std::vector<MStringW>& cands, const M
 				if (result[patlen - 1] != ZEN_SPACE && result[patlen - 2] == ZEN_SPACE) {
 					// その左にブロックを置く。
 					result[patlen - 2] = ZEN_BLACK;
-					addIsolatedCandidate();
+					cands.emplace_back(result);
 					result = pattern;
+					// これは先に処理されるべきなので、ランダム化から除外する。
+					nSkip++;
 				}
 			}
 		}

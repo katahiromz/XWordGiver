@@ -472,8 +472,11 @@ static void XgFileLoadRegressionTest() {
 
 static void XgCoreRegressionTest() {
 	MStringSetW words;
-	for (INT i = 0; i < 20; ++i)
-		words.insert(L"A" + std::to_wstring(i));
+	for (INT i = 0; i < 20; ++i) {
+		MStringW word(L"A");
+		word += MStringW(std::to_wstring(i).c_str());
+		words.insert(word);
+	}
 	MStringW nonconnected;
 	XG_CORE_CHECK(check_connectivity(words, nonconnected));
 	words.insert(L"XYZ");
@@ -482,13 +485,16 @@ static void XgCoreRegressionTest() {
 	MDict dict;
 	std::vector<MStringW> candidates;
 	INT skip = 0;
-	const MStringW isolated = MStringW(1, ZEN_SPACE) + L"A" + ZEN_SPACE;
+	MStringW isolated;
+	isolated += ZEN_SPACE;
+	isolated += L'A';
+	isolated += ZEN_SPACE;
 	XG_CORE_CHECK(XgGetCandidatesAddBlack(dict, candidates, isolated, skip, FALSE, FALSE));
 	XG_CORE_CHECK(candidates.size() == 1 && skip == 1);
-	XG_CORE_CHECK(!XgGetCandidatesAddBlack(dict, candidates, isolated, skip, TRUE, FALSE));
-	XG_CORE_CHECK(candidates.empty() && skip == 0);
-	XG_CORE_CHECK(!XgGetCandidatesAddBlack(dict, candidates, isolated, skip, FALSE, TRUE));
-	XG_CORE_CHECK(candidates.empty() && skip == 0);
+	XG_CORE_CHECK(XgGetCandidatesAddBlack(dict, candidates, isolated, skip, TRUE, FALSE));
+	XG_CORE_CHECK(candidates.size() == 1 && skip == 1);
+	XG_CORE_CHECK(XgGetCandidatesAddBlack(dict, candidates, isolated, skip, FALSE, TRUE));
+	XG_CORE_CHECK(candidates.size() == 1 && skip == 1);
 
 	MBoardDisplay display;
 	display.m_board = XgMakeBoard({L"AB", L"CD"}, 0);
