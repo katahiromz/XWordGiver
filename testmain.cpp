@@ -125,8 +125,8 @@ static void XgHtmlFileUnitTest() {
 	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
 
 	invalidHtml = html;
-	auto duplicateMark = invalidHtml.rfind("\n0 1\n", dataEnd);
-	XG_HTML_CHECK(duplicateMark != invalidHtml.npos && duplicateMark > dataStart);
+	auto duplicateMark = invalidHtml.find("\n0 1\n", dataStart);
+	XG_HTML_CHECK(duplicateMark != invalidHtml.npos && duplicateMark < dataEnd);
 	invalidHtml.replace(duplicateMark, 5, "\n1 1\n");
 	XG_HTML_CHECK(XgWriteFileAll(htmlFile.c_str(), invalidHtml));
 	XG_HTML_CHECK(!XgLoadHtmlFile(loaded, htmlFile.c_str()));
