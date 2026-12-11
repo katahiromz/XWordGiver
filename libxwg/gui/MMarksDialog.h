@@ -336,7 +336,8 @@ public:
 		case psh6: // 候補一覧をコピー。
 			if (!m_vMarkedCands.empty()) {
 				const auto str = XgStrJoin(m_vMarkedCands, MStringW(L"\r\n"));
-				XgSetClipboardUnicodeText(hwnd, str);
+				if (!XgSetClipboardUnicodeText(hwnd, str))
+					ErrorBoxDx(IDS_UNKNOWNERROR);
 			}
 			break;
 		default:

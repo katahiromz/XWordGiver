@@ -799,12 +799,11 @@ void MMainWnd::DestroyCluesWnd() {
 
 // 盤面を仕上げる。
 HRESULT MMainWnd::FinalizeBoard() {
-	DestroyCluesWnd();
-
 	HRESULT hr = XgFinalizeBoard(m_display, m_dict, m_word2clue);
 	if (FAILED(hr))
 		return hr;
 
+	DestroyCluesWnd();
 	CreateCluesWnd(m_hwnd);
 
 	// ヒントウィンドウのハイライトを設定する。
@@ -3594,7 +3593,8 @@ void MMainWnd::OnCopyHintsStyle0(HWND hwnd, INT nType) {
 	if (nType == 1 || nType == 2) { // ヨコのカギ
 		str += XgTextFromAcrossCluesStyle0(m_vHorzInfo, m_word2clue, m_bShowAnswer);
 	}
-	XgSetClipboardUnicodeText(hwnd, str);
+	if (!XgSetClipboardUnicodeText(hwnd, str))
+		ErrorBoxDx(IDS_UNKNOWNERROR);
 }
 
 // ID_COPYHHINTSSTYLE1, ID_COPYVHINTSSTYLE1
@@ -4156,7 +4156,8 @@ void MMainWnd::OnCopyWord(HWND hwnd, BOOL bVert) {
 	// 自然な文字列に変換する。
 	pat = XgNaturalizeString(pat);
 
-	XgSetClipboardUnicodeText(hwnd, pat);
+	if (!XgSetClipboardUnicodeText(hwnd, pat))
+		ErrorBoxDx(IDS_UNKNOWNERROR);
 }
 
 // ID_INSERT_ROW_ABOVE, ID_INSERT_ROW_BELOW
@@ -4248,7 +4249,8 @@ void MMainWnd::OnCopyCharSet(HWND hwnd) {
 	str = XgNaturalizeString(str);
 
 	// クリップボードにテキストをコピーする。
-	XgSetClipboardUnicodeText(hwnd, str);
+	if (!XgSetClipboardUnicodeText(hwnd, str))
+		ErrorBoxDx(IDS_UNKNOWNERROR);
 }
 
 // ID_COPY_WORD_LIST
@@ -4270,7 +4272,8 @@ void MMainWnd::OnCopyWordList(HWND hwnd) {
 	str = XgNaturalizeString(str);
 
 	// クリップボードにテキストをコピーする。
-	XgSetClipboardUnicodeText(hwnd, str);
+	if (!XgSetClipboardUnicodeText(hwnd, str))
+		ErrorBoxDx(IDS_UNKNOWNERROR);
 }
 
 // ID_CLEARNONBLOCKS

@@ -113,29 +113,22 @@ HRESULT __fastcall XgLookupDictForBoard(MBoard& board, const MDict& dict, MStrin
 
 // 盤面の仕上げを行う。
 HRESULT __fastcall XgFinalizeBoard(MBoardDisplay& display, MDict& dict, MStringMapW& word2clue) {
-	display.m_vHorzInfo.clear();
-	display.m_vVertInfo.clear();
-	word2clue.clear();
-	display.m_bSolved = FALSE;
-
 	if (!display.m_solution.IsFull())
 		return E_FAIL;
 
-	display.m_board.ClearLetters();
-
-	HRESULT hr = XgLookupDictForBoard(display.m_solution, dict, word2clue);
-	if (FAILED(hr)) {
-		word2clue.clear();
+	MStringMapW clues;
+	HRESULT hr = XgLookupDictForBoard(display.m_solution, dict, clues);
+	if (FAILED(hr))
 		return hr;
-	}
 
-	if (!XgDoNumbering(display.m_solution, display.m_vHorzInfo, display.m_vVertInfo)) {
-		word2clue.clear();
-		display.m_vHorzInfo.clear();
-		display.m_vVertInfo.clear();
+	std::vector<MPlaceInfo> horz, vert;
+	if (!XgDoNumbering(display.m_solution, horz, vert))
 		return E_FAIL;
-	}
 
+	word2clue = std::move(clues);
+	display.m_vHorzInfo = std::move(horz);
+	display.m_vVertInfo = std::move(vert);
+	display.m_board.ClearLetters();
 	display.m_bSolved = TRUE;
 	return S_OK;
 }

@@ -144,6 +144,19 @@ test('IME commits and pasted text fill successive cells only once', () => {
 	assert.equal(result.hidden, false);
 });
 
+test('a trailing IME input containing the full committed text does not feed twice', () => {
+	const { cells, document } = setup(['ア', 'イ', 'ウ'], undefined);
+	cells[0].focus();
+	cells[0].fire('compositionstart');
+	cells[0].value = 'あい';
+	cells[0].fire('compositionend', { data: 'あい' });
+	assert.deepEqual(cells.map(c => c.value), ['ア', 'イ', '']);
+	cells[0].value = 'あい';
+	cells[0].fire('input', { inputType: 'insertFromComposition' });
+	assert.deepEqual(cells.map(c => c.value), ['ア', 'イ', '']);
+	assert.equal(document.activeElement, cells[2]);
+});
+
 test('cancelled composition and marked-word input do not move focus', () => {
 	const { cells, markWord, document } = setup(['A', 'B'], 'AB');
 	cells[0].focus();

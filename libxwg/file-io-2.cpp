@@ -2156,7 +2156,8 @@ function watchInput(c) {
 		if (!e.isComposing) {
 			if (committedValue !== undefined &&
 				(e.inputType === 'insertCompositionText' || e.inputType === 'insertFromComposition') &&
-				c.value === committedValue) {
+				(c.value === committedValue.cell || normalize(c.value) === committedValue.text)) {
+				c.value = committedValue.cell;
 				committedValue = undefined;
 				return;
 			}
@@ -2169,9 +2170,10 @@ function watchInput(c) {
 	});
 	c.addEventListener('compositionend', e => {
 		update(c);
+		const committedText = c.value;
 		if (c !== markWord && !(e.data === '' && c.value === normalize(compositionValue || '')))
 			feed(c);
-		committedValue = c.value;
+		committedValue = { text: committedText, cell: c.value };
 		compositionValue = undefined;
 		updateResult();
 	});

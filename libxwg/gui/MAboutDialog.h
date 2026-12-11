@@ -129,7 +129,8 @@ protected:
 		}
 		DestroyMenu(hMenu);
 
-		if (id == ID_COPYURL)
-			XgSetClipboardUnicodeText(hwnd, XgLoadString(IDS_HOMEPAGE).c_str());
+		if (id == ID_COPYURL &&
+			!XgSetClipboardUnicodeText(hwnd, XgLoadString(IDS_HOMEPAGE).c_str()))
+			ErrorBoxDx(IDS_UNKNOWNERROR);
 	}
 };
