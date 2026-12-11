@@ -1000,7 +1000,10 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
-			if (XgParseClues(word2clue, text)) {
+			const BOOL hasClueData = text.find(L"≪") != text.npos;
+			if (hasClueData && !XgParseClues(word2clue, text))
+				return FALSE;
+			if (!word2clue.empty()) {
 				for (const auto& pair : word2clue) {
 					BOOL found = FALSE;
 					for (const auto& place : vHorzInfo) {
