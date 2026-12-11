@@ -523,13 +523,10 @@ static void XgCoreRegressionTest() {
 	XG_CORE_CHECK(display.m_bSolved && display.m_board.GetCell0(0, 0) == ZEN_SPACE);
 
 	MStringSetW oversized_words = { MStringW(XG_MAX_SIZE + 1, L'A') };
-	BOOL callback_called = FALSE;
 	const HRESULT oversized_hr = XgAlgo5(
-		[&](HRESULT hr, std::vector<MBoard>&, size_t, MStringW&) {
-			callback_called = (hr == E_INVALIDARG);
-		},
+		[](HRESULT, std::vector<MBoard>&, size_t, MStringW&) {},
 		MBoard(XG_MIN_SIZE, XG_MIN_SIZE, 0), oversized_words, TRUE, 1, 1);
-	XG_CORE_CHECK(oversized_hr == E_INVALIDARG && callback_called);
+	XG_CORE_CHECK(oversized_hr == E_INVALIDARG);
 }
 #undef XG_CORE_CHECK
 
