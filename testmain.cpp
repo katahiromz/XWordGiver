@@ -179,6 +179,10 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"[Cross]\nWidth=2junk\nHeight=2\nLine1=AA\nLine2=BB\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadCrpFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1\nNUMCRO-1\n"));
 	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
 	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
@@ -239,6 +243,12 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
 	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
 
+	MStringA malformedXwd(reinterpret_cast<const char *>(xwd.data()),
+		xwd.size() * sizeof(WCHAR));
+	malformedXwd.push_back('X');
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, malformedXwd));
+	XG_FILE_LOAD_CHECK(!XgLoadXwdFile(display, tempFile));
+
 #ifdef USE_JSON
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		u8"\xEF\xBB\xBF"
@@ -265,6 +275,9 @@ static void XgFileLoadRegressionTest() {
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("\xFF\xFE" "A", 3)));
 	MStringW malformedUtf16;
+	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile, MStringA("A\0B", 3)));
 	XG_FILE_LOAD_CHECK(!XgReadTextFileAll(tempFile, malformedUtf16, FALSE));
 
 	XG_FILE_LOAD_CHECK(DeleteFileW(tempFile));
