@@ -185,6 +185,17 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_mapNumCro1.empty() && display.m_mapNumCro2.empty());
 
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Header\n\n\nAA\nBB\n\n\nX\n\n\nMARK1. (99, 99): X\n"));
+	XG_FILE_LOAD_CHECK(XgLoadXDFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_vMarks.empty());
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAB: 1, 1: first\nCD: 1, 2: second\n"
+		"* Down words\nAX: 1, 1: conflict\nBD: 2, 1: fourth\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"Title: test\nWidth: 2\nHeight: 2\n* Across words\nABC: 1, 1: too long\n"));
 	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
 
@@ -219,6 +230,20 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
 
 #ifdef USE_JSON
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		u8"\xEF\xBB\xBF"
+		u8"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"■A\",\"BC\"],"
+		u8"\"is_solved\":false,\"has_mark\":true,\"marks\":[[1,1,\"■\"]],"
+		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
+		"\"is_solved\":false,\"has_mark\":true,"
+		"\"marks\":[[1,1,\"A\"],[1,1,\"A\"]],"
+		"\"has_hints\":false,\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
 	display.m_nViewMode = XG_VIEW_SKELETON;
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"..\",\"..\"],"

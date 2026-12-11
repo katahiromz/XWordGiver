@@ -150,7 +150,11 @@ BOOL XgLoadXDFile(MBoardDisplay& display, LPCWSTR filename) {
 				continue;
 			const INT x = _wtoi(&mark[i0 + 1]) - 1;
 			const INT y = _wtoi(&mark[i1 + 2]) - 1;
-			XgSetMark(vMarks, MBoardPos(x, y));
+			if (0 <= x && x < INT(rows[0].size()) &&
+				0 <= y && y < INT(rows.size()) && rows[y][x] != ZEN_BLACK)
+			{
+				XgSetMark(vMarks, MBoardPos(x, y));
+			}
 		}
 	}
 
@@ -524,10 +528,15 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 	MBoard board(width, height, display.m_board.Rules(), ZEN_BLACK);
 	for (auto& entry : entries) {
 		for (size_t i = 0; i < entry.word.size(); ++i) {
+			const INT x = entry.across ? INT(i) + entry.iColumn - 1 : entry.iColumn - 1;
+			const INT y = entry.across ? entry.iRow - 1 : INT(i) + entry.iRow - 1;
+			const WCHAR current = board.GetCell(x, y);
+			if (current != ZEN_BLACK && current != entry.word[i])
+				return FALSE;
 			if (entry.across) {
-				board.SetCell(INT(i) + entry.iColumn - 1, entry.iRow - 1, entry.word[i]);
+				board.SetCell(x, y, entry.word[i]);
 			} else {
-				board.SetCell(entry.iColumn - 1, INT(i) + entry.iRow - 1, entry.word[i]);
+				board.SetCell(x, y, entry.word[i]);
 			}
 		}
 	}
@@ -1011,15 +1020,24 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 		}
 
 		std::vector<MBoardPos> vMarks;
+		std::unordered_set<MBoardPos> markedPositions;
 		if (has_mark) {
 			auto& marks = j0["marks"];
 			for (auto& mark : marks) {
+				if (!mark.is_array() || mark.size() < 2) {
+					throw 6;
+				}
 				INT i = INT(mark[0]) - 1;
 				INT j = INT(mark[1]) - 1;
 				if (i < 0 || row_count <= i) {
 					throw 6;
 				}
 				if (j < 0 || column_count <= j) {
+					throw 6;
+				}
+				if (board.GetCell(j, i) == ZEN_BLACK ||
+					!markedPositions.emplace(j, i).second)
+				{
 					throw 6;
 				}
 				vMarks.emplace_back(j, i);

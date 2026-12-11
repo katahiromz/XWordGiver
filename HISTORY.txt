@@ -450,6 +450,8 @@
     - Fixed invalid board dimensions when loading CRP/CRX files.
     - Fixed handling of malformed mark and number-crossword entries in XD files.
     - Defaulted the view mode to normal when it is missing from an XWJ file.
+    - Ignored out-of-board marks in XD files and rejected invalid XWJ double-frame cells.
+    - Rejected EclipseCrossword entries that conflict at crossing cells.
     - Preserved colons in EclipseCrossword clues and rejected entries outside the board.
     - Corrected XWD double-frame coordinates and ignored out-of-bounds marks.
 
@@ -1218,5 +1220,7 @@
     - CRP/CRXファイル読込時の盤面サイズの検証を修正。
     - XDファイルの不正な二重マス・ナンクロ情報の処理を修正。
     - XWJファイルにビューモードがない場合は通常ビューを既定にした。
+    - XDファイルの盤面外二重マスを無視し、XWJの黒マス・重複二重マス指定を拒否。
+    - EclipseCrosswordで交差する単語の文字が不一致の場合は読込を拒否。
     - EclipseCrosswordのヒント内のコロンを保持し、盤面外の単語を拒否。
     - XWDファイルの二重マス座標を修正し、盤面外のマークを無視。
