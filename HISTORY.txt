@@ -440,6 +440,7 @@
 - 20XX-YY-ZZ ver.5.4.6
     - Added "Copy candidates" button to "Marking" dialog.
     - Added settings for providing information to "AI Helper" dialog.
+    - AI Helper now allows for the creation of double-frame word tailored to specific season or theme.
 
 # 開発履歴 (Japanese)
 
@@ -1196,3 +1197,4 @@
 - 20XX-YY-ZZ ver.5.4.6
     - 「二重マス単語の候補と配置」ダイアログに「候補一覧をコピー」ボタンを追加。
     - 「AIヘルパー」ダイアログに情報提供の設定を追加。
+    - AIヘルパーで季節やテーマに沿った二重マス単語の設定が可能に。

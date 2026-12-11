@@ -2731,6 +2731,28 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 	return TRUE;
 }
 
+// 二重マス単語を設定する。
+BOOL MMainWnd::SetMarkWordByAI(const MStringW& word) {
+	auto str = word;
+	XgStrTrim(str);
+	str = XgNormalizeString(str);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_MARKS, 0);
+	if (str.empty()) {
+		m_vMarks.clear();
+	} else {
+		std::vector<MMarkLayout> layouts;
+		if (!XgGenerateMarkLayouts(m_display, str, layouts)) {
+			SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_MARKS, MAKELPARAM(TRUE, TRUE)); // Reject
+			return FALSE;
+		}
+		m_vMarks = std::move(layouts[0]);
+	}
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_MARKS, 0);
+	InvalidateImage();
+	UpdateTitleBarText();
+	return TRUE;
+}
+
 // 生成AIで生成する。
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringListW strs;
@@ -2771,21 +2793,7 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 		break;
 	case 5: // 二重マス単語を設定する。
 		if (strs.size() == 1) {
-			auto str = strs[0];
-			XgStrTrim(str);
-			str = XgNormalizeString(str);
-			if (str.empty()) {
-				m_vMarks.clear();
-			} else {
-				std::vector<MMarkLayout> layouts;
-				if (!XgGenerateMarkLayouts(m_display, str, layouts))
-					return FALSE;
-				m_vMarks = std::move(layouts[0]);
-			}
-			SendMessageW(xg_hMainWnd, XGWM_MARKSUPDATE, 0, 0);
-			InvalidateImage();
-			UpdateTitleBarText();
-			return TRUE;
+			return SetMarkWordByAI(strs[0]);
 		}
 		break;
 	}

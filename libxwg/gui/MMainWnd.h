@@ -275,6 +275,7 @@ public:
 	MStringW __fastcall GetHintWord(INT number, BOOL bDown);
 	BOOL SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text);
 	BOOL GenerateByAI(INT nNumber, const MStringW& text);
+	BOOL SetMarkWordByAI(const MStringW& word);
 
 	//////////////////
 	// Message handlers

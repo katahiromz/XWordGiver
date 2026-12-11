@@ -1029,8 +1029,6 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"システムはあなたのコマンド出力「[[Rp:XXX]]」でRpを「XXX」に書き換えます(pは任意の自然数、XXXは新しい行文字列)。"
 				L"システムはあなたのコマンド出力「[[Cq:YYY]]」でCqを「YYY」に書き換えます(qは任意の自然数、YYYは新しい列文字列)。"
 				L"あなたは盤面のサイズを変更することはできません。"
-				L"システムはあなたのコマンド出力「[[Wn:XXX]]」で二重マス単語を「XXX」に書き換えます(nは1、XXXは任意のテキスト)。"
-				L"二重マス単語は盤面にない文字を使えません。"
 
 				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
 				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
@@ -1038,7 +1036,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"盤面を補完することを「解を求める」とも言います。"
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
-				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語)。"
+				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
@@ -1093,8 +1091,6 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"The system will rewrite Rp to \"XXX\" when your command output is \"[[Rp:XXX]]\" (p is any natural number, XXX is the new row string). "
 				L"The system will rewrite Cq to \"YYY\" when your command output is \"[[Cq:YYY]]\" (q is any natural number, YYY is the new column string). "
 				L"You cannot change the size of the board. "
-				L"The system replaces the double-frame word with \"XXX\" based on your command output \"[[Wn:XXX]]\" (n is 1, XXX is any text). "
-				L"You cannot use letters that are not already on the board, for the double-frame word. "
 
 				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
@@ -1102,7 +1098,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Completing the grid is also referred to as 'finding the solution'. "
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
-				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any double-frame word). "
+				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "
@@ -1365,7 +1361,7 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 		// 先頭が A ならヨコのカギ、D ならタテのカギ。先頭が R なら行、C なら列。
 		WCHAR chType = key[0];
 		BOOL bDown = FALSE, bRow = FALSE, bSetBoard = FALSE;
-		BOOL bDoubleFrameWord = FALSE, bGenerate = FALSE;
+		BOOL bGenerate = FALSE;
 		if (chType == L'A' || chType == L'a' || chType == L'Ａ' || chType == L'ａ') {
 			bDown = FALSE;
 			bSetBoard = FALSE;
@@ -1378,8 +1374,6 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 		} else if (chType == L'C' || chType == L'c' || chType == L'Ｃ' || chType == L'ｃ') {
 			bRow = FALSE;
 			bSetBoard = TRUE;
-		} else if (chType == L'W' || chType == L'w' || chType == L'Ｗ' || chType == L'ｗ') {
-			bDoubleFrameWord = TRUE;
 		} else if (chType == L'G' || chType == L'g' || chType == L'Ｇ' || chType == L'ｇ') {
 			bGenerate = TRUE;
 		} else {
@@ -1415,16 +1409,6 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 			// 盤面の行または列を書き換える。
 			if (m_hMainWnd.SetBoardRowOrColumn(bRow, nNumber, text))
 				bChanged = true;
-			continue;
-		}
-
-		if (bDoubleFrameWord) { // 二重マス単語
-			if (nNumber == 1) {
-				MStringW word = XgNormalizeString(text);
-				if (XgSetMarkedWord(m_display, word)) {
-					bChanged = true;
-				}
-			}
 			continue;
 		}
 
