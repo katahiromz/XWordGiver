@@ -447,6 +447,7 @@
 - 20XX-YY-ZZ ver.5.4.8
     - Added "Your orders" label to "AI Helper Console".
     - In addition, minor improvements were made to the "AI Helper Console".
+    - Displayed an error when PAT.txt cannot be loaded.
     - Fixed invalid board dimensions when loading CRP/CRX files.
     - Fixed handling of malformed mark and number-crossword entries in XD files.
     - Defaulted the view mode to normal when it is missing from an XWJ file.
@@ -1246,6 +1247,7 @@
 - 20XX-YY-ZZ ver.5.4.8
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
     - その他、「AI ヘルパー コンソール」に軽微な改良を行った。
+    - PAT.txtの読み込みに失敗したときにエラーを表示。
     - CRP/CRXファイル読込時の盤面サイズの検証を修正。
     - XDファイルの不正な二重マス・ナンクロ情報の処理を修正。
     - XWJファイルにビューモードがない場合は通常ビューを既定にした。

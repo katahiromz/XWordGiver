@@ -140,7 +140,7 @@ protected:
 		HRESULT hr = XgLoadPatFile(XgFindLocalFile(L"PAT.txt").c_str(), s_patterns,
 			                       m_selected.Rules(), comments);
 		if (FAILED(hr)) {
-			// TODO: エラーメッセージ
+			ErrorBoxDx(IDS_CANTLOAD);
 			return FALSE;
 		}
 
