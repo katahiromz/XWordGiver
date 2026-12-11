@@ -591,6 +591,22 @@ BOOL XgLoadEcwFile(MBoardDisplay& display, LPCWSTR filename) {
 	if (board.IsFull()) {
 		// 番号付け。
 		if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
+			for (const auto& entry : entries) {
+				const auto& places = entry.across ? vHorzInfo : vVertInfo;
+				BOOL found = FALSE;
+				for (const auto& place : places) {
+					if (place.m_jCol == entry.iColumn - 1 &&
+						place.m_iRow == entry.iRow - 1 &&
+						place.m_word == entry.word)
+					{
+						found = TRUE;
+						break;
+					}
+				}
+				if (!found)
+					return FALSE;
+			}
+
 			// 単語からカギへの写像を構築する。
 			for (auto& entry : entries) {
 				word2clue[entry.word] = entry.clue;
@@ -1000,7 +1016,7 @@ static INT __fastcall XgParseRules(const MStringW& str)
 	return nRules;
 }
 
-static auto XgWideFromJson = [](json& j) -> MStringW {
+static auto XgWideFromJson = [](const json& j) -> MStringW {
 	return WideFromUtf8(j.get<std::string>().c_str());
 };
 
@@ -1095,6 +1111,14 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 			}
 		}
 
+		std::vector<MPlaceInfo> vHorzInfo, vVertInfo;
+		BOOL isNumbered = FALSE;
+		if (is_solved) {
+			if (!board.IsFull())
+				throw 8;
+			isNumbered = XgDoNumbering(board, vHorzInfo, vVertInfo);
+		}
+
 		std::vector<MBoardPos> vMarks;
 		std::unordered_set<MBoardPos> markedPositions;
 		if (has_mark) {
@@ -1123,37 +1147,48 @@ BOOL XgLoadXwjFile(MBoardDisplay& display, LPCWSTR filename) {
 			auto hints = j0["hints"];
 			auto v = hints["v"];
 			auto h = hints["h"];
-			for (size_t i = 0; i < v.size(); ++i) {
-				auto data = v[i];
-				int number = INT(data[0]);
-				if (number <= 0) {
+			auto readHints = [&](const json& entries, const std::vector<MPlaceInfo>& places) {
+				if (!entries.is_array())
 					throw 7;
+				for (const auto& data : entries) {
+					if (!data.is_array() || data.size() != 3 ||
+						!data[0].is_number_integer())
+					{
+						throw 7;
+					}
+					int number = data[0].get<int>();
+					if (number <= 0)
+						throw 7;
+					auto word = XgWideFromJson(data[1]);
+					auto hint = XgWideFromJson(data[2]);
+					if (is_solved) {
+						if (!isNumbered)
+							throw 7;
+						BOOL found = FALSE;
+						for (const auto& place : places) {
+							if (place.m_number == number && place.m_word == word) {
+								found = TRUE;
+								break;
+							}
+						}
+						if (!found || !word2clue.emplace(word, hint).second)
+							throw 7;
+					} else {
+						word2clue[word] = hint;
+					}
 				}
-				auto word = XgWideFromJson(data[1]);
-				auto hint = XgWideFromJson(data[2]);
-				word2clue[word] = hint;
-			}
-			for (size_t i = 0; i < h.size(); ++i) {
-				auto data = h[i];
-				int number = INT(data[0]);
-				if (number <= 0) {
-					throw 7;
-				}
-				auto word = XgWideFromJson(data[1]);
-				auto hint = XgWideFromJson(data[2]);
-				word2clue[word] = hint;
-			}
+			};
+			readHints(v, vVertInfo);
+			readHints(h, vHorzInfo);
 		}
 
 		auto header = XgWideFromJson(j0["header"]);
 		auto notes = XgWideFromJson(j0["notes"]);
-		std::vector<MPlaceInfo> vHorzInfo, vVertInfo;
 
 		if (success) {
 			display.m_bSolved = FALSE;
 			if (is_solved) {
-				// 番号付け。
-				if (XgDoNumbering(board, vHorzInfo, vVertInfo)) {
+				if (isNumbered) {
 					display.m_bSolved = !word2clue.empty();
 				}
 			}

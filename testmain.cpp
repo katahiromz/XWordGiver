@@ -245,6 +245,13 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_bSolved);
 	XG_FILE_LOAD_CHECK(display.m_word2clue[L"\uff21\uff22"] == L"clue: with colon");
 
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"Title: test\nWidth: 2\nHeight: 2\n"
+		"* Across words\nAB: 1, 1: first\nCD: 1, 2: second\n"
+		"C: 1, 2: not a crossword entry\n"
+		"* Down words\nAC: 1, 1: third\nBD: 2, 1: fourth\n"));
+	XG_FILE_LOAD_CHECK(!XgLoadEcwFile(display, tempFile));
+
 	MBoard xwdBoard(2, 2, 0);
 	xwdBoard.SetCell(0, 0, L'A');
 	xwdBoard.SetCell(1, 0, L'B');
@@ -313,6 +320,28 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
 		"{\"row_count\":2,\"column_count\":2.5,\"cell_data\":[\"..\",\"..\"],"
 		"\"is_solved\":false,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
+		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":true,"
+		"\"hints\":{\"v\":[[1,\"AC\",\"first down\"],[2,\"BD\",\"second down\"]],"
+		"\"h\":[[1,\"AB\",\"first across\"],[3,\"CD\",\"second across\"]]},"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(XgLoadXwjFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved && display.m_word2clue.size() == 4);
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"A\\u3000\",\"\\u3000\\u3000\"],"
+		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":false,"
+		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
+	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
+
+	XG_FILE_LOAD_CHECK(XgWriteFileAll(tempFile,
+		"{\"row_count\":2,\"column_count\":2,\"cell_data\":[\"AB\",\"CD\"],"
+		"\"is_solved\":true,\"has_mark\":false,\"has_hints\":true,"
+		"\"hints\":{\"v\":[[1,\"ZZ\",\"not on board\"]],\"h\":[]},"
 		"\"policy\":0,\"header\":\"\",\"notes\":\"\"}"));
 	XG_FILE_LOAD_CHECK(!XgLoadXwjFile(display, tempFile));
 
