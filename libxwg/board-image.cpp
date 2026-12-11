@@ -1114,7 +1114,7 @@ HGLOBAL __fastcall XgDIBFromBoard(MBoardDisplay& display) {
 		DeleteObject(hbm);
 		return nullptr;
 	}
-	if (data.size() > std::numeric_limits<DWORD>::max()) {
+	if (data.size() > (std::numeric_limits<DWORD>::max)()) {
 		DeleteObject(hbm);
 		return nullptr;
 	}
