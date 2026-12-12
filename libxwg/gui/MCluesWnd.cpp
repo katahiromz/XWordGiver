@@ -43,8 +43,8 @@ BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 
 	if (m_bDocked)
 		::PostMessageW(hwndOwner, WM_SIZE, 0, 0);
-	else
-		ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
+
+	ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
 	UpdateWindow(m_hwnd);
 	return TRUE;
 }
@@ -1029,7 +1029,7 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			::MapWindowPoints(m_hwndOwner, nullptr, ptClient, 2);
 			const INT xCenter = (rcWnd.left + rcWnd.right) / 2;
 			const INT yCenter = (rcWnd.top + rcWnd.bottom) / 2;
-			const INT dockZoneWidth = (ptClient[1].x - ptClient[0].x) / 4;
+			const INT dockZoneWidth = m_nDockWidth;
 			const BOOL insideDockHeight =
 				yCenter >= ptClient[0].y && yCenter <= ptClient[1].y;
 			if (insideDockHeight && xCenter >= ptClient[0].x &&

@@ -36,13 +36,13 @@ public:
 	// ヒントウィンドウの位置とサイズ。
 	INT m_nWindowX = CW_USEDEFAULT;
     INT m_nWindowY = CW_USEDEFAULT;
-	INT m_nWindowCX = 420;
-    INT m_nWindowCY = 250;
+	INT m_nWindowCX = 220;
+	INT m_nWindowCY = 450;
 	BOOL m_bDocked = TRUE;
 	BOOL m_bDockLeft = FALSE;
 	BOOL m_bTitleDrag = FALSE;
 	BOOL m_bDockWidthDrag = FALSE;
-	INT m_nDockWidth = 360;
+	INT m_nDockWidth = 210;
 	HWND m_hwndOwner = nullptr;
 	HWND m_hwndDockFloatButton = nullptr;
 	HWND m_hwndDockCloseButton = nullptr;

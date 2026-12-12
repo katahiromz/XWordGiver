@@ -1010,11 +1010,11 @@ void MMainWnd::ResetSettings() {
 	m_nWindowCY = CW_USEDEFAULT;
 	m_hCluesWnd.m_nWindowX = CW_USEDEFAULT;
 	m_hCluesWnd.m_nWindowY = CW_USEDEFAULT;
-	m_hCluesWnd.m_nWindowCX = 420;
-	m_hCluesWnd.m_nWindowCY = 250;
+	m_hCluesWnd.m_nWindowCX = 220;
+	m_hCluesWnd.m_nWindowCY = 450;
 	m_hCluesWnd.m_bDocked = TRUE;
 	m_hCluesWnd.m_bDockLeft = FALSE;
-	m_hCluesWnd.m_nDockWidth = 360;
+	m_hCluesWnd.m_nDockWidth = 210;
 	m_hMarksDlg.m_nWindowX = CW_USEDEFAULT;
 	m_hMarksDlg.m_nWindowY = CW_USEDEFAULT;
 	m_ai_helper.m_nX = CW_USEDEFAULT;
