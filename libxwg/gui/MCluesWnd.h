@@ -38,6 +38,14 @@ public:
     INT m_nWindowY = CW_USEDEFAULT;
 	INT m_nWindowCX = 420;
     INT m_nWindowCY = 250;
+	BOOL m_bDocked = TRUE;
+	BOOL m_bDockLeft = FALSE;
+	BOOL m_bTitleDrag = FALSE;
+	BOOL m_bDockWidthDrag = FALSE;
+	INT m_nDockWidth = 360;
+	HWND m_hwndOwner = nullptr;
+	HWND m_hwndDockFloatButton = nullptr;
+	HWND m_hwndDockCloseButton = nullptr;
 
 	// ハイライト。
 	HWND m_hwndHighlightVertEdit = nullptr; // m_ahwndVertEdits内部を指す。所有権はない。
@@ -63,6 +71,7 @@ public:
 	LPCTSTR GetWndClassNameDx() const override { return TEXT("MCluesWnd"); }
 
 	BOOL CreateDx(HWND hwndOwner);
+	BOOL SetDocked(BOOL bDocked);
 
 	// ハイライトを更新する。
 	void SetHighlight(INT nHorz, INT nVert) noexcept;
@@ -89,6 +98,10 @@ protected:
 	void DestroyControls();
 	void DestroyCtrl(HWND& hwndCtrl);
 	void DestroyArray(std::vector<HWND>& ahwndCtrls);
+	BOOL CreateDockControls(HWND hwnd);
+	void DestroyDockControls();
+	void PaintDockHeader(HWND hwnd);
+	void ResizeDockedPane(HWND hwnd, LPARAM lParam);
     void AdjustPosInfo();
 	void LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
 	void LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
