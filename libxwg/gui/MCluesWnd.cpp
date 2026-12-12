@@ -10,6 +10,36 @@ static constexpr INT XG_CLUES_DOCK_HEADER_HEIGHT = 28;
 static constexpr INT XG_CLUES_DOCK_FLOAT_ID = 6001;
 static constexpr INT XG_CLUES_DOCK_CLOSE_ID = 6002;
 static constexpr LPCWSTR XG_CLUES_DOCK_PREVIEW_CLASS = L"XgCluesDockPreview";
+// システムメニューのドッキング用コマンド(下位4ビットは0、0xF000未満)。
+static constexpr UINT XG_CLUES_SC_DOCK_LEFT = 0x0F10;
+static constexpr UINT XG_CLUES_SC_DOCK_RIGHT = 0x0F20;
+
+// ヘッダーのボタン・メニューの文字列。
+enum XG_DOCK_TEXT {
+	XG_DOCK_TEXT_RESTORE, XG_DOCK_TEXT_CLOSE,
+	XG_DOCK_TEXT_RESTORE_MENU, XG_DOCK_TEXT_CLOSE_MENU,
+	XG_DOCK_TEXT_DOCK_LEFT, XG_DOCK_TEXT_DOCK_RIGHT,
+};
+static LPCWSTR XgDockText(XG_DOCK_TEXT kind) {
+	const bool ja = XgIsUserJapanese();
+	switch (kind) {
+	case XG_DOCK_TEXT_RESTORE:      return ja ? L"ウィンドウに戻す" : L"Restore to window";
+	case XG_DOCK_TEXT_CLOSE:        return ja ? L"閉じる" : L"Close";
+	case XG_DOCK_TEXT_RESTORE_MENU: return ja ? L"ウィンドウに戻す(&W)" : L"Restore to &window";
+	case XG_DOCK_TEXT_CLOSE_MENU:   return ja ? L"閉じる(&C)" : L"&Close";
+	case XG_DOCK_TEXT_DOCK_LEFT:    return ja ? L"左にドッキング(&L)" : L"Dock to &left";
+	case XG_DOCK_TEXT_DOCK_RIGHT:   return ja ? L"右にドッキング(&R)" : L"Dock to &right";
+	}
+	return L"";
+}
+
+// 2色を比率(0〜100)で混ぜる。
+static COLORREF XgBlendColor(COLORREF c1, COLORREF c2, INT percent2) {
+	const INT p1 = 100 - percent2;
+	return RGB((GetRValue(c1) * p1 + GetRValue(c2) * percent2) / 100,
+	           (GetGValue(c1) * p1 + GetGValue(c2) * percent2) / 100,
+	           (GetBValue(c1) * p1 + GetBValue(c2) * percent2) / 100);
+}
 
 // cell   : 1マスの一辺のピクセル数
 // color1 : 左上・右下のマスの色
@@ -142,6 +172,8 @@ BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 
 	if (m_bDocked)
 		::PostMessageW(hwndOwner, WM_SIZE, 0, 0);
+	else
+		UpdateSystemMenu();
 
 	ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
 	UpdateWindow(m_hwnd);
@@ -153,10 +185,10 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 		return TRUE;
 
 	m_hwndDockFloatButton = ::CreateWindowExW(0, L"BUTTON", L"↗",
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
 		0, 0, 0, 0, hwnd, HMENU(XG_CLUES_DOCK_FLOAT_ID), xg_hInstance, nullptr);
 	m_hwndDockCloseButton = ::CreateWindowExW(0, L"BUTTON", L"×",
-		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
 		0, 0, 0, 0, hwnd, HMENU(XG_CLUES_DOCK_CLOSE_ID), xg_hInstance, nullptr);
 	m_hwndDockSplitter = ::CreateWindowExW(0, L"STATIC", nullptr,
 		WS_CHILD | WS_VISIBLE | SS_WHITERECT | SS_NOTIFY,
@@ -170,6 +202,8 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 	// ボタンでもTab/Shift+Tab/F6を処理できるようにする。
 	::SetWindowSubclass(m_hwndDockFloatButton, DockButtonProc, 2, DWORD_PTR(this));
 	::SetWindowSubclass(m_hwndDockCloseButton, DockButtonProc, 2, DWORD_PTR(this));
+
+	CreateDockTooltip(hwnd);
 
 	HFONT hFont = HFONT(::GetStockObject(DEFAULT_GUI_FONT));
 	::SendMessageW(m_hwndDockFloatButton, WM_SETFONT, WPARAM(hFont), TRUE);
@@ -254,14 +288,185 @@ LRESULT CALLBACK MCluesWnd::DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 			return 0;
 		}
 		break;
+	case WM_MOUSEMOVE:
+		// マウスが乗ったボタンを記録し、離れたら通知を受け取る。
+		if (self->m_hwndDockHot != hwnd) {
+			self->m_hwndDockHot = hwnd;
+			TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+			::TrackMouseEvent(&tme);
+			::InvalidateRect(hwnd, nullptr, FALSE);
+		}
+		break;
+	case WM_MOUSELEAVE:
+		if (self->m_hwndDockHot == hwnd) {
+			self->m_hwndDockHot = nullptr;
+			::InvalidateRect(hwnd, nullptr, FALSE);
+		}
+		break;
 	case WM_NCDESTROY:
+		if (self->m_hwndDockHot == hwnd)
+			self->m_hwndDockHot = nullptr;
 		::RemoveWindowSubclass(hwnd, DockButtonProc, id);
+		break;
+	}
+	// ツールチップにマウス イベントを中継する。
+	switch (uMsg) {
+	case WM_MOUSEMOVE:
+	case WM_LBUTTONDOWN:
+	case WM_LBUTTONUP:
+	case WM_RBUTTONDOWN:
+	case WM_RBUTTONUP:
+		if (self->m_hwndDockTooltip) {
+			MSG msg = { hwnd, uMsg, wParam, lParam };
+			::SendMessageW(self->m_hwndDockTooltip, TTM_RELAYEVENT, 0, LPARAM(&msg));
+		}
 		break;
 	}
 	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
 }
 
+// ヘッダーのボタンのツールチップを作成する。
+BOOL MCluesWnd::CreateDockTooltip(HWND hwnd) {
+	if (m_hwndDockTooltip)
+		return TRUE;
+	m_hwndDockTooltip = ::CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+		WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+		CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+		hwnd, nullptr, xg_hInstance, nullptr);
+	if (!m_hwndDockTooltip)
+		return FALSE;
+
+	m_strDockFloatTip = XgDockText(XG_DOCK_TEXT_RESTORE);
+	m_strDockCloseTip = XgDockText(XG_DOCK_TEXT_CLOSE);
+
+	auto addTool = [&](HWND hwndBtn, MStringW& text) {
+		TOOLINFOW ti = { sizeof(ti) };
+		ti.uFlags = TTF_IDISHWND; // マウス イベントはDockButtonProcから中継する。
+		ti.hwnd = hwnd;
+		ti.uId = UINT_PTR(hwndBtn);
+		ti.lpszText = const_cast<LPWSTR>(text.c_str());
+		::SendMessageW(m_hwndDockTooltip, TTM_ADDTOOLW, 0, LPARAM(&ti));
+	};
+	addTool(m_hwndDockFloatButton, m_strDockFloatTip);
+	addTool(m_hwndDockCloseButton, m_strDockCloseTip);
+	return TRUE;
+}
+
+// ヘッダーのボタンをオーナー描画する。
+// 閉じる: ホバーで赤、フロート(ウィンドウに戻す): ホバーで弱いハイライト。
+void MCluesWnd::DrawDockButton(const DRAWITEMSTRUCT* pdis) {
+	const BOOL bClose = (pdis->CtlID == UINT(XG_CLUES_DOCK_CLOSE_ID));
+	const BOOL bHot = (m_hwndDockHot == pdis->hwndItem);
+	const BOOL bPressed = !!(pdis->itemState & ODS_SELECTED);
+	HDC hdc = pdis->hDC;
+	RECT rc = pdis->rcItem;
+
+	// 色を決める。通常時はヘッダーと同じ色(平らなボタン)。
+	const COLORREF face = ::GetSysColor(COLOR_BTNFACE);
+	COLORREF bg = face, fg = ::GetSysColor(COLOR_BTNTEXT);
+	if (bClose) {
+		if (bPressed) {
+			bg = RGB(241, 112, 122);
+			fg = RGB(255, 255, 255);
+		} else if (bHot) {
+			bg = RGB(232, 17, 35);
+			fg = RGB(255, 255, 255);
+		}
+	} else {
+		const COLORREF hilite = ::GetSysColor(COLOR_HIGHLIGHT);
+		if (bPressed)
+			bg = XgBlendColor(face, hilite, 40);
+		else if (bHot)
+			bg = XgBlendColor(face, hilite, 18);
+	}
+
+	HBRUSH hbr = ::CreateSolidBrush(bg);
+	::FillRect(hdc, &rc, hbr);
+	::DeleteObject(hbr);
+
+	// アイコン: Marlettフォント('r'=閉じる、'2'=元に戻す)。無ければDrawFrameControl。
+	LOGFONTW lf = {};
+	lf.lfHeight = -(rc.bottom - rc.top) * 55 / 100;
+	lf.lfCharSet = SYMBOL_CHARSET;
+	lf.lfQuality = CLEARTYPE_QUALITY;
+	lstrcpyW(lf.lfFaceName, L"Marlett");
+	HFONT hFont = ::CreateFontIndirectW(&lf);
+	BOOL bDrawn = FALSE;
+	if (hFont) {
+		HGDIOBJ hOldFont = ::SelectObject(hdc, hFont);
+		WCHAR szFace[LF_FACESIZE] = L"";
+		::GetTextFaceW(hdc, _countof(szFace), szFace);
+		if (lstrcmpiW(szFace, L"Marlett") == 0) {
+			::SetBkMode(hdc, TRANSPARENT);
+			::SetTextColor(hdc, fg);
+			const WCHAR ch = bClose ? L'r' : L'2';
+			::DrawTextW(hdc, &ch, 1, &rc,
+				DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+			bDrawn = TRUE;
+		}
+		::SelectObject(hdc, hOldFont);
+		::DeleteObject(hFont);
+	}
+	if (!bDrawn) {
+		RECT rcIcon = rc;
+		::InflateRect(&rcIcon, -4, -4);
+		::DrawFrameControl(hdc, &rcIcon, DFC_CAPTION,
+			(bClose ? DFCS_CAPTIONCLOSE : DFCS_CAPTIONRESTORE) | DFCS_FLAT);
+	}
+
+	// フォーカス表示(Tabで移動したとき)。
+	if ((pdis->itemState & ODS_FOCUS) && !(pdis->itemState & ODS_NOFOCUSRECT)) {
+		RECT rcFocus = pdis->rcItem;
+		::InflateRect(&rcFocus, -3, -3);
+		::DrawFocusRect(hdc, &rcFocus);
+	}
+}
+
+// ヘッダー/ヘッダーのボタンの右クリックメニュー。
+void MCluesWnd::ShowDockContextMenu(INT x, INT y) {
+	HMENU hMenu = ::CreatePopupMenu();
+	if (!hMenu)
+		return;
+	::AppendMenuW(hMenu, MF_STRING, XG_CLUES_DOCK_FLOAT_ID, XgDockText(XG_DOCK_TEXT_RESTORE_MENU));
+	::AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+	::AppendMenuW(hMenu, MF_STRING, XG_CLUES_DOCK_CLOSE_ID, XgDockText(XG_DOCK_TEXT_CLOSE_MENU));
+
+	const UINT nCmd = ::TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_RETURNCMD,
+		x, y, 0, m_hwnd, nullptr);
+	::DestroyMenu(hMenu);
+	::PostMessageW(m_hwnd, WM_NULL, 0, 0);
+	if (nCmd)
+		::PostMessageW(m_hwnd, WM_COMMAND, nCmd, 0);
+}
+
+// フローティング時のシステムメニューに、ドッキング用のコマンドを追加する。
+void MCluesWnd::UpdateSystemMenu() {
+	if (!m_hwnd || m_bDocked)
+		return;
+	HMENU hSysMenu = ::GetSystemMenu(m_hwnd, FALSE);
+	if (!hSysMenu)
+		return;
+
+	const UINT uEnable = (m_hwndOwner && ::IsWindow(m_hwndOwner)) ? MF_ENABLED : MF_GRAYED;
+	if (::GetMenuState(hSysMenu, XG_CLUES_SC_DOCK_LEFT, MF_BYCOMMAND) == UINT(-1)) {
+		// 「閉じる」の直前(区切り線の下)に挿入する。
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_STRING | uEnable,
+			XG_CLUES_SC_DOCK_LEFT, XgDockText(XG_DOCK_TEXT_DOCK_LEFT));
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_STRING | uEnable,
+			XG_CLUES_SC_DOCK_RIGHT, XgDockText(XG_DOCK_TEXT_DOCK_RIGHT));
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_SEPARATOR, 0, nullptr);
+	} else {
+		::EnableMenuItem(hSysMenu, XG_CLUES_SC_DOCK_LEFT, MF_BYCOMMAND | uEnable);
+		::EnableMenuItem(hSysMenu, XG_CLUES_SC_DOCK_RIGHT, MF_BYCOMMAND | uEnable);
+	}
+}
+
 void MCluesWnd::DestroyDockControls() {
+	if (m_hwndDockTooltip) {
+		::DestroyWindow(m_hwndDockTooltip);
+		m_hwndDockTooltip = nullptr;
+	}
+	m_hwndDockHot = nullptr;
 	if (m_hwndDockSplitter) {
 		::DestroyWindow(m_hwndDockSplitter);
 		m_hwndDockSplitter = nullptr;
@@ -336,6 +541,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		}
 		::SetWindowPos(m_hwnd, nullptr, m_nWindowX, m_nWindowY, m_nWindowCX, m_nWindowCY,
 			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+		UpdateSystemMenu();
 	}
 
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
@@ -1306,6 +1512,32 @@ void __fastcall MCluesWnd::OnMouseWheel(HWND hwnd, int xPos, int yPos, int zDelt
 
 // WM_CONTEXTMENU
 void MCluesWnd::OnContextMenu(HWND hwnd, HWND hwndContext, UINT xPos, UINT yPos) noexcept {
+	// タイトルバーなどの非クライアント領域の右クリックは、既定の処理(システムメニュー)に任せる。
+	if (hwndContext == hwnd && INT(xPos) != -1) {
+		const LRESULT hit = ::SendMessageW(hwnd, WM_NCHITTEST, 0,
+			MAKELPARAM(INT(xPos) & 0xFFFF, INT(yPos) & 0xFFFF));
+		if (hit != HTCLIENT) {
+			::DefWindowProcW(hwnd, WM_CONTEXTMENU, WPARAM(hwnd),
+				MAKELPARAM(INT(xPos) & 0xFFFF, INT(yPos) & 0xFFFF));
+			return;
+		}
+	}
+
+	// ヘッダーのボタン上では「ウィンドウに戻す」「閉じる」のメニューを出す。
+	if (m_bDocked && hwndContext &&
+		(hwndContext == m_hwndDockFloatButton || hwndContext == m_hwndDockCloseButton))
+	{
+		INT x = INT(xPos), y = INT(yPos);
+		if (x == -1 && y == -1) { // キーボードから。
+			RECT rcBtn;
+			::GetWindowRect(hwndContext, &rcBtn);
+			x = rcBtn.left;
+			y = rcBtn.bottom;
+		}
+		ShowDockContextMenu(x, y);
+		return;
+	}
+
 	WCHAR szClass[8];
 	szClass[0] = 0;
 	GetClassNameW(hwndContext, szClass, _countof(szClass));
@@ -1422,6 +1654,30 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	HANDLE_MSG(hWnd, WM_CTLCOLORSTATIC, OnCtlColor);
 	case XGWM_FOCUS_FIRST_CLUE:
 		return FocusClueEdge(wParam != 0, lParam != 0);
+	case WM_DRAWITEM:
+		if (wParam == XG_CLUES_DOCK_FLOAT_ID || wParam == XG_CLUES_DOCK_CLOSE_ID) {
+			DrawDockButton(reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
+			return TRUE;
+		}
+		break;
+	case WM_NCRBUTTONUP:
+		// ヘッダー(疑似タイトルバー)の右クリック。
+		if (m_bDocked && wParam == HTCAPTION) {
+			ShowDockContextMenu(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			return 0;
+		}
+		break;
+	case WM_SYSCOMMAND:
+		switch (wParam & 0xFFF0) {
+		case XG_CLUES_SC_DOCK_LEFT:
+		case XG_CLUES_SC_DOCK_RIGHT:
+			if (!m_bDocked && m_hwndOwner) {
+				m_bDockLeft = ((wParam & 0xFFF0) == XG_CLUES_SC_DOCK_LEFT);
+				SetDocked(TRUE);
+			}
+			return 0;
+		}
+		break;
 	case WM_PAINT:
 		if (m_bDocked) {
 			PaintDockHeader(hWnd);

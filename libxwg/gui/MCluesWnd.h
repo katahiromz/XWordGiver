@@ -61,6 +61,10 @@ public:
 	RECT m_rcDockPreview = {};
 	HWND m_hwndDockFloatButton = nullptr;
 	HWND m_hwndDockCloseButton = nullptr;
+	HWND m_hwndDockTooltip = nullptr;   // ヘッダーのボタンのツールチップ。所有権あり。
+	HWND m_hwndDockHot = nullptr;       // マウスが乗っているヘッダーのボタン。所有権はない。
+	MStringW m_strDockFloatTip;         // ツールチップの文字列(ツールチップが参照するので保持する)。
+	MStringW m_strDockCloseTip;
 
 	// ハイライト。
 	HWND m_hwndHighlightVertEdit = nullptr; // m_ahwndVertEdits内部を指す。所有権はない。
@@ -130,6 +134,14 @@ protected:
 	static LRESULT CALLBACK DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 		LPARAM lParam, UINT_PTR id, DWORD_PTR refData);
 	void DestroyDockControls();
+	// ヘッダーのボタンのツールチップを作成する。
+	BOOL CreateDockTooltip(HWND hwnd);
+	// ヘッダーのボタンをオーナー描画する。
+	void DrawDockButton(const DRAWITEMSTRUCT* pdis);
+	// ヘッダー/ヘッダーのボタンの右クリックメニュー(ウィンドウに戻す/閉じる)。
+	void ShowDockContextMenu(INT x, INT y);
+	// フローティング時のシステムメニューに、ドッキング用のコマンドを追加する。
+	void UpdateSystemMenu();
 	void PaintDockHeader(HWND hwnd);
 	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);
 	// フローティング時の幅から、ドッキング幅(許容範囲に収めたもの)を求める。
