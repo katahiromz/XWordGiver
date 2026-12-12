@@ -437,7 +437,13 @@ public:
 	}
 
 	void DoExportLooks(HWND hwnd, LPCWSTR filename) {
-		XgExportLooksFile(m_display, filename);
+		if (!XgExportLooksFile(m_display, filename)) {
+			MessageBoxW(hwnd,
+				XgIsUserJapanese() ? L"外観設定ファイルまたは画像を保存できませんでした。"
+				                  : L"Failed to save the appearance settings or an image.",
+				XgIsUserJapanese() ? L"保存エラー" : L"Save error",
+				MB_ICONWARNING | MB_OK);
+		}
 	}
 
 	void OnImportLooks(HWND hwnd) {

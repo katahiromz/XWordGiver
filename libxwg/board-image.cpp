@@ -1332,93 +1332,110 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 	StringCchCopyW(subdir, _countof(subdir), filename);
 	PathRemoveFileSpecW(subdir);
 
+	std::vector<MStringW> imageFilenames;
+	imageFilenames.reserve(display.m_images.size());
+	for (const auto& image : display.m_images) {
+		const auto title = PathFindFileNameW(image.m_filename.c_str());
+		MStringW destination = subdir;
+		destination += L"\\";
+		destination += title;
+		if (!XgWriteFileAll(destination.c_str(), image.m_binary))
+			return FALSE;
+
+		MStringW relative = L"$FILES\\";
+		relative += title;
+		imageFilenames.push_back(std::move(relative));
+	}
+
+	MStringW blackCellImage;
+	const BOOL hasBlackCellImage = display.m_strBlackCellImage.size() &&
+		display.m_strBlackCellImage != L"(None)" && display.m_strBlackCellImage != L"(なし)";
+	if (hasBlackCellImage) {
+		blackCellImage = L"$FILES\\";
+		blackCellImage += PathFindFileNameW(display.m_strBlackCellImage.c_str());
+	}
+
+	MStringW settings = L"\xFEFF[Looks]\r\n";
+	auto appendSetting = [&settings](LPCWSTR key, LPCWSTR value) {
+		settings += key;
+		settings += L"=";
+		settings += value;
+		settings += L"\r\n";
+	};
+
 	// 文字の大きさの設定。
-	WritePrivateProfileStringW(L"Looks", L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents), filename);
-	WritePrivateProfileStringW(L"Looks", L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents), filename);
+	appendSetting(L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents));
+	appendSetting(L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents));
 
 	// セルフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfCellLogFont, sizeof(display.m_lfCellLogFont));
-		WritePrivateProfileStringW(L"Looks", L"CellLogFont", str.c_str(), filename);
+		appendSetting(L"CellLogFont", str.c_str());
 	}
 	// 小さい文字のフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont, sizeof(display.m_lfSmallLogFont));
-		WritePrivateProfileStringW(L"Looks", L"SmallLogFont", str.c_str(), filename);
+		appendSetting(L"SmallLogFont", str.c_str());
 	}
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont2, sizeof(display.m_lfSmallLogFont2));
-		WritePrivateProfileStringW(L"Looks", L"SmallLogFont2", str.c_str(), filename);
-	}
-
-	// 画像ファイルを出力し、MBoardImage::m_filename を "$FILES\\..." 形式に変更する。
-	for (auto& image : display.m_images) {
-		auto title = PathFindFileNameW(image.m_filename.c_str());
-		auto resolved = XgResolveImageFile(image.m_filename, subdir);
-		if (lstrcmpiW(PathFindFileNameW(image.m_filename.c_str()), title) == 0) {
-			XgWriteFileAll(resolved.c_str(), image.m_binary);
-		}
-
-		MStringW str = L"$FILES\\";
-		str += title;
-		image.m_filename = std::move(str);
+		appendSetting(L"SmallLogFont2", str.c_str());
 	}
 
 	// もし黒マス画像が指定されていれば
-	if (display.m_strBlackCellImage.size() &&
-		display.m_strBlackCellImage != L"(None)" && display.m_strBlackCellImage != L"(なし)")
-	{
-		// すでに、画像ファイルは上記のコードで保存されているはず。
-		auto title = PathFindFileNameW(display.m_strBlackCellImage.c_str());
-
-		// "$FILES\\" 形式に変更。
-		MStringW str = L"$FILES\\";
-		str += title;
-		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", str.c_str(), filename);
-		display.m_strBlackCellImage = str;
+	if (hasBlackCellImage) {
+		appendSetting(L"BlackCellImage", blackCellImage.c_str());
 	}
 	else
 	{
-		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", L"", filename);
+		appendSetting(L"BlackCellImage", L"");
 	}
 
 	// スケルトンビューか？
 	const BOOL bSkeltonView = (display.m_nViewMode == XG_VIEW_SKELETON);
-	WritePrivateProfileStringW(L"Looks", L"SkeletonView", XgIntToStr(bSkeltonView), filename);
+	appendSetting(L"SkeletonView", XgIntToStr(bSkeltonView));
 
 	// 太枠をつけるか？
-	WritePrivateProfileStringW(L"Looks", L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame), filename);
+	appendSetting(L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame));
 
 	// 二重マスに枠をつけるか？
-	WritePrivateProfileStringW(L"Looks", L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell), filename);
+	appendSetting(L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell));
 
 	// 英小文字か？
-	WritePrivateProfileStringW(L"Looks", L"Lowercase", XgIntToStr(display.m_bLowercase), filename);
+	appendSetting(L"Lowercase", XgIntToStr(display.m_bLowercase));
 
 	// ひらがなか？
-	WritePrivateProfileStringW(L"Looks", L"Hiragana", XgIntToStr(display.m_bHiragana), filename);
+	appendSetting(L"Hiragana", XgIntToStr(display.m_bHiragana));
 
 	// 色を設定する。
-	WritePrivateProfileStringW(L"Looks", L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor), filename);
-	WritePrivateProfileStringW(L"Looks", L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor), filename);
-	WritePrivateProfileStringW(L"Looks", L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor), filename);
+	appendSetting(L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor));
+	appendSetting(L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor));
+	appendSetting(L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor));
 
 	// 線の幅（pt）を設定する。
 	{
 		WCHAR sz[64];
 		StringCchPrintfW(sz, _countof(sz), L"%.1f", display.m_nLineWidthInPt);
-		WritePrivateProfileStringW(L"Looks", L"LineWidthInPt", sz, filename);
+		appendSetting(L"LineWidthInPt", sz);
 	}
 
 	// 二重マス文字。
 	{
 		MStringW str = display.m_strDoubleFrameLetters;
 		str = XgBinToHex(str.c_str(), str.size() * sizeof(WCHAR));
-		WritePrivateProfileStringW(L"Looks", L"DoubleFrameLetters", str.c_str(), filename);
+		appendSetting(L"DoubleFrameLetters", str.c_str());
 	}
 
-	// フラッシュ！ すべてを完了させるための儀式。
-	return WritePrivateProfileStringW(nullptr, nullptr, nullptr, filename);
+	MStringA binary(settings.size() * sizeof(WCHAR), '\0');
+	memcpy(&binary[0], settings.data(), binary.size());
+	if (!XgWriteFileAll(filename, binary))
+		return FALSE;
+
+	for (size_t i = 0; i < display.m_images.size(); ++i)
+		display.m_images[i].m_filename = std::move(imageFilenames[i]);
+	if (hasBlackCellImage)
+		display.m_strBlackCellImage = std::move(blackCellImage);
+	return TRUE;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
