@@ -386,10 +386,17 @@ static void XgFileLoadRegressionTest() {
 	};
 	checkInvalidXwdMark(L"(2147483648, 1)A");
 	checkInvalidXwdMark(L"(1, 2147483648)A");
+	display.m_vMarks.emplace_back(display.m_solution.Columns(), 0);
+	MStringW invalidMarkWord = L"stale";
+	XG_FILE_LOAD_CHECK(!XgGetMarkWord(display, invalidMarkWord));
+	XG_FILE_LOAD_CHECK(invalidMarkWord.empty());
+	display.m_vMarks.pop_back();
 
 	MStringW duplicateClueXwd = boardText + L"\n≪" +
 		XgNormalizeString(L"AB") + L"≫first clue\n≪" +
 		XgNormalizeString(L"AB") + L"≫duplicate clue\n";
+	display.m_bSolved = TRUE;
+	const MBoard previousXwdBoard = display.m_board;
 	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 		FILE_ATTRIBUTE_NORMAL, nullptr);
 	XG_FILE_LOAD_CHECK(hFile != INVALID_HANDLE_VALUE);
@@ -398,6 +405,10 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(bytesWritten == DWORD(duplicateClueXwd.size() * sizeof(WCHAR)));
 	XG_FILE_LOAD_CHECK(CloseHandle(hFile));
 	XG_FILE_LOAD_CHECK(!XgLoadXwdFile(display, tempFile));
+	XG_FILE_LOAD_CHECK(display.m_bSolved);
+	XG_FILE_LOAD_CHECK(display.m_board == previousXwdBoard);
+	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
+	display.m_bSolved = FALSE;
 
 	MStringW invalidClueXwd = boardText + L"\n≪ZZ≫not on board\n";
 	hFile = CreateFileW(tempFile, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,

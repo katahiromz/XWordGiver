@@ -30,6 +30,7 @@ struct MUndoData_Board : MUndoData {
 	MBoard m_board;
 	MBoard m_solution;
 	MBoardPos m_caret_pos;
+	std::vector<MBoardPos> m_vMarks;
 
 	MUndoData_Board(MMainWnd& hMainWnd) noexcept : MUndoData(hMainWnd, XG_UNDO_BOARD)
 	{
@@ -39,11 +40,13 @@ struct MUndoData_Board : MUndoData {
 		m_board = m_hMainWnd.m_board;
 		m_solution = m_hMainWnd.m_solution;
 		m_caret_pos = m_hMainWnd.m_caret_pos;
+		m_vMarks = m_hMainWnd.m_vMarks;
 	}
 	void Apply() const override {
 		m_hMainWnd.m_board = m_board;
 		m_hMainWnd.m_solution = m_solution;
 		m_hMainWnd.m_caret_pos = m_caret_pos;
+		m_hMainWnd.m_vMarks = m_vMarks;
 		xg_nRules = m_board.Rules();
 	}
 };
