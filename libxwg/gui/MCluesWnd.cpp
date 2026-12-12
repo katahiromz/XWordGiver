@@ -65,10 +65,12 @@ static LRESULT CALLBACK XgDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam
 			HDC hdc = ::BeginPaint(hwnd, &ps);
 			RECT rc;
 			::GetClientRect(hwnd, &rc);
-			HBRUSH hCheckerBrush = CreateCheckerBrush(3, RGB(64, 64, 64), RGB(200, 200, 200));
+			// 市松模様の枠線を描く。
+			HBRUSH hCheckerBrush = CreateCheckerBrush(2, RGB(64, 64, 64), RGB(200, 200, 200));
 			::FillRect(hdc, &rc, hCheckerBrush);
 			::DeleteObject(hCheckerBrush);
-			::InflateRect(&rc, -10, -10);
+			::InflateRect(&rc, -5, -5);
+			// 黒はカラーキーにより透過となる。
 			::FillRect(hdc, &rc, GetStockBrush(BLACK_BRUSH));
 			::EndPaint(hwnd, &ps);
 			return 0;
