@@ -11,7 +11,7 @@ function element(value = '', answer = '') {
 	const listeners = {};
 	const classes = new Set();
 	return {
-		value, dataset: { answer }, hidden: true,
+		value, dataset: { answer }, hidden: true, textContent: '',
 		classList: {
 			toggle(name, enabled) {
 				if (enabled) classes.add(name);
@@ -30,6 +30,7 @@ function setup(answers, markAnswer, positions = answers.map((_, x) => [x, 0])) {
 	const result = element();
 	const check = element();
 	const document = {
+		documentElement: { lang: 'en' },
 		activeElement: null,
 		querySelectorAll: () => cells,
 		getElementById: id => ({ 'mark-word': markWord, 'check-result': result, check })[id],
@@ -37,7 +38,10 @@ function setup(answers, markAnswer, positions = answers.map((_, x) => [x, 0])) {
 	cells.forEach((cell, i) => {
 		cell.parentElement = element();
 		[cell.dataset.x, cell.dataset.y] = positions[i];
-		cell.focus = () => { document.activeElement = cell; };
+		cell.focus = () => {
+			document.activeElement = cell;
+			cell.fire('focus');
+		};
 		cell.select = () => { cell.selected = true; };
 	});
 	vm.runInNewContext(script, { document });
@@ -49,7 +53,8 @@ test('checking requires both the grid and the marked word, and follows edits', (
 	cells[0].value = 'あ';
 	cells[1].value = 'ｲ';
 	check.fire('click');
-	assert.equal(result.hidden, true);
+	assert.equal(result.hidden, false);
+	assert.equal(result.textContent, 'Not solved yet. Check the highlighted cells and try again.');
 	assert.equal(markWord.classList.contains('wrong'), true);
 	assert.equal(cells[0].value, 'ア');
 	assert.equal(cells[1].value, 'イ');
@@ -61,12 +66,13 @@ test('checking requires both the grid and the marked word, and follows edits', (
 
 	cells[0].value = '';
 	cells[0].fire('input');
-	assert.equal(result.hidden, true);
+	assert.equal(result.hidden, false);
 	assert.equal(cells[0].classList.contains('wrong'), true);
 	assert.equal(cells[0].parentElement.classList.contains('wrong'), true);
 	cells[0].value = 'ア';
 	cells[0].fire('compositionend');
 	assert.equal(result.hidden, false);
+	assert.equal(result.textContent, 'Congratulations!');
 	assert.equal(cells[0].parentElement.classList.contains('wrong'), false);
 });
 
@@ -81,7 +87,7 @@ test('a puzzle without a marked word checks only its cells', () => {
 	cells[0].fire('input', { isComposing: true });
 	assert.equal(result.hidden, false);
 	cells[0].fire('compositionend');
-	assert.equal(result.hidden, true);
+	assert.equal(result.hidden, false);
 });
 
 test('an empty grid is not reported as solved', () => {
@@ -107,6 +113,26 @@ test('input advances across cells, skipping blocks and wrapping', () => {
 	cells[0].value = '';
 	cells[0].fire('input', { inputType: 'deleteContentBackward' });
 	assert.equal(document.activeElement, cells[0]);
+});
+
+test('tab navigation has one stop in the grid and focus selects the cell value', () => {
+	const { cells } = setup(['A', 'B', 'C'], undefined);
+	assert.deepEqual(cells.map(cell => cell.tabIndex), [0, -1, -1]);
+	cells[1].value = 'B';
+	cells[1].focus();
+	assert.deepEqual(cells.map(cell => cell.tabIndex), [-1, 0, -1]);
+	assert.equal(cells[1].selected, true);
+});
+
+test('Japanese answer-check feedback follows the document language', () => {
+	const { cells, result, check, document } = setup(['ア'], undefined);
+	document.documentElement.lang = 'ja';
+	check.fire('click');
+	assert.equal(result.hidden, false);
+	assert.equal(result.textContent, 'まだ正解していません。色の付いたマスを確認してください。');
+	cells[0].value = 'ア';
+	cells[0].fire('input');
+	assert.equal(result.textContent, '正解です！');
 });
 
 test('arrow keys select the feed direction without interfering with IME', () => {
