@@ -441,10 +441,10 @@
     - Added "Copy candidates" button to "Marking" dialog.
     - Added settings for providing information to "AI Helper" dialog.
     - AI Helper now allows for the creation of double-frame word tailored to specific season or theme.
-- 2026-10-11 ver.5.4.7
+- 2026-12-11 ver.5.4.7
     - Adjusted the print layout for large boards.
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
-- 20XX-YY-ZZ ver.5.4.8
+- 2026-12-12 ver.5.4.8
     - Updated scroll information when a file is loaded.
     - Added "Your orders" label to "AI Helper Console".
     - In addition, minor improvements were made to the "AI Helper Console".
@@ -1266,7 +1266,7 @@
 - 2026-12-11 ver.5.4.7
     - 大きな盤面において、印刷レイアウトを修正。
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
-- 20XX-YY-ZZ ver.5.4.8
+- 2026-12-12 ver.5.4.8
     - ファイル読込時にスクロール情報を更新するように修正。
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
     - その他、「AI ヘルパー コンソール」に軽微な改良を行った。
