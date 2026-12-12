@@ -3,18 +3,6 @@
 
 # History (ChangeLog) of XWordGiver (English)
 
-- 2026-12-12
-    - Return keyboard focus to the crossword after clicking a cell.
-    - Support opening the crossword context menu from the keyboard.
-    - Accumulate mouse-wheel deltas into full detents for consistent scrolling and zooming in both panes.
-    - Make Enter consistently commit clue edits and return focus to the crossword instead of inserting a stray newline.
-    - Recalculate status-bar partitions when resizing and keep them ordered in narrow windows.
-    - Validate registry string types and lengths, and terminate queried strings safely.
-    - Reject truncated or malformed BMP input before processing bitmap data.
-    - Save bitmaps through a temporary file so failed writes preserve existing files.
-    - Keep double-frame marks aligned with board edits and safely handle invalid mark coordinates.
-    - Preserve the current puzzle state when an invalid XWD file fails to load.
-
 - 2021-08-22 Ver.4.7.4
     - Made character feed default.
     - Restarted English support.
@@ -500,6 +488,16 @@
     - Handled GDI+ startup and image conversion failures safely.
     - Rejected overflowing mark coordinates in XD/XWD files and prevented out-of-board marks in the legacy parser.
     - Validated XD number-crossword labels before enabling the mode and reset that mode when loading a plain XD file.
+    - Return keyboard focus to the crossword after clicking a cell.
+    - Support opening the crossword context menu from the keyboard.
+    - Accumulate mouse-wheel deltas into full detents for consistent scrolling and zooming in both panes.
+    - Make Enter consistently commit clue edits and return focus to the crossword instead of inserting a stray newline.
+    - Recalculate status-bar partitions when resizing and keep them ordered in narrow windows.
+    - Validate registry string types and lengths, and terminate queried strings safely.
+    - Reject truncated or malformed BMP input before processing bitmap data.
+    - Save bitmaps through a temporary file so failed writes preserve existing files.
+    - Keep double-frame marks aligned with board edits and safely handle invalid mark coordinates.
+    - Preserve the current puzzle state when an invalid XWD file fails to load.
 
 # 開発履歴 (Japanese)
 
@@ -1334,3 +1332,13 @@
     - サイズ変更とコピー代入の失敗時に既存の盤面を保持するよう修正。
     - 行・列の挿入で最大寸法を超えないよう修正。
     - AIコマンドの新規作成・生成で盤面寸法を厳密に検証。
+    - セルをクリックした後、キーボードフォーカスをクロスワードに戻すようにした。
+    - キーボード操作からクロスワードのコンテキストメニューを開けるようにした。
+    - マウスホイールの移動量を一定の単位（ディテント）に集約し、両方のペインで一貫したスクロールやズームができるようにした。
+    - Enterキーを押した際、意図しない改行が挿入されるのではなく、ヒントの編集内容を確定し、フォーカスがクロスワードに戻るようにした。
+    - ウィンドウのサイズ変更時にステータスバーの各領域を再計算し、ウィンドウ幅が狭い場合でも順序が維持されるようにした。
+    - レジストリの文字列型と長さを検証し、取得した文字列を安全に終端処理するようにした。
+    - BMPデータの処理前に、切り詰められたデータや不正な形式のBMP入力を拒否するようにした。
+    - ビットマップの保存を一時ファイル経由で行うようにし、書き込みに失敗した場合でも既存のファイルが保持されるようにした。
+    - 二重枠のマークを盤面の編集内容と同期させ、不正な座標が指定された場合でも安全に処理できるようにした。
+    - 不正なXWDファイルの読み込みに失敗した際、現在のパズルの状態が保持されるようにした。
