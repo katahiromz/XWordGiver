@@ -141,3 +141,55 @@ BOOL XgGetComboBoxText(HWND hwndCombo, LPWSTR text, INT length) {
 		return SendMessageW(hwndCombo, CB_GETLBTEXT, iItem, (LPARAM)text) != CB_ERR;
 	}
 }
+
+// 2色を比率(0〜100)で混ぜる。
+COLORREF XgBlendColor(COLORREF c1, COLORREF c2, INT percent2) {
+	const INT p1 = 100 - percent2;
+	return RGB((GetRValue(c1) * p1 + GetRValue(c2) * percent2) / 100,
+	           (GetGValue(c1) * p1 + GetGValue(c2) * percent2) / 100,
+	           (GetBValue(c1) * p1 + GetBValue(c2) * percent2) / 100);
+}
+
+// cell   : 1マスの一辺のピクセル数
+// color1 : 左上・右下のマスの色
+// color2 : 右上・左下のマスの色
+// 戻り値 : 成功時はHBRUSH(使い終わったらDeleteObjectで解放)、失敗時はnullptr
+HBRUSH XgCreateCheckerBrush(int cell, COLORREF color1, COLORREF color2)
+{
+    if (cell <= 0) return nullptr;
+
+    HDC hdcScreen = GetDC(nullptr);
+    HDC hdcMem    = CreateCompatibleDC(hdcScreen);
+    HBITMAP hbm   = CreateCompatibleBitmap(hdcScreen, cell * 2, cell * 2);
+    HBRUSH result = nullptr;
+
+    if (hdcMem && hbm)
+    {
+        HGDIOBJ hOld = SelectObject(hdcMem, hbm);
+
+        HBRUSH b1 = CreateSolidBrush(color1);
+        HBRUSH b2 = CreateSolidBrush(color2);
+
+        RECT rcTL = { 0,    0,    cell,     cell     };
+        RECT rcTR = { cell, 0,    cell * 2, cell     };
+        RECT rcBL = { 0,    cell, cell,     cell * 2 };
+        RECT rcBR = { cell, cell, cell * 2, cell * 2 };
+
+        FillRect(hdcMem, &rcTL, b1);
+        FillRect(hdcMem, &rcBR, b1);
+        FillRect(hdcMem, &rcTR, b2);
+        FillRect(hdcMem, &rcBL, b2);
+
+        DeleteObject(b1);
+        DeleteObject(b2);
+
+        SelectObject(hdcMem, hOld);        // ビットマップを選択解除してから使う
+        result = CreatePatternBrush(hbm);  // ブラシは内部にコピーを持つ
+    }
+
+    if (hbm)    DeleteObject(hbm);         // ブラシ作成後は削除してOK
+    if (hdcMem) DeleteDC(hdcMem);
+    ReleaseDC(nullptr, hdcScreen);
+
+    return result;
+}
