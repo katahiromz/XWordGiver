@@ -391,6 +391,7 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(!XgGetMarkWord(display, invalidMarkWord));
 	XG_FILE_LOAD_CHECK(invalidMarkWord.empty());
 	display.m_vMarks.pop_back();
+	display.m_vMarks.emplace_back(1, 0);
 
 	MStringW duplicateClueXwd = boardText + L"\n≪" +
 		XgNormalizeString(L"AB") + L"≫first clue\n≪" +
@@ -408,6 +409,7 @@ static void XgFileLoadRegressionTest() {
 	XG_FILE_LOAD_CHECK(display.m_bSolved);
 	XG_FILE_LOAD_CHECK(display.m_board == previousXwdBoard);
 	XG_FILE_LOAD_CHECK(display.m_vMarks.size() == 1);
+	XG_FILE_LOAD_CHECK(display.m_vMarks[0].m_j == 1 && display.m_vMarks[0].m_i == 0);
 	display.m_bSolved = FALSE;
 
 	MStringW invalidClueXwd = boardText + L"\n≪ZZ≫not on board\n";
