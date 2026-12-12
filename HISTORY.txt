@@ -506,6 +506,7 @@
     - Saved appearance images beside the LOOKS file and reported failures.
     - Rejected incomplete reads of AI model, dictionary, and pattern files.
     - Detected pattern-file flush and close failures.
+- 20XX-YY-ZZ ver.5.4.9
 
 # 開発履歴 (Japanese)
 
@@ -1358,3 +1359,4 @@
     - 外観設定の画像をLOOKSファイルと同じフォルダーへ保存し、失敗を通知するようにした。
     - AIモデル・辞書・パターンファイルの不完全な読み込みを拒否するようにした。
     - パターンファイル保存時のフラッシュ・クローズ失敗を検出するようにした。
+- 20XX-YY-ZZ ver.5.4.9
