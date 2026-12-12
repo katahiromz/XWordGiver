@@ -36,6 +36,8 @@
 #include <cassert>
 #include <cstdint>
 #include <cwchar>
+#include <limits>
+#include <stdexcept>
 #if defined(_MSC_VER) && !defined(NDEBUG)
 	#include <crtdbg.h>
 
@@ -605,7 +607,12 @@ struct MBod {
 
 	// MBodのサイズ。
 	static size_t __fastcall size(INT columns, INT rows) noexcept {
-		return sizeof(MBod) + (columns * rows) * sizeof(WCHAR);
+		if (columns <= 0 || rows <= 0)
+			return 0;
+		const size_t max_count = (std::numeric_limits<size_t>::max() - sizeof(MBod)) / sizeof(WCHAR);
+		if (size_t(columns) > max_count / size_t(rows))
+			return 0;
+		return sizeof(MBod) + size_t(columns) * size_t(rows) * sizeof(WCHAR);
 	}
 	size_t __fastcall size() const noexcept {
 		return size(m_columns, m_rows);
@@ -628,7 +635,14 @@ struct MBod {
 
 	// MBodの作成。
 	static MBod* __fastcall create(INT columns, INT rows, INT rules, WCHAR chFill = ZEN_SPACE) {
+		if (columns < XG_MIN_SIZE || columns > XG_MAX_SIZE ||
+			rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
+		{
+			throw std::invalid_argument("invalid board dimensions");
+		}
 		size_t siz = size(columns, rows);
+		if (!siz)
+			throw std::length_error("board size overflow");
 		auto pBod = (MBod*)HeapAlloc(xg_hHeap, 0, siz);
 		if (!pBod)
 			throw std::bad_alloc();
@@ -648,6 +662,8 @@ struct MBod {
 	// MBodの複製。
 	MBod* __fastcall clone() const {
 		size_t siz = size();
+		if (!siz)
+			throw std::length_error("board size overflow");
 		auto pBod = (MBod*)HeapAlloc(xg_hHeap, 0, siz);
 		if (!pBod)
 			throw std::bad_alloc();
@@ -711,8 +727,6 @@ struct MBoard {
 	// コンストラクタとデストラクタ
 
 	MBoard(INT columns, INT rows, INT rules, WCHAR chFill = ZEN_SPACE) {
-		assert(XG_MIN_SIZE <= columns && columns <= XG_MAX_SIZE);
-		assert(XG_MIN_SIZE <= rows && rows <= XG_MAX_SIZE);
 		m_allocated = MBod::create(columns, rows, rules, chFill);
 		m_ptr = m_allocated;
 	}
@@ -720,6 +734,8 @@ struct MBoard {
 	MBoard() : MBoard(XG_DEFAULT_BOARD_SIZE, XG_DEFAULT_BOARD_SIZE, xg_nRules) { }
 
 	MBoard(const MBoard& another) {
+		if (!another.m_ptr)
+			throw std::invalid_argument("cannot copy an empty board");
 		m_allocated = another.m_ptr->clone();
 		m_ptr = m_allocated;
 	}
@@ -767,8 +783,11 @@ struct MBoard {
 
 	void __fastcall operator=(const MBoard& another) {
 		if (this != &another) {
+			if (!another.m_ptr)
+				throw std::invalid_argument("cannot copy an empty board");
+			auto new_bod = another.m_ptr->clone();
 			Close();
-			m_allocated = another.m_ptr->clone();
+			m_allocated = new_bod;
 			m_ptr = m_allocated;
 		}
 	}
@@ -791,11 +810,10 @@ struct MBoard {
 	INT __fastcall Rows() const noexcept { return m_ptr->m_rows; }
 	// サイズをセット。
 	void __fastcall SetSize(INT columns, INT rows, WCHAR chFill = ZEN_SPACE) {
-		assert(XG_MIN_SIZE <= columns && columns <= XG_MAX_SIZE);
-		assert(XG_MIN_SIZE <= rows && rows <= XG_MAX_SIZE);
 		auto rules = Rules();
+		auto new_bod = MBod::create(columns, rows, rules, chFill);
 		Close();
-		m_allocated = MBod::create(columns, rows, rules, chFill);
+		m_allocated = new_bod;
 		m_ptr = m_allocated;
 	}
 	// マスの個数。

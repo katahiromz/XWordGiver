@@ -9,7 +9,8 @@ void __fastcall XgInsertColumns(MBoard& board, INT jColumn, INT cInsert, WCHAR c
 	if (cInsert <= 0)
 		return;
 	const INT nColumns = board.Columns(), nRows = board.Rows();
-	assert(0 <= jColumn && jColumn <= nColumns);
+	if (jColumn < 0 || jColumn > nColumns || cInsert > XG_MAX_SIZE - nColumns)
+		return;
 
 	MBoard new_board(nColumns + cInsert, nRows, board.Rules(), chFill);
 	for (INT i = 0; i < nRows; ++i) {
@@ -31,7 +32,8 @@ void __fastcall XgInsertRows(MBoard& board, INT iRow, INT cInsert, WCHAR chFill)
 	if (cInsert <= 0)
 		return;
 	const INT nColumns = board.Columns(), nRows = board.Rows();
-	assert(0 <= iRow && iRow <= nRows);
+	if (iRow < 0 || iRow > nRows || cInsert > XG_MAX_SIZE - nRows)
+		return;
 
 	MBoard new_board(nColumns, nRows + cInsert, board.Rules(), chFill);
 	for (INT j = 0; j < nColumns; ++j) {
@@ -77,7 +79,8 @@ void __fastcall XgGrowY1(MBoard& board, PINT y0, INT cRows, WCHAR chFill) {
 // 列を削除する。
 void __fastcall XgDeleteColumn(MBoard& board, INT jColumn) {
 	const INT cx = board.Columns(), cy = board.Rows();
-	assert(0 <= jColumn && jColumn < cx);
+	if (jColumn < 0 || jColumn >= cx || cx <= XG_MIN_SIZE)
+		return;
 
 	MBoard new_board(cx - 1, cy, board.Rules());
 	for (INT y = 0; y < cy; ++y) {
@@ -95,7 +98,8 @@ void __fastcall XgDeleteColumn(MBoard& board, INT jColumn) {
 // 行を削除する。
 void __fastcall XgDeleteRow(MBoard& board, INT iRow) {
 	const INT cx = board.Columns(), cy = board.Rows();
-	assert(0 <= iRow && iRow < cy);
+	if (iRow < 0 || iRow >= cy || cy <= XG_MIN_SIZE)
+		return;
 
 	MBoard new_board(cx, cy - 1, board.Rules());
 	for (INT x = 0; x < cx; ++x) {

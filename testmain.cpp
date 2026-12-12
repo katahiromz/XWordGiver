@@ -534,6 +534,43 @@ static void XgFileLoadRegressionTest() {
 } } while (0)
 
 static void XgCoreRegressionTest() {
+	XG_CORE_CHECK(MBod::size(std::numeric_limits<INT>::max(),
+							 std::numeric_limits<INT>::max()) == 0);
+	BOOL invalidBoardRejected = FALSE;
+	try {
+		MBoard invalid(XG_MAX_SIZE + 1, XG_MIN_SIZE, 0);
+	} catch (const std::invalid_argument&) {
+		invalidBoardRejected = TRUE;
+	}
+	XG_CORE_CHECK(invalidBoardRejected);
+
+	MBoard resizeSafe = XgMakeBoard({ L"AB", L"CD" });
+	BOOL invalidResizeRejected = FALSE;
+	try {
+		resizeSafe.SetSize(XG_MAX_SIZE + 1, XG_MIN_SIZE);
+	} catch (const std::invalid_argument&) {
+		invalidResizeRejected = TRUE;
+	}
+	XG_CORE_CHECK(invalidResizeRejected && resizeSafe == XgMakeBoard({ L"AB", L"CD" }));
+
+	MBoard assignmentTarget = XgMakeBoard({ L"AB", L"CD" });
+	MBoard assignmentSource;
+	MBoard movedSource(std::move(assignmentSource));
+	BOOL invalidCopyRejected = FALSE;
+	try {
+		assignmentTarget = assignmentSource;
+	} catch (const std::invalid_argument&) {
+		invalidCopyRejected = TRUE;
+	}
+	XG_CORE_CHECK(invalidCopyRejected && assignmentTarget == XgMakeBoard({ L"AB", L"CD" }));
+
+	MBoard maxWidth(XG_MAX_SIZE, XG_MIN_SIZE, 0);
+	XgInsertColumns(maxWidth, XG_MAX_SIZE);
+	XG_CORE_CHECK(maxWidth.Columns() == XG_MAX_SIZE);
+	MBoard maxHeight(XG_MIN_SIZE, XG_MAX_SIZE, 0);
+	XgInsertRows(maxHeight, XG_MAX_SIZE);
+	XG_CORE_CHECK(maxHeight.Rows() == XG_MAX_SIZE);
+
 	{
 		std::string original;
 		for (INT i = 0; i < 55; ++i)
