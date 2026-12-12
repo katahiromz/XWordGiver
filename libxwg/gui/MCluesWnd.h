@@ -116,6 +116,12 @@ protected:
 	void DestroyCtrl(HWND& hwndCtrl);
 	void DestroyArray(std::vector<HWND>& ahwndCtrls);
 	BOOL CreateDockControls(HWND hwnd);
+	// Tabキーで巡回するコントロールを、画面上の並び順で列挙する。
+	void GetTabOrder(std::vector<HWND>& order) const;
+	// Tab / Shift+Tab でフォーカスを移動する。
+	void MoveTabFocus(HWND hwndCur, BOOL bBack);
+	static LRESULT CALLBACK DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+		LPARAM lParam, UINT_PTR id, DWORD_PTR refData);
 	void DestroyDockControls();
 	void PaintDockHeader(HWND hwnd);
 	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);

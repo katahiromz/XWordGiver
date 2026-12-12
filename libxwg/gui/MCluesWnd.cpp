@@ -159,10 +159,114 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 		return FALSE;
 	}
 
+	// ボタンでもTab/Shift+Tab/F6を処理できるようにする。
+	::SetWindowSubclass(m_hwndDockFloatButton, DockButtonProc, 2, DWORD_PTR(this));
+	::SetWindowSubclass(m_hwndDockCloseButton, DockButtonProc, 2, DWORD_PTR(this));
+
 	HFONT hFont = HFONT(::GetStockObject(DEFAULT_GUI_FONT));
 	::SendMessageW(m_hwndDockFloatButton, WM_SETFONT, WPARAM(hFont), TRUE);
 	::SendMessageW(m_hwndDockCloseButton, WM_SETFONT, WPARAM(hFont), TRUE);
 	return TRUE;
+}
+
+static bool XgIsEditCtrl(HWND hwnd) {
+	WCHAR szClass[8] = L"";
+	::GetClassNameW(hwnd, szClass, _countof(szClass));
+	return ::lstrcmpiW(szClass, L"EDIT") == 0;
+}
+
+// Tabキーで巡回するコントロールを、画面上の並び順で列挙する。
+// ヘッダーのボタン(ドッキング時のみ) → 入力欄(日本語UIならタテ→ヨコ、それ以外はヨコ→タテ)。
+void MCluesWnd::GetTabOrder(std::vector<HWND>& order) const {
+	order.clear();
+	auto add = [&order](HWND hwndCtrl) {
+		if (hwndCtrl && ::IsWindow(hwndCtrl) && ::IsWindowVisible(hwndCtrl) &&
+			::IsWindowEnabled(hwndCtrl))
+		{
+			order.push_back(hwndCtrl);
+		}
+	};
+	if (m_bDocked) {
+		add(m_hwndDockFloatButton);
+		add(m_hwndDockCloseButton);
+	}
+	const auto& first = XgIsUserJapanese() ? m_ahwndVertEdits : m_ahwndHorzEdits;
+	const auto& second = XgIsUserJapanese() ? m_ahwndHorzEdits : m_ahwndVertEdits;
+	for (HWND hwndEdit : first)
+		add(hwndEdit);
+	for (HWND hwndEdit : second)
+		add(hwndEdit);
+}
+
+// Tab / Shift+Tab でフォーカスを移動する。端では反対側に回り込む。
+void MCluesWnd::MoveTabFocus(HWND hwndCur, BOOL bBack) {
+	std::vector<HWND> order;
+	GetTabOrder(order);
+	if (order.empty())
+		return;
+
+	const size_t n = order.size();
+	size_t index;
+	auto it = std::find(order.begin(), order.end(), hwndCur);
+	if (it == order.end()) {
+		index = bBack ? (n - 1) : 0;
+	} else {
+		const size_t cur = size_t(it - order.begin());
+		index = bBack ? ((cur + n - 1) % n) : ((cur + 1) % n);
+	}
+	HWND hwndNext = order[index];
+	if (hwndNext == hwndCur)
+		return;
+
+	// 離れる入力欄の選択を解除する。
+	if (XgIsEditCtrl(hwndCur))
+		::SendMessageW(hwndCur, EM_SETSEL, 0, 0);
+
+	if (XgIsEditCtrl(hwndNext)) {
+		// 最初/最後の入力欄に移るときは、見出しまで見えるよう端までスクロールする。
+		HWND hwndFirstEdit = nullptr, hwndLastEdit = nullptr;
+		for (HWND hwndCtrl : order) {
+			if (!XgIsEditCtrl(hwndCtrl))
+				continue;
+			if (!hwndFirstEdit)
+				hwndFirstEdit = hwndCtrl;
+			hwndLastEdit = hwndCtrl;
+		}
+		if (hwndNext == hwndFirstEdit)
+			m_svHintsScrollView.Scroll(SB_VERT, SB_TOP, 0);
+		else if (hwndNext == hwndLastEdit)
+			m_svHintsScrollView.Scroll(SB_VERT, SB_BOTTOM, 0);
+		::SendMessageW(hwndNext, EM_SETSEL, 0, -1);
+	}
+	::SetFocus(hwndNext);
+}
+
+// ドッキング時のヘッダーのボタン用サブクラス プロシージャ。
+LRESULT CALLBACK MCluesWnd::DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+	LPARAM lParam, UINT_PTR id, DWORD_PTR refData)
+{
+	auto self = reinterpret_cast<MCluesWnd*>(refData);
+	switch (uMsg) {
+	case WM_CHAR:
+		if (wParam == L'\t')
+			return 0;
+		break;
+	case WM_KEYDOWN:
+		if (wParam == VK_TAB) {
+			self->MoveTabFocus(hwnd, ::GetAsyncKeyState(VK_SHIFT) < 0);
+			return 0;
+		}
+		if (wParam == VK_F6) {
+			::SendMessageW(xg_hMainWnd, WM_COMMAND,
+				(::GetAsyncKeyState(VK_SHIFT) < 0) ? ID_PANEPREV : ID_PANENEXT, 0);
+			return 0;
+		}
+		break;
+	case WM_NCDESTROY:
+		::RemoveWindowSubclass(hwnd, DockButtonProc, id);
+		break;
+	}
+	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
 }
 
 void MCluesWnd::DestroyDockControls() {
@@ -764,14 +868,7 @@ void MCluesWnd::DestroyDockPreview() {
 		}
 
 		if (wParam == VK_TAB) {
-			HWND hwndNext;
-			if (::GetAsyncKeyState(VK_SHIFT) < 0)
-				hwndNext = ::GetNextDlgTabItem(pParent->m_hwndScroll, hwnd, TRUE);
-			else
-				hwndNext = ::GetNextDlgTabItem(pParent->m_hwndScroll, hwnd, FALSE);
-			::SendMessageW(hwnd, EM_SETSEL, 0, 0);
-			::SendMessageW(hwndNext, EM_SETSEL, 0, -1);
-			::SetFocus(hwndNext);
+			pParent->MoveTabFocus(hwnd, ::GetAsyncKeyState(VK_SHIFT) < 0);
 			break;
 		}
 
