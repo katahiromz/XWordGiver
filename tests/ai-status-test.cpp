@@ -221,18 +221,21 @@ static void TestCluesDocking() {
 		rcCanvas.right + 26, rcCanvas.top + 210 };
 	window.m_bTitleDrag = TRUE;
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_bDockPreviewVisible);
+	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 	RECT preview = window.m_rcDockPreview;
 	CHECK(preview.right == rcCanvas.right);
 	CHECK(preview.right - preview.left == 150);
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_bDockPreviewVisible && EqualRect(&preview, &window.m_rcDockPreview));
+	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview) &&
+		EqualRect(&preview, &window.m_rcDockPreview));
+	CHECK(RedrawWindow(canvas, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW));
+	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 
 	RECT outside = { rcCanvas.left - 300, rcCanvas.top, rcCanvas.left - 100, rcCanvas.top + 100 };
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&outside));
-	CHECK(!window.m_bDockPreviewVisible);
+	CHECK(!window.m_bDockPreviewVisible && !IsWindowVisible(window.m_hwndDockPreview));
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_bDockPreviewVisible);
+	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
 		candidate.right - candidate.left, candidate.bottom - candidate.top,
 		SWP_NOZORDER | SWP_NOACTIVATE));
@@ -240,6 +243,7 @@ static void TestCluesDocking() {
 	CHECK(window.m_bDocked && !window.m_bDockLeft);
 	CHECK(window.m_nDockWidth == 150);
 	CHECK(!window.m_bDockPreviewVisible);
+	CHECK(!IsWindowVisible(window.m_hwndDockPreview));
 	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
 
 	CHECK(window.SetDocked(FALSE));
