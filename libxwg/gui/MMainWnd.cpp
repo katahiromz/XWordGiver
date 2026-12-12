@@ -4592,10 +4592,14 @@ void MMainWnd::OnShowHideHints(HWND hwnd) {
 	if (!m_bSolved)
 		return;
 
-	if (m_hCluesWnd)
+	if (m_hCluesWnd) {
 		DestroyCluesWnd();
-	else
-		CreateCluesWnd(hwnd);
+	} else {
+		if (CreateCluesWnd(hwnd)) {
+			// レイアウト用のWM_SIZEの後に処理されるよう、メッセージで依頼する。
+			::PostMessageW(m_hCluesWnd, XGWM_FOCUS_FIRST_CLUE, 0, 0);
+		}
+	}
 }
 
 // ID_ERASESETTINGS

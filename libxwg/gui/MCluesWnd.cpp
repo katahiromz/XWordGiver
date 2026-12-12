@@ -318,6 +318,43 @@ void MCluesWnd::SetHintsData() noexcept {
 	}
 }
 
+// 最初のヒント入力欄にフォーカスを移動する。
+// 表示順(日本語UIならタテ→ヨコ、それ以外はヨコ→タテ)の先頭を選ぶ。
+BOOL MCluesWnd::FocusFirstClue() noexcept {
+	if (!m_hwnd)
+		return FALSE;
+
+	HWND hwndFirst = nullptr;
+	if (XgIsUserJapanese()) {
+		if (!m_ahwndVertEdits.empty())
+			hwndFirst = m_ahwndVertEdits.front();
+		else if (!m_ahwndHorzEdits.empty())
+			hwndFirst = m_ahwndHorzEdits.front();
+	} else {
+		if (!m_ahwndHorzEdits.empty())
+			hwndFirst = m_ahwndHorzEdits.front();
+		else if (!m_ahwndVertEdits.empty())
+			hwndFirst = m_ahwndVertEdits.front();
+	}
+	if (!hwndFirst || !::IsWindow(hwndFirst))
+		return FALSE;
+
+	// 表示されていなければ表示する。
+	if (!::IsWindowVisible(m_hwnd))
+		::ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
+
+	// 配置がまだなら先に済ませる(EnsureCtrlVisibleが正しい位置を使えるように)。
+	::SendMessageW(m_hwnd, WM_SIZE, 0, 0);
+
+	// フローティング時は、先にウィンドウをアクティブにする。
+	if (!m_bDocked)
+		::SetForegroundWindow(m_hwnd);
+
+	::SendMessageW(hwndFirst, EM_SETSEL, 0, -1);
+	::SetFocus(hwndFirst);
+	return ::GetFocus() == hwndFirst;
+}
+
 // ヒントデータを更新する。
 BOOL MCluesWnd::UpdateHintData() {
 	if (!m_hwnd)
@@ -718,6 +755,14 @@ void MCluesWnd::DestroyDockPreview() {
 			break;
 		}
 
+		// Ctrl+L
+		if (wParam == L'L' && ::GetKeyState(VK_CONTROL) < 0 &&
+			::GetKeyState(VK_SHIFT) >= 0 && ::GetKeyState(VK_MENU) >= 0)
+		{
+			PostMessage(xg_hMainWnd, WM_COMMAND, ID_SHOWHIDEHINTS, 0);
+			break;
+		}
+
 		if (wParam == VK_TAB) {
 			HWND hwndNext;
 			if (::GetAsyncKeyState(VK_SHIFT) < 0)
@@ -992,6 +1037,14 @@ void MCluesWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) n
 	if (!fDown)
 		return;
 
+	// Ctrl+L
+	if (vk == L'L' && ::GetKeyState(VK_CONTROL) < 0 &&
+		::GetKeyState(VK_SHIFT) >= 0 && ::GetKeyState(VK_MENU) >= 0)
+	{
+		PostMessage(xg_hMainWnd, WM_COMMAND, ID_SHOWHIDEHINTS, 0);
+		return;
+	}
+
 	switch (vk) {
 	case VK_PRIOR:
 		::PostMessageW(hwnd, WM_VSCROLL, MAKELPARAM(SB_PAGEUP, 0), 0);
@@ -1002,8 +1055,7 @@ void MCluesWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) n
 		break;
 
 	case VK_TAB:
-		if (m_ahwndVertEdits.size())
-			::SetFocus(m_ahwndVertEdits[0]);
+		FocusFirstClue();
 		break;
 
 	case VK_F6:
@@ -1202,6 +1254,8 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	HANDLE_MSG(hWnd, WM_CONTEXTMENU, OnContextMenu);
 	HANDLE_MSG(hWnd, WM_CTLCOLOREDIT, OnCtlColor);
 	HANDLE_MSG(hWnd, WM_CTLCOLORSTATIC, OnCtlColor);
+	case XGWM_FOCUS_FIRST_CLUE:
+		return FocusFirstClue();
 	case WM_PAINT:
 		if (m_bDocked) {
 			PaintDockHeader(hWnd);

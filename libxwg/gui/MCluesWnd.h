@@ -8,6 +8,7 @@
 #include "MScrollView.h"
 
 #define XGWM_HIGHLIGHT1 (WM_APP + 200)
+#define XGWM_FOCUS_FIRST_CLUE (WM_APP + 201) // 最初のヒント入力欄にフォーカスする。
 
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
 constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;
@@ -96,6 +97,9 @@ public:
 
 	// ヒントデータを更新する。
 	BOOL UpdateHintData();
+
+	// 最初のヒント入力欄にフォーカスを移動する。
+	BOOL FocusFirstClue() noexcept;
 
 	struct MClueEditData {
 		WNDPROC m_fnOldWndProc;
