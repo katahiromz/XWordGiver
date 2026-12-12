@@ -74,12 +74,12 @@ protected:
 				;
 			while (XgStrReplace(str, L"\n\n", L"\n"))
 				;
-		}
-		// 改行の後の空白を取り除く。
-		while (XgStrReplace(str, L"\n ", L"\n") || XgStrReplace(str, L"\n\t", L"\n") ||
-		       XgStrReplace(str, L"\n　", L"\n"))
-		{
-			;
+			// 改行の後の空白を取り除く。
+			while (XgStrReplace(str, L"\n ", L"\n") || XgStrReplace(str, L"\n\t", L"\n") ||
+			       XgStrReplace(str, L"\n　", L"\n"))
+			{
+				;
+			}
 		}
 		return str;
 	}
