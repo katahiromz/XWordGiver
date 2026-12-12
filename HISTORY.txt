@@ -498,6 +498,11 @@
     - Save bitmaps through a temporary file so failed writes preserve existing files.
     - Keep double-frame marks aligned with board edits and safely handle invalid mark coordinates.
     - Preserve the current puzzle state when an invalid XWD file fails to load.
+    - Localized the generated HTML title and instructions for Japanese users.
+    - Localized the board and cell accessible labels in generated HTML.
+    - Provided actionable feedback identifying incorrect cells after answer checks.
+    - Reduced grid Tab stops to one while preserving arrow-key and input navigation.
+    - Selected the focused cell's existing text for easy replacement.
 
 # 開発履歴 (Japanese)
 
