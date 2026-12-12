@@ -609,7 +609,7 @@ struct MBod {
 	static size_t __fastcall size(INT columns, INT rows) noexcept {
 		if (columns <= 0 || rows <= 0)
 			return 0;
-		const size_t max_count = (std::numeric_limits<size_t>::max() - sizeof(MBod)) / sizeof(WCHAR);
+		const size_t max_count = ((std::numeric_limits<size_t>::max)() - sizeof(MBod)) / sizeof(WCHAR);
 		if (size_t(columns) > max_count / size_t(rows))
 			return 0;
 		return sizeof(MBod) + size_t(columns) * size_t(rows) * sizeof(WCHAR);

@@ -534,8 +534,13 @@ static void XgFileLoadRegressionTest() {
 } } while (0)
 
 static void XgCoreRegressionTest() {
-	XG_CORE_CHECK(MBod::size(std::numeric_limits<INT>::max(),
-							 std::numeric_limits<INT>::max()) == 0);
+	if (sizeof(size_t) <= sizeof(INT)) {
+		XG_CORE_CHECK(MBod::size((std::numeric_limits<INT>::max)(),
+								 (std::numeric_limits<INT>::max)()) == 0);
+	} else {
+		XG_CORE_CHECK(MBod::size((std::numeric_limits<INT>::max)(),
+								 (std::numeric_limits<INT>::max)()) != 0);
+	}
 	BOOL invalidBoardRejected = FALSE;
 	try {
 		MBoard invalid(XG_MAX_SIZE + 1, XG_MIN_SIZE, 0);
