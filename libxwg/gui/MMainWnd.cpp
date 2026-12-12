@@ -19,6 +19,7 @@
 #include "utils.h"
 #include "image-io-2.h"
 #include "MMainWnd.h"
+#include <cerrno>
 #include "MNewDialog.h"
 #include "MAboutDialog.h"
 #include "MUILanguageDialog.h"
@@ -343,6 +344,13 @@ BOOL MMainWnd::SaveFile(HWND hwnd, LPCWSTR file, BOOL bUpdateMRU) {
 
 // 新規作成。
 void MMainWnd::New(INT nColumns, INT nRows, INT nRules, INT id, BOOL bNoGUI) {
+	if (nColumns < XG_MIN_SIZE || nColumns > XG_MAX_SIZE ||
+		nRows < XG_MIN_SIZE || nRows > XG_MAX_SIZE)
+	{
+		if (!bNoGUI)
+			ErrorBoxDx(IDS_ENTERINT);
+		return;
+	}
 	if (!bNoGUI && !DoConfirmSave(m_hwnd))
 		return;
 
@@ -393,6 +401,13 @@ void MMainWnd::New(INT nColumns, INT nRows, INT nRules, INT id, BOOL bNoGUI) {
 
 // 生成する。
 void MMainWnd::Generate(HWND hwnd, INT nColumns, INT nRows, INT nRules, BOOL bChoosePAT, BOOL bShowAnswerOnGenerate, INT nMaxWordLen, BOOL bNoGUI) {
+	if (nColumns < XG_MIN_SIZE || nColumns > XG_MAX_SIZE ||
+		nRows < XG_MIN_SIZE || nRows > XG_MAX_SIZE)
+	{
+		if (!bNoGUI)
+			ErrorBoxDx(IDS_ENTERINT);
+		return;
+	}
 	DestroyCluesWnd();
 	DestroyCandsWnd();
 	DestroyMarksDlg();
@@ -2760,6 +2775,21 @@ BOOL MMainWnd::SetMarkWordByAI(const MStringW& word) {
 }
 
 // 生成AIで生成する。
+static BOOL XgParseAIBoardDimension(const MStringW& text, INT& value) {
+	if (text.empty())
+		return FALSE;
+	WCHAR *end = nullptr;
+	errno = 0;
+	const long parsed = wcstol(text.c_str(), &end, 10);
+	if (errno == ERANGE || end == text.c_str() || *end != L'\0' ||
+		parsed < XG_MIN_SIZE || parsed > XG_MAX_SIZE)
+	{
+		return FALSE;
+	}
+	value = INT(parsed);
+	return TRUE;
+}
+
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringListW strs;
 	XgStrSplit(strs, text, L",");
@@ -2767,15 +2797,27 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	switch (nNumber) {
 	case 0: // 新規作成。
 		if (strs.size() == 2) {
+			INT columns, rows;
+			if (!XgParseAIBoardDimension(strs[0], columns) ||
+				!XgParseAIBoardDimension(strs[1], rows))
+			{
+				return FALSE;
+			}
 			if (!DoConfirmSave(m_hwnd))
 				return FALSE;
-			New(_wtoi(strs[0].c_str()), _wtoi(strs[1].c_str()), xg_nRules, rad1, TRUE);
+			New(columns, rows, xg_nRules, rad1, TRUE);
 			return TRUE;
 		}
 		break;
 	case 1: // 問題の生成。
 		if (strs.size() == 2) {
-			Generate(m_hwnd, _wtoi(strs[0].c_str()), _wtoi(strs[1].c_str()), xg_nRules, TRUE, m_bShowAnswerOnGenerate, 6, TRUE);
+			INT columns, rows;
+			if (!XgParseAIBoardDimension(strs[0], columns) ||
+				!XgParseAIBoardDimension(strs[1], rows))
+			{
+				return FALSE;
+			}
+			Generate(m_hwnd, columns, rows, xg_nRules, TRUE, m_bShowAnswerOnGenerate, 6, TRUE);
 			return TRUE;
 		}
 		break;
