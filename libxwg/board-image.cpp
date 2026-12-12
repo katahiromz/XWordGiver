@@ -1355,92 +1355,80 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 		blackCellImage += PathFindFileNameW(display.m_strBlackCellImage.c_str());
 	}
 
-	if (!XgWriteFileAll(filename, MStringA()))
-		return FALSE;
-
-	auto writeSetting = [filename](LPCWSTR key, LPCWSTR value) {
-		return WritePrivateProfileStringW(L"Looks", key, value, filename);
+	MStringW settings = L"\xFEFF[Looks]\r\n";
+	auto appendSetting = [&settings](LPCWSTR key, LPCWSTR value) {
+		settings += key;
+		settings += L"=";
+		settings += value;
+		settings += L"\r\n";
 	};
 
 	// 文字の大きさの設定。
-	if (!writeSetting(L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents)) ||
-		!writeSetting(L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents)))
-		return FALSE;
+	appendSetting(L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents));
+	appendSetting(L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents));
 
 	// セルフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfCellLogFont, sizeof(display.m_lfCellLogFont));
-		if (!writeSetting(L"CellLogFont", str.c_str()))
-			return FALSE;
+		appendSetting(L"CellLogFont", str.c_str());
 	}
 	// 小さい文字のフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont, sizeof(display.m_lfSmallLogFont));
-		if (!writeSetting(L"SmallLogFont", str.c_str()))
-			return FALSE;
+		appendSetting(L"SmallLogFont", str.c_str());
 	}
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont2, sizeof(display.m_lfSmallLogFont2));
-		if (!writeSetting(L"SmallLogFont2", str.c_str()))
-			return FALSE;
+		appendSetting(L"SmallLogFont2", str.c_str());
 	}
 
 	// もし黒マス画像が指定されていれば
 	if (hasBlackCellImage) {
-		if (!writeSetting(L"BlackCellImage", blackCellImage.c_str()))
-			return FALSE;
+		appendSetting(L"BlackCellImage", blackCellImage.c_str());
 	}
 	else
 	{
-		if (!writeSetting(L"BlackCellImage", L""))
-			return FALSE;
+		appendSetting(L"BlackCellImage", L"");
 	}
 
 	// スケルトンビューか？
 	const BOOL bSkeltonView = (display.m_nViewMode == XG_VIEW_SKELETON);
-	if (!writeSetting(L"SkeletonView", XgIntToStr(bSkeltonView)))
-		return FALSE;
+	appendSetting(L"SkeletonView", XgIntToStr(bSkeltonView));
 
 	// 太枠をつけるか？
-	if (!writeSetting(L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame)))
-		return FALSE;
+	appendSetting(L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame));
 
 	// 二重マスに枠をつけるか？
-	if (!writeSetting(L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell)))
-		return FALSE;
+	appendSetting(L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell));
 
 	// 英小文字か？
-	if (!writeSetting(L"Lowercase", XgIntToStr(display.m_bLowercase)))
-		return FALSE;
+	appendSetting(L"Lowercase", XgIntToStr(display.m_bLowercase));
 
 	// ひらがなか？
-	if (!writeSetting(L"Hiragana", XgIntToStr(display.m_bHiragana)))
-		return FALSE;
+	appendSetting(L"Hiragana", XgIntToStr(display.m_bHiragana));
 
 	// 色を設定する。
-	if (!writeSetting(L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor)) ||
-		!writeSetting(L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor)) ||
-		!writeSetting(L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor)))
-		return FALSE;
+	appendSetting(L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor));
+	appendSetting(L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor));
+	appendSetting(L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor));
 
 	// 線の幅（pt）を設定する。
 	{
 		WCHAR sz[64];
 		StringCchPrintfW(sz, _countof(sz), L"%.1f", display.m_nLineWidthInPt);
-		if (!writeSetting(L"LineWidthInPt", sz))
-			return FALSE;
+		appendSetting(L"LineWidthInPt", sz);
 	}
 
 	// 二重マス文字。
 	{
 		MStringW str = display.m_strDoubleFrameLetters;
 		str = XgBinToHex(str.c_str(), str.size() * sizeof(WCHAR));
-		if (!writeSetting(L"DoubleFrameLetters", str.c_str()))
-			return FALSE;
+		appendSetting(L"DoubleFrameLetters", str.c_str());
 	}
 
-	// フラッシュ！ すべてを完了させるための儀式。
-	if (!WritePrivateProfileStringW(nullptr, nullptr, nullptr, filename))
+	MStringA binary(settings.size() * sizeof(WCHAR), '\0');
+	memcpy(&binary[0], settings.data(), binary.size());
+	if (!XgWriteFileAll(filename, binary))
 		return FALSE;
 
 	for (size_t i = 0; i < display.m_images.size(); ++i)

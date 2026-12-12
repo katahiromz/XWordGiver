@@ -568,6 +568,10 @@ static void XgCoreRegressionTest() {
 	if (!looksExported)
 		fprintf(stderr, "Appearance export failed with Win32 error %lu\n", GetLastError());
 	XG_CORE_CHECK(looksExported);
+	WCHAR exportedCellCharPercent[32];
+	GetPrivateProfileStringW(L"Looks", L"CellCharPercents", L"", exportedCellCharPercent,
+		_countof(exportedCellCharPercent), looksFile.c_str());
+	XG_CORE_CHECK(lstrcmpW(exportedCellCharPercent, XgIntToStr(looks.m_nCellCharPercents)) == 0);
 	MStringA exportedImage;
 	XG_CORE_CHECK(XgReadFileAll((outputDir + L"\\image.png").c_str(), exportedImage));
 	XG_CORE_CHECK(exportedImage == "image data");
