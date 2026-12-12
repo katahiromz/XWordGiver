@@ -253,11 +253,10 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 		}
 		if (wParam == L'\r' || wParam == L'\n') {
 			// 改行が押された。必要ならばカギを更新する。
-			if (pParent->IsModified()) {
+			if (pParent->IsModified())
 				pParent->UpdateHintData();
-				::SendMessageW(hwnd, EM_SETMODIFY, FALSE, 0);
-				return 0;
-			}
+			::SendMessageW(hwnd, EM_SETMODIFY, FALSE, 0);
+			return 0;
 		}
 		return ::CallWindowProc(data->m_fnOldWndProc, hwnd, uMsg, wParam, lParam);
 
@@ -328,7 +327,7 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 	case WM_KEYDOWN:
 		if (wParam == VK_RETURN) {
 			::PostMessageW(*pParent, WM_SIZE, 0, 0);
-			::SetFocus(nullptr);
+			::SetFocus(xg_hMainWnd);
 			break;
 		}
 
@@ -639,23 +638,18 @@ void MCluesWnd::OnZoom(HWND hwnd, BOOL bZoomIn) {
 
 // WM_MOUSEWHEEL
 void __fastcall MCluesWnd::OnMouseWheel(HWND hwnd, int xPos, int yPos, int zDelta, UINT fwKeys) {
-	if (::GetAsyncKeyState(VK_CONTROL) < 0) {
-		if (zDelta < 0) {
-			OnZoom(hwnd, FALSE);
-		} else if (zDelta > 0) {
-			OnZoom(hwnd, TRUE);
+	m_nWheelDelta += zDelta;
+	const INT nDetents = m_nWheelDelta / WHEEL_DELTA;
+	m_nWheelDelta %= WHEEL_DELTA;
+	const INT nCount = (nDetents < 0) ? -nDetents : nDetents;
+	for (INT i = 0; i < nCount; ++i) {
+		const BOOL bDown = (nDetents < 0);
+		if (fwKeys & MK_CONTROL) {
+			OnZoom(hwnd, !bDown);
+		} else {
+			::PostMessageW(hwnd, WM_VSCROLL,
+				MAKEWPARAM(bDown ? SB_LINEDOWN : SB_LINEUP, 0), 0);
 		}
-	}
-	else if (::GetAsyncKeyState(VK_SHIFT) < 0) {
-		if (zDelta < 0)
-			::PostMessageW(hwnd, WM_HSCROLL, MAKEWPARAM(SB_LINEDOWN, 0), 0);
-		else if (zDelta > 0)
-			::PostMessageW(hwnd, WM_HSCROLL, MAKEWPARAM(SB_LINEUP, 0), 0);
-	} else {
-		if (zDelta < 0)
-			::PostMessageW(hwnd, WM_VSCROLL, MAKEWPARAM(SB_LINEDOWN, 0), 0);
-		else if (zDelta > 0)
-			::PostMessageW(hwnd, WM_VSCROLL, MAKEWPARAM(SB_LINEUP, 0), 0);
 	}
 }
 

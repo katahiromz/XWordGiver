@@ -1788,7 +1788,11 @@ void MMainWnd::UpdateStatusBar() {
 	GetClientRect(m_hwnd, &rc);
 
 	// パーツのサイズを決定する。
-	const INT anWidth[] = { rc.left + 150, rc.right - 170, rc.right - 85, rc.right };
+	const INT nWidth = rc.right - rc.left;
+	const INT nFirstPart = __min(150, nWidth / 3);
+	const INT nSecondPart = __max(nFirstPart, nWidth - 170);
+	const INT nThirdPart = __max(nSecondPart, nWidth - 85);
+	const INT anWidth[] = { nFirstPart, nSecondPart, nThirdPart, nWidth };
 
 	// ステータスバーをパーツに分ける。
 	SendMessageW(m_hStatusBar, SB_SETPARTS, _countof(anWidth), LPARAM(anWidth));
@@ -2016,6 +2020,8 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 	::MoveWindow(m_hCanvasWnd, rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height(), TRUE);
 	// 位置とサイズを覚えておく。
 	m_rcCanvas = rcClient;
+	if (m_hStatusBar)
+		UpdateStatusBar();
 	// サムネイルを更新。
 	if (m_pTaskbarProgress && state != SIZE_MINIMIZED)
 		m_pTaskbarProgress->SetThumbnail();

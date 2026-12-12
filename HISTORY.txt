@@ -4,6 +4,11 @@
 # History (ChangeLog) of XWordGiver (English)
 
 - 2026-12-12
+    - Return keyboard focus to the crossword after clicking a cell.
+    - Support opening the crossword context menu from the keyboard.
+    - Accumulate mouse-wheel deltas into full detents for consistent scrolling and zooming in both panes.
+    - Make Enter consistently commit clue edits and return focus to the crossword instead of inserting a stray newline.
+    - Recalculate status-bar partitions when resizing and keep them ordered in narrow windows.
     - Validate registry string types and lengths, and terminate queried strings safely.
     - Reject truncated or malformed BMP input before processing bitmap data.
     - Save bitmaps through a temporary file so failed writes preserve existing files.

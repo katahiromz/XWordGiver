@@ -21,6 +21,7 @@ public:
 	MScrollView			m_svHintsScrollView;
 	// ヒントウィンドウのUIフォント。
 	HFONT				m_hCluesFont = nullptr;
+	INT					m_nWheelDelta = 0;
 
 	// 縦のカギのコントロール群。
 	HWND				m_hwndVertCaptionStatic = nullptr; // 所有権あり。
