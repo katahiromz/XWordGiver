@@ -11,6 +11,50 @@ static constexpr INT XG_CLUES_DOCK_FLOAT_ID = 6001;
 static constexpr INT XG_CLUES_DOCK_CLOSE_ID = 6002;
 static constexpr LPCWSTR XG_CLUES_DOCK_PREVIEW_CLASS = L"XgCluesDockPreview";
 
+// cell   : 1マスの一辺のピクセル数
+// color1 : 左上・右下のマスの色
+// color2 : 右上・左下のマスの色
+// 戻り値 : 成功時はHBRUSH(使い終わったらDeleteObjectで解放)、失敗時はnullptr
+static HBRUSH CreateCheckerBrush(int cell, COLORREF color1, COLORREF color2)
+{
+    if (cell <= 0) return nullptr;
+
+    HDC hdcScreen = GetDC(nullptr);
+    HDC hdcMem    = CreateCompatibleDC(hdcScreen);
+    HBITMAP hbm   = CreateCompatibleBitmap(hdcScreen, cell * 2, cell * 2);
+    HBRUSH result = nullptr;
+
+    if (hdcMem && hbm)
+    {
+        HGDIOBJ hOld = SelectObject(hdcMem, hbm);
+
+        HBRUSH b1 = CreateSolidBrush(color1);
+        HBRUSH b2 = CreateSolidBrush(color2);
+
+        RECT rcTL = { 0,    0,    cell,     cell     };
+        RECT rcTR = { cell, 0,    cell * 2, cell     };
+        RECT rcBL = { 0,    cell, cell,     cell * 2 };
+        RECT rcBR = { cell, cell, cell * 2, cell * 2 };
+
+        FillRect(hdcMem, &rcTL, b1);
+        FillRect(hdcMem, &rcBR, b1);
+        FillRect(hdcMem, &rcTR, b2);
+        FillRect(hdcMem, &rcBL, b2);
+
+        DeleteObject(b1);
+        DeleteObject(b2);
+
+        SelectObject(hdcMem, hOld);        // ビットマップを選択解除してから使う
+        result = CreatePatternBrush(hbm);  // ブラシは内部にコピーを持つ
+    }
+
+    if (hbm)    DeleteObject(hbm);         // ブラシ作成後は削除してOK
+    if (hdcMem) DeleteDC(hdcMem);
+    ReleaseDC(nullptr, hdcScreen);
+
+    return result;
+}
+
 static LRESULT CALLBACK XgDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	switch (uMsg) {
 	case WM_ERASEBKGND:
@@ -21,20 +65,11 @@ static LRESULT CALLBACK XgDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam
 			HDC hdc = ::BeginPaint(hwnd, &ps);
 			RECT rc;
 			::GetClientRect(hwnd, &rc);
-			::FillRect(hdc, &rc, HBRUSH(::GetStockObject(BLACK_BRUSH)));
-			HPEN hPen = ::CreatePen(PS_SOLID, 3, RGB(255, 255, 255));
-			if (!hPen) {
-				::EndPaint(hwnd, &ps);
-				return 0;
-			}
-			const INT oldRop = ::SetROP2(hdc, R2_XORPEN);
-			HGDIOBJ oldPen = ::SelectObject(hdc, hPen);
-			HGDIOBJ oldBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
-			::Rectangle(hdc, 1, 1, rc.right - 1, rc.bottom - 1);
-			::SelectObject(hdc, oldBrush);
-			::SelectObject(hdc, oldPen);
-			::DeleteObject(hPen);
-			::SetROP2(hdc, oldRop);
+			HBRUSH hCheckerBrush = CreateCheckerBrush(3, RGB(64, 64, 64), RGB(200, 200, 200));
+			::FillRect(hdc, &rc, hCheckerBrush);
+			::DeleteObject(hCheckerBrush);
+			::InflateRect(&rc, -10, -10);
+			::FillRect(hdc, &rc, GetStockBrush(BLACK_BRUSH));
 			::EndPaint(hwnd, &ps);
 			return 0;
 		}
@@ -95,7 +130,7 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 		0, 0, 0, 0, hwnd, HMENU(XG_CLUES_DOCK_CLOSE_ID), xg_hInstance, nullptr);
 	m_hwndDockSplitter = ::CreateWindowExW(0, L"STATIC", nullptr,
-		WS_CHILD | WS_VISIBLE | SS_ETCHEDFRAME | SS_NOTIFY,
+		WS_CHILD | WS_VISIBLE | SS_WHITERECT | SS_NOTIFY,
 		0, 0, 0, 0, m_hwndOwner, nullptr, xg_hInstance, nullptr);
 	if (!m_hwndDockFloatButton || !m_hwndDockCloseButton || !m_hwndDockSplitter ||
 		!::SetWindowSubclass(m_hwndDockSplitter, DockSplitterProc, 1, DWORD_PTR(this))) {
