@@ -4905,16 +4905,20 @@ INT MMainWnd::Run() {
 			OnPaneNext(m_hwnd, ::GetKeyState(VK_SHIFT) < 0);
 			continue;
 		}
+		// 以下、順番が大事だよ。
 		if (m_hInputPalette && IsDialogMessageW(m_hInputPalette, &msg))
 			continue;
 		if (m_hJumpDialog && IsDialogMessageW(m_hJumpDialog, &msg))
 			continue;
 		if (m_hMarksDlg && IsDialogMessageW(m_hMarksDlg, &msg))
 			continue;
+		// m_hCluesWnd はダイアログではないが、IsDialogMessageは可能。
+		// Ctrl+Cでm_hAccelのID_COPYが発火しないように、ここでIsDialogMessageが必要。
 		if (m_hCluesWnd && IsDialogMessageW(m_hCluesWnd, &msg))
 			continue;
 		if (m_ai_helper.GetWindow() && IsDialogMessageW(m_ai_helper.GetWindow(), &msg))
 			continue;
+		// TranslateAcceleratorWはIsDialogMessageWの後で呼ぶ。
 		if (TranslateAcceleratorW(m_hwnd, m_hAccel, &msg))
 			continue;
 		TranslateMessage(&msg);
