@@ -1012,6 +1012,8 @@ void MMainWnd::ResetSettings() {
 	m_hCluesWnd.m_nWindowY = CW_USEDEFAULT;
 	m_hCluesWnd.m_nWindowCX = 420;
 	m_hCluesWnd.m_nWindowCY = 250;
+	m_hCluesWnd.m_bDocked = TRUE;
+	m_hCluesWnd.m_nDockWidth = 360;
 	m_hMarksDlg.m_nWindowX = CW_USEDEFAULT;
 	m_hMarksDlg.m_nWindowY = CW_USEDEFAULT;
 	m_ai_helper.m_nX = CW_USEDEFAULT;
@@ -1130,6 +1132,12 @@ BOOL MMainWnd::LoadSettings() {
 	}
 	if (!app_key.QueryDword(L"HintsCY", dwValue)) {
 		m_hCluesWnd.m_nWindowCY = dwValue;
+	}
+	if (!app_key.QueryDword(L"HintsDocked", dwValue)) {
+		m_hCluesWnd.m_bDocked = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"HintsDockWidth", dwValue) && dwValue >= 128 && dwValue <= 4096) {
+		m_hCluesWnd.m_nDockWidth = dwValue;
 	}
 	if (!app_key.QueryDword(L"MarksX", dwValue)) {
 		m_hMarksDlg.m_nWindowX = dwValue;
@@ -1381,6 +1389,8 @@ BOOL MMainWnd::SaveSettings() {
 	app_key.SetDword(L"HintsY", m_hCluesWnd.m_nWindowY);
 	app_key.SetDword(L"HintsCX", m_hCluesWnd.m_nWindowCX);
 	app_key.SetDword(L"HintsCY", m_hCluesWnd.m_nWindowCY);
+	app_key.SetDword(L"HintsDocked", !!m_hCluesWnd.m_bDocked);
+	app_key.SetDword(L"HintsDockWidth", m_hCluesWnd.m_nDockWidth);
 	app_key.SetDword(L"MarksX", m_hMarksDlg.m_nWindowX);
 	app_key.SetDword(L"MarksY", m_hMarksDlg.m_nWindowY);
 	app_key.SetDword(L"HelperX", m_ai_helper.m_nX);
@@ -2021,6 +2031,14 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 		cyStatus = rcStatus.Height();
 	}
 	rcClient.bottom -= cyStatus;
+
+	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
+		const INT dockWidth = std::min(m_hCluesWnd.m_nDockWidth,
+			std::max(0, rcClient.Width() - 128));
+		rcClient.right -= dockWidth;
+		::MoveWindow(m_hCluesWnd, rcClient.right, rcClient.top,
+			dockWidth, rcClient.Height(), TRUE);
+	}
 
 	// キャンバスを動かす。
 	::MoveWindow(m_hCanvasWnd, rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height(), TRUE);
@@ -3889,6 +3907,8 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 	for (INT k = 1; k < count; ++k) {
 		const INT m = (i + k * step) % count;
 		HWND hTarget = ahwnd[m];
+		if (hTarget == m_hCluesWnd && m_hCluesWnd.m_bDocked)
+			continue;
 		if (hTarget && ::IsWindowVisible(hTarget) && ::IsWindowEnabled(hTarget)) {
 			::SetForegroundWindow(hTarget);
 			break;

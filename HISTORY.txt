@@ -507,6 +507,8 @@
     - Rejected incomplete reads of AI model, dictionary, and pattern files.
     - Detected pattern-file flush and close failures.
 - 20XX-YY-ZZ ver.5.4.9
+    - Docked the Clues window to the main window by default, with drag-to-dock, detach, and close controls.
+    - Saved and restored the Clues window docking state and docked width in the registry.
 
 # 開発履歴 (Japanese)
 
@@ -1360,3 +1362,5 @@
     - AIモデル・辞書・パターンファイルの不完全な読み込みを拒否するようにした。
     - パターンファイル保存時のフラッシュ・クローズ失敗を検出するようにした。
 - 20XX-YY-ZZ ver.5.4.9
+    - 「ヒント」ウィンドウをデフォルトでメインウィンドウにドッキングし、ドラッグによるドッキング、取り外し、閉じる操作に対応。
+    - 「ヒント」ウィンドウのドッキング状態と幅をレジストリに保存・復元するようにした。
