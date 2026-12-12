@@ -1014,7 +1014,7 @@ void MMainWnd::ResetSettings() {
 	m_hCluesWnd.m_nWindowCY = 450;
 	m_hCluesWnd.m_bDocked = TRUE;
 	m_hCluesWnd.m_bDockLeft = FALSE;
-	m_hCluesWnd.m_nDockWidth = 180;
+	m_hCluesWnd.m_nDockWidth = XG_CLUES_DOCK_DEFAULT_WIDTH;
 	m_hMarksDlg.m_nWindowX = CW_USEDEFAULT;
 	m_hMarksDlg.m_nWindowY = CW_USEDEFAULT;
 	m_ai_helper.m_nX = CW_USEDEFAULT;
@@ -1140,7 +1140,8 @@ BOOL MMainWnd::LoadSettings() {
 	if (!app_key.QueryDword(L"HintsDockLeft", dwValue)) {
 		m_hCluesWnd.m_bDockLeft = !!dwValue;
 	}
-	if (!app_key.QueryDword(L"HintsDockWidth", dwValue) && dwValue >= 128 && dwValue <= 4096) {
+	if (!app_key.QueryDword(L"HintsDockWidth", dwValue) &&
+		dwValue >= XG_CLUES_DOCK_MIN_WIDTH && dwValue <= 4096) {
 		m_hCluesWnd.m_nDockWidth = dwValue;
 	}
 	if (!app_key.QueryDword(L"MarksX", dwValue)) {

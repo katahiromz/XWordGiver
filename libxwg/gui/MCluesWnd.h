@@ -10,6 +10,8 @@
 #define XGWM_HIGHLIGHT1 (WM_APP + 200)
 
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
+constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;
+constexpr INT XG_CLUES_DOCK_DEFAULT_WIDTH = 120;
 
 class MCluesWnd : public MWindowBase {
 public:
@@ -44,11 +46,12 @@ public:
 	BOOL m_bDockLeft = FALSE;
 	BOOL m_bTitleDrag = FALSE;
 	BOOL m_bDockWidthDrag = FALSE;
-	INT m_nDockWidth = 180;
+	INT m_nDockWidth = XG_CLUES_DOCK_DEFAULT_WIDTH;
 	INT m_nSplitterDragOffset = 0;
 	HWND m_hwndOwner = nullptr;
 	HWND m_hwndDockSplitter = nullptr;
-	HWND m_hwndDockPreview = nullptr;
+	BOOL m_bDockPreviewVisible = FALSE;
+	RECT m_rcDockPreview = {};
 	HWND m_hwndDockFloatButton = nullptr;
 	HWND m_hwndDockCloseButton = nullptr;
 
@@ -108,6 +111,7 @@ protected:
 	void PaintDockHeader(HWND hwnd);
 	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);
 	INT GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const;
+	BOOL DrawDockPreview(const RECT& rcPreview);
 	void UpdateDockPreview(const RECT& rcWindow);
 	void DestroyDockPreview();
 	static LRESULT CALLBACK DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam,
@@ -133,7 +137,7 @@ protected:
 
 	// WM_GETMINMAXINFO
 	void OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo) noexcept {
-		lpMinMaxInfo->ptMinTrackSize.x = m_bDocked ? 128 : 256;
+		lpMinMaxInfo->ptMinTrackSize.x = m_bDocked ? XG_CLUES_DOCK_MIN_WIDTH : 256;
 		lpMinMaxInfo->ptMinTrackSize.y = 128;
 	}
 

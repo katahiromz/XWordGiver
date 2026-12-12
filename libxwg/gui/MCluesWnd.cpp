@@ -59,7 +59,7 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 		0, 0, 0, 0, hwnd, HMENU(XG_CLUES_DOCK_CLOSE_ID), xg_hInstance, nullptr);
 	m_hwndDockSplitter = ::CreateWindowExW(0, L"STATIC", nullptr,
-		WS_CHILD | WS_VISIBLE | SS_ETCHEDFRAME,
+		WS_CHILD | WS_VISIBLE | SS_ETCHEDFRAME | SS_NOTIFY,
 		0, 0, 0, 0, m_hwndOwner, nullptr, xg_hInstance, nullptr);
 	if (!m_hwndDockFloatButton || !m_hwndDockCloseButton || !m_hwndDockSplitter ||
 		!::SetWindowSubclass(m_hwndDockSplitter, DockSplitterProc, 1, DWORD_PTR(this))) {
@@ -384,13 +384,13 @@ void MCluesWnd::ResizeDockedPane(HWND hwndSplitter, LPARAM lParam) {
 	::MapWindowPoints(hwndSplitter, m_hwndOwner, &pt, 1);
 	RECT rcOwner;
 	::GetClientRect(m_hwndOwner, &rcOwner);
-	const INT maxWidth = (std::max)(128, (std::min)(4096,
+	const INT maxWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(4096,
 		INT(rcOwner.right - rcOwner.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH));
 	const INT splitterX = pt.x - m_nSplitterDragOffset;
 	const INT proposedWidth = m_bDockLeft
 		? INT(splitterX - rcOwner.left)
 		: INT(rcOwner.right - splitterX - XG_CLUES_DOCK_SPLITTER_WIDTH);
-	m_nDockWidth = (std::max)(128, (std::min)(maxWidth, proposedWidth));
+	m_nDockWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(maxWidth, proposedWidth));
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 }
 
@@ -458,30 +458,45 @@ INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	return 0;
 }
 
+BOOL MCluesWnd::DrawDockPreview(const RECT& rcPreview) {
+	HDC hdc = ::GetDC(nullptr);
+	if (!hdc) {
+		::OutputDebugStringW(L"Failed to acquire DC for clues docking preview.\n");
+		return FALSE;
+	}
+	const INT oldRop = ::SetROP2(hdc, R2_XORPEN);
+	HGDIOBJ oldPen = ::SelectObject(hdc, ::GetStockObject(WHITE_PEN));
+	HGDIOBJ oldBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
+	const BOOL drawn = ::Rectangle(hdc, rcPreview.left, rcPreview.top,
+		rcPreview.right, rcPreview.bottom);
+	::SelectObject(hdc, oldBrush);
+	::SelectObject(hdc, oldPen);
+	::SetROP2(hdc, oldRop);
+	::ReleaseDC(nullptr, hdc);
+	if (!drawn)
+		::OutputDebugStringW(L"Failed to draw clues docking preview.\n");
+	return drawn;
+}
+
 void MCluesWnd::UpdateDockPreview(const RECT& rcWindow) {
 	RECT rcPreview;
 	if (!GetDockCandidate(rcWindow, rcPreview)) {
 		DestroyDockPreview();
 		return;
 	}
-	if (!m_hwndDockPreview) {
-		m_hwndDockPreview = ::CreateWindowExW(WS_EX_TRANSPARENT, L"STATIC", nullptr,
-			WS_CHILD | SS_BLACKFRAME, 0, 0, 0, 0, m_hwndOwner, nullptr, xg_hInstance, nullptr);
-		if (!m_hwndDockPreview) {
-			::OutputDebugStringW(L"Failed to create clues docking preview.\n");
-			return;
-		}
+	if (m_bDockPreviewVisible && ::EqualRect(&m_rcDockPreview, &rcPreview))
+		return;
+	DestroyDockPreview();
+	if (DrawDockPreview(rcPreview)) {
+		m_rcDockPreview = rcPreview;
+		m_bDockPreviewVisible = TRUE;
 	}
-	::MapWindowPoints(nullptr, m_hwndOwner, reinterpret_cast<POINT*>(&rcPreview), 2);
-	::SetWindowPos(m_hwndDockPreview, HWND_TOP, rcPreview.left, rcPreview.top,
-		rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
-		SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 void MCluesWnd::DestroyDockPreview() {
-	if (m_hwndDockPreview) {
-		::DestroyWindow(m_hwndDockPreview);
-		m_hwndDockPreview = nullptr;
+	if (m_bDockPreviewVisible) {
+		DrawDockPreview(m_rcDockPreview);
+		m_bDockPreviewVisible = FALSE;
 	}
 }
 

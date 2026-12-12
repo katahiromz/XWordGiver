@@ -202,11 +202,13 @@ static void TestCluesDocking() {
 	LOGFONTW font = {};
 	CHECK(GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font));
 	MCluesWnd window(horizontal, vertical, clues, font);
+	CHECK(window.m_nDockWidth == 120);
 	window.m_hwndCanvas = canvas;
 	window.m_nDockWidth = 150;
 	CHECK(window.CreateDx(owner));
 	CHECK(window.m_hwndDockSplitter != nullptr);
 	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
+	CHECK(SendMessageW(window.m_hwndDockSplitter, WM_NCHITTEST, 0, 0) == HTCLIENT);
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.m_hwndDockSplitter == nullptr);
 	CHECK(window.SetDocked(TRUE));
@@ -219,24 +221,25 @@ static void TestCluesDocking() {
 		rcCanvas.right + 26, rcCanvas.top + 210 };
 	window.m_bTitleDrag = TRUE;
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_hwndDockPreview != nullptr);
-	RECT preview;
-	CHECK(GetWindowRect(window.m_hwndDockPreview, &preview));
+	CHECK(window.m_bDockPreviewVisible);
+	RECT preview = window.m_rcDockPreview;
 	CHECK(preview.right == rcCanvas.right);
 	CHECK(preview.right - preview.left == 150);
+	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
+	CHECK(window.m_bDockPreviewVisible && EqualRect(&preview, &window.m_rcDockPreview));
 
 	RECT outside = { rcCanvas.left - 300, rcCanvas.top, rcCanvas.left - 100, rcCanvas.top + 100 };
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&outside));
-	CHECK(window.m_hwndDockPreview == nullptr);
+	CHECK(!window.m_bDockPreviewVisible);
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_hwndDockPreview != nullptr);
+	CHECK(window.m_bDockPreviewVisible);
 	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
 		candidate.right - candidate.left, candidate.bottom - candidate.top,
 		SWP_NOZORDER | SWP_NOACTIVATE));
 	SendMessageW(window, WM_EXITSIZEMOVE, 0, 0);
 	CHECK(window.m_bDocked && !window.m_bDockLeft);
 	CHECK(window.m_nDockWidth == 150);
-	CHECK(window.m_hwndDockPreview == nullptr);
+	CHECK(!window.m_bDockPreviewVisible);
 	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
 
 	CHECK(window.SetDocked(FALSE));
@@ -244,8 +247,8 @@ static void TestCluesDocking() {
 		rcCanvas.left + 230, rcCanvas.top + 210 };
 	window.m_bTitleDrag = TRUE;
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
-	CHECK(window.m_hwndDockPreview != nullptr);
-	CHECK(GetWindowRect(window.m_hwndDockPreview, &preview));
+	CHECK(window.m_bDockPreviewVisible);
+	preview = window.m_rcDockPreview;
 	CHECK(preview.left == rcCanvas.left);
 	CHECK(preview.right - preview.left == 150);
 	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
@@ -276,6 +279,16 @@ static void TestCluesDocking() {
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.SetDocked(TRUE));
 	CHECK(window.m_nDockWidth == 200);
+
+	CHECK(MoveWindow(window.m_hwndDockSplitter, rcOwner.right - 200 - XG_CLUES_DOCK_SPLITTER_WIDTH,
+		0, XG_CLUES_DOCK_SPLITTER_WIDTH, 500, FALSE));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(3, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(103, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONUP, 0, MAKELPARAM(103, 10));
+	CHECK(window.m_nDockWidth == 120);
+	CHECK(window.SetDocked(FALSE));
+	CHECK(window.SetDocked(TRUE));
+	CHECK(window.m_nDockWidth == 120);
 
 	CHECK(DestroyWindow(window));
 	CHECK(DestroyWindow(owner));
