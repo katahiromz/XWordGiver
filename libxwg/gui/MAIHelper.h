@@ -179,6 +179,13 @@ public:
 	BOOL OpenGUI(HWND hwndOwner);   // 開く(既に開いていれば前面に出す)
 	void CloseGUI();
 	HWND GetWindow() const { return m_hwnd; }
+	// メインウィンドウへの上下ドッキング。
+	BOOL SetDocked(BOOL bDocked);
+	BOOL m_bDocked = TRUE;
+	BOOL m_bDockTop = FALSE;          // TRUE=上、FALSE=下
+	INT  m_nDockHeight = 200;         // ドッキング時の高さ
+	HWND m_hwndDockSplitter = nullptr;
+	HWND m_hwndOwner = nullptr;
 #else
 	HWND GetWindow() const { return nullptr; }
 #endif
@@ -206,9 +213,25 @@ private:
 	size_t       m_nHistoryIndex = 0;
 	MStringW     m_historyPending;
 
+	// ドッキング用
+	BOOL         m_bTitleDrag = FALSE;
+	BOOL         m_bDockHeightDrag = FALSE;
+	INT          m_nSplitterDragOffset = 0;
+	HWND         m_hwndDockPreview = nullptr;
+	BOOL         m_bDockPreviewVisible = FALSE;
+	RECT         m_rcDockPreview = {};
+	HWND         m_hwndDockFloatButton = nullptr;
+	HWND         m_hwndDockCloseButton = nullptr;
+	HWND         m_hwndDockTooltip = nullptr;
+	HWND         m_hwndDockHot = nullptr;
+	MStringW     m_strDockFloatTip;
+	MStringW     m_strDockCloseTip;
+
 	static LRESULT CALLBACK Edt1Proc(HWND, UINT, WPARAM, LPARAM);
 	static LRESULT CALLBACK Lst1Proc(HWND, UINT, WPARAM, LPARAM);
 	static INT_PTR CALLBACK DialogProc(HWND, UINT, WPARAM, LPARAM);
+	static LRESULT CALLBACK DockButtonProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+	static LRESULT CALLBACK DockSplitterProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
 	void InitControls(HWND hwnd);
 	void ApplyLayout(HWND hwnd);
@@ -223,5 +246,34 @@ private:
 	void HistoryGoBack(HWND hwndEdit);
 	void HistoryGoForward(HWND hwndEdit);
 	void AppendToList(const MStringW& line);
+
+	BOOL CreateDockControls(HWND hwnd);
+	void DestroyDockControls();
+	BOOL CreateDockTooltip(HWND hwnd);
+	void DrawDockButton(const DRAWITEMSTRUCT* pdis);
+	void ShowDockContextMenu(INT x, INT y);
+	void UpdateSystemMenu();
+	void PaintDockHeader(HWND hwnd);
+	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);
+	INT  GetDockHeightFor(INT nFloatHeight) const;
+	INT  GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const;
+	BOOL DrawDockPreview(const RECT& rcPreview);
+	void UpdateDockPreview(const RECT& rcWindow);
+	void DestroyDockPreview();
 #endif
 };
+
+// ドッキング定数（MMainWnd::OnSize からも参照）
+#ifndef MAIHELPER_NO_GUI
+constexpr INT XG_AIHELPER_DOCK_HEADER_HEIGHT = 28;
+constexpr INT XG_AIHELPER_DOCK_SPLITTER_HEIGHT = 6;
+constexpr INT XG_AIHELPER_DOCK_MIN_HEIGHT = 120;
+constexpr INT XG_AIHELPER_DOCK_DEFAULT_HEIGHT = 200;
+constexpr INT XG_AIHELPER_DOCK_SNAP_BAND = 100;
+constexpr INT XG_AIHELPER_DOCK_FLOAT_ID = 6101;
+constexpr INT XG_AIHELPER_DOCK_CLOSE_ID = 6102;
+// システムメニューのドッキング用コマンド(下位4ビットは0、0xF000未満)。
+constexpr UINT XG_AIHELPER_SC_DOCK_TOP = 0x0F30;
+constexpr UINT XG_AIHELPER_SC_DOCK_BOTTOM = 0x0F40;
+#endif
+

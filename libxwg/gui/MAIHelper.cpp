@@ -10,11 +10,13 @@
 #include <imm.h>
 #include <cassert>
 #include <memory>
+#include <algorithm>
 #include <strsafe.h>
 #include "AIModelsDat.h"
 #include "marks.h"
 #include "resource.h"
 #include "MAIHelper.h"
+#include "gui-utils.h"
 
 #ifdef _MSC_VER
 	#pragma comment(lib, "winhttp.lib")
@@ -1863,7 +1865,7 @@ void MAIHelper::OnZoom(int nDelta) {
 
 // 現在のフォント(m_hFont)の基準単位から、各コントロールを配置する。
 // 元のリソース(283x133 DU)と同じ並びで、lst1が伸縮し、下の入力欄は下端に追従する。
-// 起動時・リサイズ時・ズーム時に呼ぶ。
+// ドッキング時は上端にヘッダー分の余白を取る。起動時・リサイズ時・ズーム時に呼ぶ。
 void MAIHelper::ApplyLayout(HWND hwnd) {
 	LONG baseUnitX, baseUnitY;
 	ComputeDialogBaseUnits(m_hFont, baseUnitX, baseUnitY);
@@ -1873,6 +1875,7 @@ void MAIHelper::ApplyLayout(HWND hwnd) {
 	RECT rcClient;
 	GetClientRect(hwnd, &rcClient);
 	const int W = rcClient.right, H = rcClient.bottom;
+	const int yTop = m_bDocked ? XG_AIHELPER_DOCK_HEADER_HEIGHT : 0;
 
 	int cxFairy = X(20), cyFairy = Y(20);
 	if (m_hbmFairy) {
@@ -1888,16 +1891,24 @@ void MAIHelper::ApplyLayout(HWND hwnd) {
 	int cxEdt = xOK - X(10) - xCtl;
 	if (cxEdt < X(20))
 		cxEdt = X(20);
-	int cyLst = H - Y(34) - Y(7);
+	int cyLst = H - yTop - Y(34) - Y(7);
 	if (cyLst < Y(10))
 		cyLst = Y(10);
 	int cxLst = W - X(10);
 	if (cxLst < X(10))
 		cxLst = X(10);
 
+	// ドッキング時はヘッダー右側にフロート/閉じるボタンを置く。
+	if (m_bDocked && m_hwndDockFloatButton && m_hwndDockCloseButton) {
+		const int btnSize = XG_AIHELPER_DOCK_HEADER_HEIGHT - 4;
+		const int yBtn = 2;
+		::MoveWindow(m_hwndDockCloseButton, W - btnSize - 2, yBtn, btnSize, btnSize, TRUE);
+		::MoveWindow(m_hwndDockFloatButton, W - btnSize * 2 - 4, yBtn, btnSize, btnSize, TRUE);
+	}
+
 	struct ITEM { int id, x, y, cx, cy; };
 	const ITEM items[] = {
-		{ lst1, X(5),  Y(7),        cxLst,  cyLst },
+		{ lst1, X(5),  yTop + Y(7), cxLst,  cyLst },
 		{ stc1, X(5),  H - Y(33),   cxFairy, cyFairy },
 		{ stc2, xCtl,  yRow - Y(11), cxEdt, Y(10) },
 		{ edt1, xCtl,  yRow,        cxEdt,  Y(14) },
@@ -2006,7 +2017,7 @@ static void RememberRect(HWND hwnd, INT& x, INT& y, INT& cx, INT& cy) {
 
 // WM_MOVE
 void MAIHelper::OnMove(HWND hwnd) {
-	if (!m_bGuiReady)
+	if (!m_bGuiReady || m_bDocked)
 		return;
 
 	RememberRect(hwnd, m_nX, m_nY, m_nCX, m_nCY);
@@ -2020,7 +2031,9 @@ void MAIHelper::OnSize(HWND hwnd) {
 	// サイズに合わせてダイアログ項目のレイアウト修正。
 	ApplyLayout(hwnd);
 
-	RememberRect(hwnd, m_nX, m_nY, m_nCX, m_nCY);
+	// ドッキング中はフローティング用の位置・サイズを上書きしない。
+	if (!m_bDocked)
+		RememberRect(hwnd, m_nX, m_nY, m_nCX, m_nCY);
 }
 
 // IDOK（Enterボタン）
@@ -2037,6 +2050,8 @@ void MAIHelper::OnOK(HWND hwnd) {
 void MAIHelper::OnDestroy() {
 	Stop();
 	m_bGuiReady = false;
+	DestroyDockPreview();
+	DestroyDockControls();
 	m_hwnd = nullptr;
 	m_outputBuffer.clear();
 
@@ -2053,6 +2068,567 @@ void MAIHelper::OnDestroy() {
 		DeleteObject(m_hbmFairy);
 		m_hbmFairy = nullptr;
 	}
+
+	// ドッキング中に破棄されたらメインのレイアウトを更新する。
+	if (m_bDocked && m_hwndOwner && ::IsWindow(m_hwndOwner))
+		::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+}
+
+// ---------------------------------------------------------------------------
+// ドッキング（上/下）
+// ---------------------------------------------------------------------------
+
+namespace {
+enum XG_AIHELPER_DOCK_TEXT {
+	XG_AIHELPER_DOCK_TEXT_RESTORE, XG_AIHELPER_DOCK_TEXT_CLOSE,
+	XG_AIHELPER_DOCK_TEXT_RESTORE_MENU, XG_AIHELPER_DOCK_TEXT_CLOSE_MENU,
+	XG_AIHELPER_DOCK_TEXT_DOCK_TOP, XG_AIHELPER_DOCK_TEXT_DOCK_BOTTOM,
+};
+static LPCWSTR XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT kind) {
+	const bool ja = XgIsUserJapanese();
+	switch (kind) {
+	case XG_AIHELPER_DOCK_TEXT_RESTORE:      return ja ? L"ウィンドウに戻す" : L"Restore to window";
+	case XG_AIHELPER_DOCK_TEXT_CLOSE:        return ja ? L"閉じる" : L"Close";
+	case XG_AIHELPER_DOCK_TEXT_RESTORE_MENU: return ja ? L"ウィンドウに戻す(&W)" : L"Restore to &window";
+	case XG_AIHELPER_DOCK_TEXT_CLOSE_MENU:   return ja ? L"閉じる(&C)" : L"&Close";
+	case XG_AIHELPER_DOCK_TEXT_DOCK_TOP:     return ja ? L"上にドッキング(&T)" : L"Dock to &top";
+	case XG_AIHELPER_DOCK_TEXT_DOCK_BOTTOM:  return ja ? L"下にドッキング(&B)" : L"Dock to &bottom";
+	}
+	return L"";
+}
+
+static constexpr LPCWSTR XG_AIHELPER_DOCK_PREVIEW_CLASS = L"XgAIHelperDockPreview";
+
+static LRESULT CALLBACK XgAIHelperDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	switch (uMsg) {
+	case WM_ERASEBKGND:
+		return TRUE;
+	case WM_PAINT:
+		{
+			PAINTSTRUCT ps;
+			HDC hdc = ::BeginPaint(hwnd, &ps);
+			RECT rc;
+			::GetClientRect(hwnd, &rc);
+			HBRUSH hCheckerBrush = XgCreateCheckerBrush(2, RGB(64, 64, 64), RGB(200, 200, 200));
+			::FillRect(hdc, &rc, hCheckerBrush);
+			::DeleteObject(hCheckerBrush);
+			::InflateRect(&rc, -5, -5);
+			::FillRect(hdc, &rc, GetStockBrush(BLACK_BRUSH));
+			::EndPaint(hwnd, &ps);
+			return 0;
+		}
+	case WM_NCHITTEST:
+		return HTTRANSPARENT;
+	case WM_MOUSEACTIVATE:
+		return MA_NOACTIVATE;
+	}
+	return ::DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+} // namespace
+
+BOOL MAIHelper::CreateDockControls(HWND hwnd) {
+	if (m_hwndDockFloatButton || m_hwndDockCloseButton)
+		return TRUE;
+
+	m_hwndDockFloatButton = ::CreateWindowExW(0, L"BUTTON", L"↗",
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+		0, 0, 0, 0, hwnd, HMENU(XG_AIHELPER_DOCK_FLOAT_ID), m_hInst, nullptr);
+	m_hwndDockCloseButton = ::CreateWindowExW(0, L"BUTTON", L"×",
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+		0, 0, 0, 0, hwnd, HMENU(XG_AIHELPER_DOCK_CLOSE_ID), m_hInst, nullptr);
+	m_hwndDockSplitter = ::CreateWindowExW(0, L"STATIC", nullptr,
+		WS_CHILD | WS_VISIBLE | SS_WHITERECT | SS_NOTIFY,
+		0, 0, 0, 0, m_hwndOwner, nullptr, m_hInst, nullptr);
+	if (!m_hwndDockFloatButton || !m_hwndDockCloseButton || !m_hwndDockSplitter ||
+		!::SetWindowSubclass(m_hwndDockSplitter, DockSplitterProc, 1, DWORD_PTR(this))) {
+		DestroyDockControls();
+		return FALSE;
+	}
+	::SetWindowSubclass(m_hwndDockFloatButton, DockButtonProc, 2, DWORD_PTR(this));
+	::SetWindowSubclass(m_hwndDockCloseButton, DockButtonProc, 2, DWORD_PTR(this));
+	CreateDockTooltip(hwnd);
+
+	HFONT hFont = HFONT(::GetStockObject(DEFAULT_GUI_FONT));
+	::SendMessageW(m_hwndDockFloatButton, WM_SETFONT, WPARAM(hFont), TRUE);
+	::SendMessageW(m_hwndDockCloseButton, WM_SETFONT, WPARAM(hFont), TRUE);
+	return TRUE;
+}
+
+void MAIHelper::DestroyDockControls() {
+	if (m_hwndDockTooltip) {
+		::DestroyWindow(m_hwndDockTooltip);
+		m_hwndDockTooltip = nullptr;
+	}
+	m_hwndDockHot = nullptr;
+	if (m_hwndDockSplitter) {
+		::DestroyWindow(m_hwndDockSplitter);
+		m_hwndDockSplitter = nullptr;
+	}
+	if (m_hwndDockFloatButton) {
+		::DestroyWindow(m_hwndDockFloatButton);
+		m_hwndDockFloatButton = nullptr;
+	}
+	if (m_hwndDockCloseButton) {
+		::DestroyWindow(m_hwndDockCloseButton);
+		m_hwndDockCloseButton = nullptr;
+	}
+}
+
+BOOL MAIHelper::CreateDockTooltip(HWND hwnd) {
+	if (m_hwndDockTooltip)
+		return TRUE;
+	m_hwndDockTooltip = ::CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+		WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+		CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+		hwnd, nullptr, m_hInst, nullptr);
+	if (!m_hwndDockTooltip)
+		return FALSE;
+
+	m_strDockFloatTip = XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_RESTORE);
+	m_strDockCloseTip = XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_CLOSE);
+
+	auto addTool = [&](HWND hwndBtn, MStringW& text) {
+		TOOLINFOW ti = { sizeof(ti) };
+		ti.uFlags = TTF_IDISHWND;
+		ti.hwnd = hwnd;
+		ti.uId = UINT_PTR(hwndBtn);
+		ti.lpszText = const_cast<LPWSTR>(text.c_str());
+		::SendMessageW(m_hwndDockTooltip, TTM_ADDTOOLW, 0, LPARAM(&ti));
+	};
+	addTool(m_hwndDockFloatButton, m_strDockFloatTip);
+	addTool(m_hwndDockCloseButton, m_strDockCloseTip);
+	return TRUE;
+}
+
+LRESULT CALLBACK MAIHelper::DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+	LPARAM lParam, UINT_PTR id, DWORD_PTR refData)
+{
+	auto self = reinterpret_cast<MAIHelper*>(refData);
+	switch (uMsg) {
+	case WM_MOUSEMOVE:
+		if (self->m_hwndDockHot != hwnd) {
+			self->m_hwndDockHot = hwnd;
+			TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+			::TrackMouseEvent(&tme);
+			::InvalidateRect(hwnd, nullptr, FALSE);
+		}
+		break;
+	case WM_MOUSELEAVE:
+		if (self->m_hwndDockHot == hwnd) {
+			self->m_hwndDockHot = nullptr;
+			::InvalidateRect(hwnd, nullptr, FALSE);
+		}
+		break;
+	case WM_NCDESTROY:
+		if (self->m_hwndDockHot == hwnd)
+			self->m_hwndDockHot = nullptr;
+		::RemoveWindowSubclass(hwnd, DockButtonProc, id);
+		break;
+	}
+	switch (uMsg) {
+	case WM_MOUSEMOVE:
+	case WM_LBUTTONDOWN:
+	case WM_LBUTTONUP:
+	case WM_RBUTTONDOWN:
+	case WM_RBUTTONUP:
+		if (self->m_hwndDockTooltip) {
+			MSG msg = { hwnd, uMsg, wParam, lParam };
+			::SendMessageW(self->m_hwndDockTooltip, TTM_RELAYEVENT, 0, LPARAM(&msg));
+		}
+		break;
+	}
+	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+void MAIHelper::DrawDockButton(const DRAWITEMSTRUCT* pdis) {
+	const BOOL bClose = (pdis->CtlID == UINT(XG_AIHELPER_DOCK_CLOSE_ID));
+	const BOOL bHot = (m_hwndDockHot == pdis->hwndItem);
+	const BOOL bPressed = !!(pdis->itemState & ODS_SELECTED);
+	HDC hdc = pdis->hDC;
+	RECT rc = pdis->rcItem;
+
+	const COLORREF face = ::GetSysColor(COLOR_BTNFACE);
+	COLORREF bg = face, fg = ::GetSysColor(COLOR_BTNTEXT);
+	if (bClose) {
+		if (bPressed) {
+			bg = RGB(241, 112, 122);
+			fg = RGB(255, 255, 255);
+		} else if (bHot) {
+			bg = RGB(232, 17, 35);
+			fg = RGB(255, 255, 255);
+		}
+	} else {
+		const COLORREF hilite = ::GetSysColor(COLOR_HIGHLIGHT);
+		if (bPressed)
+			bg = XgBlendColor(face, hilite, 40);
+		else if (bHot)
+			bg = XgBlendColor(face, hilite, 18);
+	}
+
+	HBRUSH hbr = ::CreateSolidBrush(bg);
+	::FillRect(hdc, &rc, hbr);
+	::DeleteObject(hbr);
+
+	LOGFONTW lf = {};
+	lf.lfHeight = -(rc.bottom - rc.top) * 55 / 100;
+	lf.lfCharSet = SYMBOL_CHARSET;
+	lf.lfQuality = CLEARTYPE_QUALITY;
+	lstrcpyW(lf.lfFaceName, L"Marlett");
+	HFONT hFont = ::CreateFontIndirectW(&lf);
+	BOOL bDrawn = FALSE;
+	if (hFont) {
+		HGDIOBJ hOldFont = ::SelectObject(hdc, hFont);
+		WCHAR szFace[LF_FACESIZE] = L"";
+		::GetTextFaceW(hdc, _countof(szFace), szFace);
+		if (lstrcmpiW(szFace, L"Marlett") == 0) {
+			::SetBkMode(hdc, TRANSPARENT);
+			::SetTextColor(hdc, fg);
+			const WCHAR ch = bClose ? L'r' : L'2';
+			::DrawTextW(hdc, &ch, 1, &rc,
+				DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+			bDrawn = TRUE;
+		}
+		::SelectObject(hdc, hOldFont);
+		::DeleteObject(hFont);
+	}
+	if (!bDrawn) {
+		RECT rcIcon = rc;
+		::InflateRect(&rcIcon, -4, -4);
+		::DrawFrameControl(hdc, &rcIcon, DFC_CAPTION,
+			(bClose ? DFCS_CAPTIONCLOSE : DFCS_CAPTIONRESTORE) | DFCS_FLAT);
+	}
+
+	if ((pdis->itemState & ODS_FOCUS) && !(pdis->itemState & ODS_NOFOCUSRECT)) {
+		RECT rcFocus = pdis->rcItem;
+		::InflateRect(&rcFocus, -3, -3);
+		::DrawFocusRect(hdc, &rcFocus);
+	}
+}
+
+void MAIHelper::ShowDockContextMenu(INT x, INT y) {
+	HMENU hMenu = ::CreatePopupMenu();
+	if (!hMenu)
+		return;
+	::AppendMenuW(hMenu, MF_STRING, XG_AIHELPER_DOCK_FLOAT_ID, XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_RESTORE_MENU));
+	::AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+	::AppendMenuW(hMenu, MF_STRING, XG_AIHELPER_DOCK_CLOSE_ID, XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_CLOSE_MENU));
+
+	const UINT nCmd = ::TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_RETURNCMD,
+		x, y, 0, m_hwnd, nullptr);
+	::DestroyMenu(hMenu);
+	::PostMessageW(m_hwnd, WM_NULL, 0, 0);
+	if (nCmd)
+		::PostMessageW(m_hwnd, WM_COMMAND, nCmd, 0);
+}
+
+void MAIHelper::UpdateSystemMenu() {
+	if (!m_hwnd || m_bDocked)
+		return;
+	HMENU hSysMenu = ::GetSystemMenu(m_hwnd, FALSE);
+	if (!hSysMenu)
+		return;
+
+	const UINT uEnable = (m_hwndOwner && ::IsWindow(m_hwndOwner)) ? MF_ENABLED : MF_GRAYED;
+	if (::GetMenuState(hSysMenu, XG_AIHELPER_SC_DOCK_TOP, MF_BYCOMMAND) == UINT(-1)) {
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_STRING | uEnable,
+			XG_AIHELPER_SC_DOCK_TOP, XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_DOCK_TOP));
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_STRING | uEnable,
+			XG_AIHELPER_SC_DOCK_BOTTOM, XgAIHelperDockText(XG_AIHELPER_DOCK_TEXT_DOCK_BOTTOM));
+		::InsertMenuW(hSysMenu, SC_CLOSE, MF_BYCOMMAND | MF_SEPARATOR, 0, nullptr);
+	} else {
+		::EnableMenuItem(hSysMenu, XG_AIHELPER_SC_DOCK_TOP, MF_BYCOMMAND | uEnable);
+		::EnableMenuItem(hSysMenu, XG_AIHELPER_SC_DOCK_BOTTOM, MF_BYCOMMAND | uEnable);
+	}
+}
+
+// メインウィンドウの「コンテンツ領域」(ツールバー下〜ステータスバー上)を
+// オーナークライアント座標で返す。OnSize と同じ基準。
+static void GetMainContentRect(const MMainWnd& main, HWND hwndOwner, RECT& rcContent) {
+	::GetClientRect(hwndOwner, &rcContent);
+	if (main.m_bShowToolBar && main.m_hToolBar && ::IsWindow(main.m_hToolBar)) {
+		RECT rcTB;
+		::GetWindowRect(main.m_hToolBar, &rcTB);
+		rcContent.top += (rcTB.bottom - rcTB.top);
+	}
+	if (main.m_bShowStatusBar && main.m_hStatusBar && ::IsWindow(main.m_hStatusBar)) {
+		RECT rcSB;
+		::GetWindowRect(main.m_hStatusBar, &rcSB);
+		rcContent.bottom -= (rcSB.bottom - rcSB.top);
+	}
+	if (rcContent.bottom < rcContent.top)
+		rcContent.bottom = rcContent.top;
+}
+
+void MAIHelper::PaintDockHeader(HWND hwnd) {
+	PAINTSTRUCT ps;
+	HDC hdc = ::BeginPaint(hwnd, &ps);
+	RECT rcClient;
+	::GetClientRect(hwnd, &rcClient);
+	// ダイアログ相当の背景色でクライアント全体を塗り、未描画領域のゴミを消す。
+	::FillRect(hdc, &ps.rcPaint, ::GetSysColorBrush(COLOR_BTNFACE));
+	if (m_bDocked && ps.rcPaint.top < XG_AIHELPER_DOCK_HEADER_HEIGHT) {
+		RECT rcHeader = { 0, 0, rcClient.right, XG_AIHELPER_DOCK_HEADER_HEIGHT };
+		::FillRect(hdc, &rcHeader, ::GetSysColorBrush(COLOR_BTNFACE));
+		// ヘッダー下端に薄い区切り線。
+		HPEN hPen = ::CreatePen(PS_SOLID, 1, ::GetSysColor(COLOR_3DSHADOW));
+		HGDIOBJ hOld = ::SelectObject(hdc, hPen);
+		::MoveToEx(hdc, 0, XG_AIHELPER_DOCK_HEADER_HEIGHT - 1, nullptr);
+		::LineTo(hdc, rcClient.right, XG_AIHELPER_DOCK_HEADER_HEIGHT - 1);
+		::SelectObject(hdc, hOld);
+		::DeleteObject(hPen);
+		::SetBkMode(hdc, TRANSPARENT);
+		::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
+		rcHeader.left = 8;
+		rcHeader.right -= 60;
+		const WCHAR* title = XgIsUserJapanese() ? L"AIヘルパー" : L"AI Helper";
+		::DrawTextW(hdc, title, -1, &rcHeader,
+			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+	}
+	::EndPaint(hwnd, &ps);
+}
+
+void MAIHelper::ResizeDockedPane(HWND hwndSplitter, LPARAM lParam) {
+	POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+	::MapWindowPoints(hwndSplitter, m_hwndOwner, &pt, 1);
+	RECT rcContent;
+	GetMainContentRect(m_hMainWnd, m_hwndOwner, rcContent);
+	const INT contentH = rcContent.bottom - rcContent.top;
+	const INT maxHeight = (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT, (std::min)(4096,
+		contentH - 128 - XG_AIHELPER_DOCK_SPLITTER_HEIGHT));
+	const INT splitterY = pt.y - m_nSplitterDragOffset;
+	const INT proposedHeight = m_bDockTop
+		? INT(splitterY - rcContent.top)
+		: INT(rcContent.bottom - splitterY - XG_AIHELPER_DOCK_SPLITTER_HEIGHT);
+	m_nDockHeight = (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT, (std::min)(maxHeight, proposedHeight));
+	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+}
+
+LRESULT CALLBACK MAIHelper::DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+	LPARAM lParam, UINT_PTR id, DWORD_PTR refData)
+{
+	auto self = reinterpret_cast<MAIHelper*>(refData);
+	switch (uMsg) {
+	case WM_SETCURSOR:
+		::SetCursor(::LoadCursorW(nullptr, IDC_SIZENS));
+		return TRUE;
+	case WM_LBUTTONDOWN:
+		self->m_nSplitterDragOffset = GET_Y_LPARAM(lParam);
+		self->m_bDockHeightDrag = TRUE;
+		::SetCapture(hwnd);
+		return 0;
+	case WM_MOUSEMOVE:
+		if (self->m_bDockHeightDrag) {
+			self->ResizeDockedPane(hwnd, lParam);
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+		if (self->m_bDockHeightDrag) {
+			self->ResizeDockedPane(hwnd, lParam);
+			self->m_bDockHeightDrag = FALSE;
+			::ReleaseCapture();
+			return 0;
+		}
+		break;
+	case WM_CANCELMODE:
+		if (::GetCapture() == hwnd)
+			::ReleaseCapture();
+		self->m_bDockHeightDrag = FALSE;
+		break;
+	case WM_CAPTURECHANGED:
+		self->m_bDockHeightDrag = FALSE;
+		break;
+	case WM_NCDESTROY:
+		::RemoveWindowSubclass(hwnd, DockSplitterProc, id);
+		break;
+	}
+	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+INT MAIHelper::GetDockHeightFor(INT nFloatHeight) const {
+	HWND hwndBase = m_hwndOwner;
+	if (!hwndBase || !::IsWindow(hwndBase))
+		return (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT, nFloatHeight);
+	RECT rcContent;
+	GetMainContentRect(m_hMainWnd, hwndBase, rcContent);
+	const INT maxHeight = (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT,
+		INT(rcContent.bottom - rcContent.top) - 128 - XG_AIHELPER_DOCK_SPLITTER_HEIGHT);
+	return (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT, (std::min)(maxHeight, nFloatHeight));
+}
+
+INT MAIHelper::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
+	if (!m_hwndOwner || !::IsWindow(m_hwndOwner))
+		return 0;
+
+	// OnSize と同じコンテンツ領域（ツールバー下〜ステータス上・全幅）を基準にする。
+	// キャンバス基準だとヒント左右ドック時に幅がずれ、実際の配置と一致しない。
+	RECT rcContentClient;
+	GetMainContentRect(m_hMainWnd, m_hwndOwner, rcContentClient);
+	RECT rcContent = rcContentClient;
+	::MapWindowPoints(m_hwndOwner, nullptr, (LPPOINT)&rcContent, 2);
+
+	const INT contentH = rcContent.bottom - rcContent.top;
+	const INT heightMax = (std::max)(0, contentH - 128 - XG_AIHELPER_DOCK_SPLITTER_HEIGHT);
+	const INT height = (std::min)(GetDockHeightFor(INT(rcWindow.bottom - rcWindow.top)), heightMax);
+	if (height <= 0)
+		return 0;
+
+	POINT pt;
+	if (!::GetCursorPos(&pt))
+		return 0;
+	// 左右はコンテンツ領域内（またはオーナー枠内）で判定。
+	RECT rcOwnerScreen;
+	::GetWindowRect(m_hwndOwner, &rcOwnerScreen);
+	if (pt.x < rcOwnerScreen.left || pt.x > rcOwnerScreen.right)
+		return 0;
+
+	INT dpi = 96;
+	if (HDC hdc = ::GetDC(nullptr)) {
+		dpi = ::GetDeviceCaps(hdc, LOGPIXELSY);
+		::ReleaseDC(nullptr, hdc);
+	}
+	const INT band = (std::min)(::MulDiv(XG_AIHELPER_DOCK_SNAP_BAND, dpi, 96), contentH / 2);
+
+	rcPreview = rcContent;
+	// 上端吸着: コンテンツ上端から band 内、またはオーナー上辺より上でもオーナー内なら上。
+	if (pt.y >= rcOwnerScreen.top && pt.y <= rcContent.top + band) {
+		rcPreview.bottom = rcPreview.top + height;
+		return -1; // top
+	}
+	// 下端吸着。
+	if (pt.y <= rcOwnerScreen.bottom && pt.y >= rcContent.bottom - band) {
+		rcPreview.top = rcPreview.bottom - height;
+		return 1; // bottom
+	}
+	return 0;
+}
+
+BOOL MAIHelper::DrawDockPreview(const RECT& rcPreview) {
+	WNDCLASSW wc = {};
+	if (!::GetClassInfoW(m_hInst ? m_hInst : xg_hInstance, XG_AIHELPER_DOCK_PREVIEW_CLASS, &wc)) {
+		wc.lpfnWndProc = XgAIHelperDockPreviewWndProc;
+		wc.hInstance = m_hInst ? m_hInst : xg_hInstance;
+		wc.hbrBackground = HBRUSH(::GetStockObject(BLACK_BRUSH));
+		wc.lpszClassName = XG_AIHELPER_DOCK_PREVIEW_CLASS;
+		if (!::RegisterClassW(&wc) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+			return FALSE;
+	}
+
+	if (!m_hwndDockPreview) {
+		m_hwndDockPreview = ::CreateWindowExW(
+			WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+			XG_AIHELPER_DOCK_PREVIEW_CLASS, nullptr, WS_POPUP,
+			rcPreview.left, rcPreview.top,
+			rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
+			m_hwnd, nullptr, m_hInst ? m_hInst : xg_hInstance, nullptr);
+		if (!m_hwndDockPreview)
+			return FALSE;
+		if (!::SetLayeredWindowAttributes(m_hwndDockPreview, RGB(0, 0, 0), 0, LWA_COLORKEY)) {
+			::DestroyWindow(m_hwndDockPreview);
+			m_hwndDockPreview = nullptr;
+			return FALSE;
+		}
+	}
+
+	const BOOL positioned = ::SetWindowPos(m_hwndDockPreview, HWND_TOPMOST,
+		rcPreview.left, rcPreview.top,
+		rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
+		SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	if (positioned)
+		::InvalidateRect(m_hwndDockPreview, nullptr, TRUE);
+	else
+		::ShowWindow(m_hwndDockPreview, SW_HIDE);
+	return positioned;
+}
+
+void MAIHelper::UpdateDockPreview(const RECT& rcWindow) {
+	RECT rcPreview;
+	if (!GetDockCandidate(rcWindow, rcPreview)) {
+		DestroyDockPreview();
+		return;
+	}
+	if (m_bDockPreviewVisible && ::IsWindowVisible(m_hwndDockPreview) &&
+		::EqualRect(&m_rcDockPreview, &rcPreview))
+		return;
+	if (DrawDockPreview(rcPreview)) {
+		m_rcDockPreview = rcPreview;
+		m_bDockPreviewVisible = TRUE;
+	} else {
+		DestroyDockPreview();
+	}
+}
+
+void MAIHelper::DestroyDockPreview() {
+	if (m_hwndDockPreview)
+		::ShowWindow(m_hwndDockPreview, SW_HIDE);
+	m_bDockPreviewVisible = FALSE;
+}
+
+BOOL MAIHelper::SetDocked(BOOL bDocked) {
+	if (!m_hwnd || !!m_bDocked == !!bDocked)
+		return TRUE;
+
+	DestroyDockPreview();
+	RECT rc;
+	::GetWindowRect(m_hwnd, &rc);
+	const LONG_PTR oldStyle = ::GetWindowLongPtrW(m_hwnd, GWL_STYLE);
+
+	if (bDocked) {
+		m_nX = rc.left;
+		m_nY = rc.top;
+		m_nCX = rc.right - rc.left;
+		m_nCY = rc.bottom - rc.top;
+		m_nDockHeight = GetDockHeightFor(m_nCY);
+		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
+		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
+			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME | DS_ABSALIGN)) |
+			WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER);
+		::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE,
+			::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) & ~(WS_EX_TOOLWINDOW | WS_EX_DLGMODALFRAME));
+		::SetParent(m_hwnd, m_hwndOwner);
+		m_bDocked = TRUE;
+		if (!CreateDockControls(m_hwnd)) {
+			SetDocked(FALSE);
+			return FALSE;
+		}
+		::SetWindowPos(m_hwnd, nullptr, 0, 0, 0, m_nDockHeight,
+			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOMOVE);
+		if (m_hwndOwner && ::IsWindow(m_hwndOwner))
+			::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+	} else {
+		m_nCX = (std::max)(INT(rc.right - rc.left), 280);
+		m_nCY = (std::max)(INT(rc.bottom - rc.top), 200);
+		DestroyDockControls();
+		m_bDocked = FALSE;
+		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
+			(oldStyle & ~(WS_CHILD | WS_BORDER)) |
+			WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+		::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE,
+			::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+		::SetParent(m_hwnd, nullptr);
+		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, LONG_PTR(m_hwndOwner));
+		{
+			RECT rcFloat = { m_nX, m_nY, m_nX + m_nCX, m_nY + m_nCY };
+			MONITORINFO mi = { sizeof(mi) };
+			if (::GetMonitorInfoW(::MonitorFromRect(&rcFloat, MONITOR_DEFAULTTONEAREST), &mi)) {
+				const RECT& rcWork = mi.rcWork;
+				m_nCX = (std::min)(m_nCX, INT(rcWork.right - rcWork.left));
+				m_nCY = (std::min)(m_nCY, INT(rcWork.bottom - rcWork.top));
+				if (m_nX == CW_USEDEFAULT) m_nX = rcWork.left + 40;
+				if (m_nY == CW_USEDEFAULT) m_nY = rcWork.top + 40;
+				m_nX = (std::max)(INT(rcWork.left), (std::min)(m_nX, INT(rcWork.right) - m_nCX));
+				m_nY = (std::max)(INT(rcWork.top), (std::min)(m_nY, INT(rcWork.bottom) - m_nCY));
+			}
+		}
+		::SetWindowPos(m_hwnd, nullptr, m_nX, m_nY, m_nCX, m_nCY,
+			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+		UpdateSystemMenu();
+		if (m_hwndOwner && ::IsWindow(m_hwndOwner))
+			::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+	}
+	ApplyLayout(m_hwnd);
+	::InvalidateRect(m_hwnd, nullptr, TRUE);
+	return TRUE;
 }
 
 INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -2074,6 +2650,12 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 		case IDCANCEL: // Escキー
 			self->CloseGUI();
 			break;
+		case XG_AIHELPER_DOCK_FLOAT_ID:
+			self->SetDocked(FALSE);
+			break;
+		case XG_AIHELPER_DOCK_CLOSE_ID:
+			self->CloseGUI();
+			break;
 		}
 		return 0;
 
@@ -2089,22 +2671,22 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 		self->OnDestroy();
 		return 0;
 
-	case WM_CLOSE: // タイトルバーの閉じるボタン。DefDlgProcはDestroyWindowしないので明示的に行う。
+	case WM_CLOSE:
 		self->CloseGUI();
 #ifdef HELPER_STANDALONE
 		PostQuitMessage(0);
 #endif
 		return TRUE;
 
-	case WM_GETMINMAXINFO: // ウィンドウの大きさを制限する。
+	case WM_GETMINMAXINFO:
 		{
 			LPMINMAXINFO lpmmi = (LPMINMAXINFO)lParam;
 			lpmmi->ptMinTrackSize.x = 200;
-			lpmmi->ptMinTrackSize.y = 200;
+			lpmmi->ptMinTrackSize.y = self->m_bDocked ? XG_AIHELPER_DOCK_MIN_HEIGHT : 200;
 		}
 		return 0;
 
-	case WM_MOUSEWHEEL: // ボタンなど他の場所でのCtrl+ホイールもズームにする
+	case WM_MOUSEWHEEL:
 		if (GetKeyState(VK_CONTROL) < 0) {
 			short zDelta = GET_WHEEL_DELTA_WPARAM(wParam);
 			self->OnZoom((zDelta > 0) ? +1 : -1);
@@ -2116,6 +2698,118 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 	case WM_APP_AI_LINE:
 		self->OnLineMessage(lParam, wParam);
 		return TRUE;
+
+	case WM_DRAWITEM:
+		if (wParam == XG_AIHELPER_DOCK_FLOAT_ID || wParam == XG_AIHELPER_DOCK_CLOSE_ID) {
+			self->DrawDockButton(reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
+			return TRUE;
+		}
+		break;
+
+	case WM_PAINT:
+		if (self->m_bDocked) {
+			self->PaintDockHeader(hwnd);
+			// BeginPaint/EndPaint 済み。子コントロールは各自描画する。
+			return TRUE;
+		}
+		break;
+
+	case WM_ERASEBKGND:
+		if (self->m_bDocked)
+			return TRUE;
+		break;
+
+	case WM_NCHITTEST:
+		if (self->m_bDocked) {
+			POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+			::ScreenToClient(hwnd, &pt);
+			RECT rcClient;
+			::GetClientRect(hwnd, &rcClient);
+			if (pt.y >= 0 && pt.y < XG_AIHELPER_DOCK_HEADER_HEIGHT &&
+				pt.x >= 0 && pt.x < rcClient.right - 58)
+			{
+				::SetWindowLongPtrW(hwnd, DWLP_MSGRESULT, HTCAPTION);
+				return TRUE;
+			}
+		}
+		break;
+
+	case WM_NCLBUTTONDOWN:
+		if (self->m_bDocked && wParam == HTCAPTION) {
+			RECT rcDocked;
+			::GetWindowRect(hwnd, &rcDocked);
+			const INT cursorX = GET_X_LPARAM(lParam);
+			const INT cursorY = GET_Y_LPARAM(lParam);
+			if (!self->SetDocked(FALSE))
+				return 0;
+			const INT frame = ::GetSystemMetrics(SM_CXSIZEFRAME);
+			const INT maxOffset = (std::max)(frame, self->m_nCX - frame -
+				::GetSystemMetrics(SM_CXSMSIZE));
+			const INT offsetX = (std::max)(frame, (std::min)(maxOffset,
+				INT(cursorX - rcDocked.left)));
+			const INT offsetY = ::GetSystemMetrics(SM_CYSIZEFRAME) +
+				::GetSystemMetrics(SM_CYSMCAPTION) / 2;
+			::SetWindowPos(hwnd, nullptr, cursorX - offsetX, cursorY - offsetY, 0, 0,
+				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+			self->m_bTitleDrag = TRUE;
+			return ::DefWindowProcW(hwnd, uMsg, wParam, lParam);
+		}
+		if (!self->m_bDocked && wParam == HTCAPTION)
+			self->m_bTitleDrag = TRUE;
+		break;
+
+	case WM_NCLBUTTONDBLCLK:
+		if (wParam == HTCAPTION) {
+			self->SetDocked(!self->m_bDocked);
+			return 0;
+		}
+		break;
+
+	case WM_NCRBUTTONUP:
+		if (self->m_bDocked && wParam == HTCAPTION) {
+			self->ShowDockContextMenu(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			return 0;
+		}
+		break;
+
+	case WM_MOVING:
+		if (self->m_bTitleDrag && !self->m_bDocked && self->m_hwndOwner)
+			self->UpdateDockPreview(*reinterpret_cast<const RECT*>(lParam));
+		break;
+
+	case WM_EXITSIZEMOVE:
+		if (self->m_bTitleDrag && !self->m_bDocked && self->m_hwndOwner) {
+			self->m_bTitleDrag = FALSE;
+			self->DestroyDockPreview();
+			RECT rcWnd, rcPreview;
+			::GetWindowRect(hwnd, &rcWnd);
+			const INT candidate = self->GetDockCandidate(rcWnd, rcPreview);
+			if (candidate) {
+				self->m_bDockTop = (candidate < 0);
+				self->SetDocked(TRUE);
+			} else {
+				self->m_nX = rcWnd.left;
+				self->m_nY = rcWnd.top;
+				self->m_nCX = rcWnd.right - rcWnd.left;
+				self->m_nCY = rcWnd.bottom - rcWnd.top;
+			}
+			return 0;
+		}
+		self->m_bTitleDrag = FALSE;
+		self->DestroyDockPreview();
+		break;
+
+	case WM_SYSCOMMAND:
+		switch (wParam & 0xFFF0) {
+		case XG_AIHELPER_SC_DOCK_TOP:
+		case XG_AIHELPER_SC_DOCK_BOTTOM:
+			if (!self->m_bDocked && self->m_hwndOwner) {
+				self->m_bDockTop = ((wParam & 0xFFF0) == XG_AIHELPER_SC_DOCK_TOP);
+				self->SetDocked(TRUE);
+			}
+			return 0;
+		}
+		break;
 	}
 	return 0;
 }
@@ -2125,13 +2819,21 @@ BOOL MAIHelper::OpenGUI(HWND hwndOwner) {
 	if (m_initialQuestion.empty())
 		m_initialQuestion = MakeInitialQuestion();
 
+	m_hwndOwner = hwndOwner;
+
 	if (m_hwnd) {
-		SetForegroundWindow(m_hwnd);
+		if (!m_bDocked)
+			SetForegroundWindow(m_hwnd);
+		else if (m_hwndOwner)
+			::SetFocus(m_hwnd);
 		return TRUE;
 	}
 
 	// DIALOGリソース IDD_AIHELPERCONSOLE からモードレスで作成する。
 	// WM_INITDIALOG は作成中に DialogProc へ送られる(OnInitDialog)。
+	const BOOL wantDocked = m_bDocked;
+	m_bDocked = FALSE; // いったんフローティングで作成し、必要なら後でドッキングする。
+
 	HWND hwnd = CreateDialogParamW(m_hInst, MAKEINTRESOURCEW(IDD_AIHELPERCONSOLE),
 		hwndOwner, DialogProc, (LPARAM)this);
 	if (!hwnd)
@@ -2143,14 +2845,21 @@ BOOL MAIHelper::OpenGUI(HWND hwndOwner) {
 		m_nCX == CW_USEDEFAULT || m_nCY == CW_USEDEFAULT)
 	{
 		CenterOnOwner(hwnd, hwndOwner);
+	} else if (m_nX != CW_USEDEFAULT && m_nY != CW_USEDEFAULT &&
+		m_nCX != CW_USEDEFAULT && m_nCY != CW_USEDEFAULT)
+	{
+		::MoveWindow(hwnd, m_nX, m_nY, m_nCX, m_nCY, TRUE);
 	}
 
-	// 画面からはみ出ないようにする。
-	PostMessageW(hwnd, DM_REPOSITION, 0, 0);
+	UpdateSystemMenu();
 
-	// 実際に表示。
-	ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-	UpdateWindow(hwnd);
+	if (wantDocked && hwndOwner) {
+		SetDocked(TRUE);
+	} else {
+		PostMessageW(hwnd, DM_REPOSITION, 0, 0);
+		ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+		UpdateWindow(hwnd);
+	}
 
 	return TRUE;
 }
@@ -2160,8 +2869,13 @@ void MAIHelper::CloseGUI() {
 	if (!m_hwnd)
 		return;
 	HWND hwnd = m_hwnd;
+	const BOOL wasDocked = m_bDocked;
+	HWND hwndOwner = m_hwndOwner;
 	Stop();
 	DestroyWindow(hwnd); // WM_DESTROY → OnDestroy
+	if (wasDocked && hwndOwner && ::IsWindow(hwndOwner))
+		::PostMessageW(hwndOwner, WM_SIZE, 0, 0);
 }
 
 #endif // !MAIHELPER_NO_GUI
+

@@ -1021,6 +1021,9 @@ void MMainWnd::ResetSettings() {
 	m_ai_helper.m_nY = CW_USEDEFAULT;
 	m_ai_helper.m_nCX = CW_USEDEFAULT;
 	m_ai_helper.m_nCY = CW_USEDEFAULT;
+	m_ai_helper.m_bDocked = TRUE;
+	m_ai_helper.m_bDockTop = FALSE;
+	m_ai_helper.m_nDockHeight = XG_AIHELPER_DOCK_DEFAULT_HEIGHT;
 	MInputPalette::s_nWindowX = CW_USEDEFAULT;
 	MInputPalette::s_nWindowY = CW_USEDEFAULT;
 	m_hMarksDlg.m_nWindowX = CW_USEDEFAULT;
@@ -1161,6 +1164,16 @@ BOOL MMainWnd::LoadSettings() {
 	}
 	if (!app_key.QueryDword(L"HelperCY", dwValue)) {
 		m_ai_helper.m_nCY = dwValue;
+	}
+	if (!app_key.QueryDword(L"HelperDocked", dwValue)) {
+		m_ai_helper.m_bDocked = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"HelperDockTop", dwValue)) {
+		m_ai_helper.m_bDockTop = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"HelperDockHeight", dwValue) &&
+		dwValue >= XG_AIHELPER_DOCK_MIN_HEIGHT && dwValue <= 4096) {
+		m_ai_helper.m_nDockHeight = dwValue;
 	}
 	if (!app_key.QueryDword(L"IPaletteX", dwValue)) {
 		MInputPalette::s_nWindowX = dwValue;
@@ -1403,6 +1416,9 @@ BOOL MMainWnd::SaveSettings() {
 	app_key.SetDword(L"HelperY", m_ai_helper.m_nY);
 	app_key.SetDword(L"HelperCX", m_ai_helper.m_nCX);
 	app_key.SetDword(L"HelperCY", m_ai_helper.m_nCY);
+	app_key.SetDword(L"HelperDocked", !!m_ai_helper.m_bDocked);
+	app_key.SetDword(L"HelperDockTop", !!m_ai_helper.m_bDockTop);
+	app_key.SetDword(L"HelperDockHeight", m_ai_helper.m_nDockHeight);
 	app_key.SetDword(L"IPaletteX", MInputPalette::s_nWindowX);
 	app_key.SetDword(L"IPaletteY", MInputPalette::s_nWindowY);
 	app_key.SetDword(L"MarkingX", m_hMarksDlg.m_nWindowX);
@@ -2037,6 +2053,33 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 		cyStatus = rcStatus.Height();
 	}
 	rcClient.bottom -= cyStatus;
+
+	// AIヘルパーの上下ドッキング（ヒントの左右ドッキングより先に高さを確保する）。
+	if (m_ai_helper.GetWindow() && m_ai_helper.m_bDocked) {
+		const INT splitterHeight = (std::min)(XG_AIHELPER_DOCK_SPLITTER_HEIGHT,
+			(std::max)(0, rcClient.Height() - 128));
+		const INT dockHeight = (std::min)(m_ai_helper.m_nDockHeight,
+			(std::max)(0, rcClient.Height() - 128 - splitterHeight));
+		if (m_ai_helper.m_bDockTop) {
+			::MoveWindow(m_ai_helper.GetWindow(), rcClient.left, rcClient.top,
+				rcClient.Width(), dockHeight, TRUE);
+			rcClient.top += dockHeight;
+			if (m_ai_helper.m_hwndDockSplitter) {
+				::MoveWindow(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.top,
+					rcClient.Width(), splitterHeight, TRUE);
+			}
+			rcClient.top += splitterHeight;
+		} else {
+			rcClient.bottom -= dockHeight;
+			::MoveWindow(m_ai_helper.GetWindow(), rcClient.left, rcClient.bottom,
+				rcClient.Width(), dockHeight, TRUE);
+			rcClient.bottom -= splitterHeight;
+			if (m_ai_helper.m_hwndDockSplitter) {
+				::MoveWindow(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.bottom,
+					rcClient.Width(), splitterHeight, TRUE);
+			}
+		}
+	}
 
 	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
 		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
