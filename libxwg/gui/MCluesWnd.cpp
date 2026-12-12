@@ -94,7 +94,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		m_nWindowY = rc.top;
 		m_nWindowCX = rc.right - rc.left;
 		m_nWindowCY = rc.bottom - rc.top;
-		m_nDockWidth = std::max(256, std::min(m_nWindowCX, 4096));
+		m_nDockWidth = (std::max)(256, (std::min)(m_nWindowCX, 4096));
 
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
@@ -403,12 +403,12 @@ void MCluesWnd::ResizeDockedPane(HWND hwnd, LPARAM lParam) {
 	POINT ptOwner[] = { { rcOwner.left, rcOwner.top }, { rcOwner.right, rcOwner.bottom } };
 	::MapWindowPoints(m_hwndOwner, nullptr, ptOwner, 2);
 
-	const INT maxWidth = std::max(128, INT(ptOwner[1].x - ptOwner[0].x) - 128);
-	const INT minWidth = std::min(256, maxWidth);
+	const INT maxWidth = (std::max)(128, INT(ptOwner[1].x - ptOwner[0].x) - 128);
+	const INT minWidth = (std::min)(256, maxWidth);
 	const INT proposedWidth = m_bDockLeft
 		? INT(pt.x - ptOwner[0].x)
 		: INT(ptOwner[1].x - pt.x);
-	m_nDockWidth = std::max(minWidth, std::min(maxWidth, proposedWidth));
+	m_nDockWidth = (std::max)(minWidth, (std::min)(maxWidth, proposedWidth));
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 }
 

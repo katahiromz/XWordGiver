@@ -2038,8 +2038,8 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 	rcClient.bottom -= cyStatus;
 
 	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
-		const INT dockWidth = std::min(m_hCluesWnd.m_nDockWidth,
-			std::max(0, rcClient.Width() - 128));
+		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
+			(std::max)(0, rcClient.Width() - 128));
 		if (m_hCluesWnd.m_bDockLeft) {
 			::MoveWindow(m_hCluesWnd, rcClient.left, rcClient.top,
 				dockWidth, rcClient.Height(), TRUE);
