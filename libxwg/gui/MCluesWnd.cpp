@@ -81,6 +81,27 @@ static LRESULT CALLBACK XgDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam
 	return ::DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
+// スクロール領域(ヒントのコントロールを載せる子ウィンドウ)のクラス。
+static constexpr LPCWSTR XG_CLUES_SCROLL_PANE_CLASS = L"XgCluesScrollPane";
+
+// 子コントロールからの通知を、そのままMCluesWndに転送する。
+static LRESULT CALLBACK XgCluesScrollPaneProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	switch (uMsg) {
+	case WM_CTLCOLOREDIT:
+	case WM_CTLCOLORSTATIC:
+	case WM_COMMAND:
+	case WM_VSCROLL:
+	case WM_MOUSEWHEEL:
+	case WM_CONTEXTMENU:
+	case WM_KEYDOWN:
+	case WM_KEYUP:
+		if (HWND hwndParent = ::GetParent(hwnd))
+			return ::SendMessageW(hwndParent, uMsg, wParam, lParam);
+		break;
+	}
+	return ::DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
 static MStringW XgGetWindowTextString(HWND hwnd) {
 	const INT cch = ::GetWindowTextLengthW(hwnd);
 	if (cch <= 0)
@@ -102,8 +123,8 @@ BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 	}
 
 	const DWORD style = m_bDocked
-		? WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER | WS_HSCROLL | WS_VSCROLL
-		: WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_HSCROLL | WS_VSCROLL;
+		? WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER
+		: WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
 	const DWORD exstyle = m_bDocked ? 0 : WS_EX_TOOLWINDOW;
 	auto text = XgLoadString(IDS_HINTS);
 	if (!CreateWindowDx(hwndOwner, text.c_str(), style, exstyle,
@@ -370,6 +391,15 @@ void MCluesWnd::LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize
 
 // WM_SIZE
 void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
+	// スクロール領域をヘッダーの下に配置する。ヘッダーはスクロールの影響を受けない。
+	if (m_hwndScroll) {
+		MRect rcFrame;
+		::GetClientRect(hwnd, &rcFrame);
+		const INT top = m_bDocked ? XG_CLUES_DOCK_HEADER_HEIGHT : 0;
+		::MoveWindow(m_hwndScroll, 0, top, rcFrame.right,
+			(std::max)(0, INT(rcFrame.bottom) - top), TRUE);
+	}
+
 	if (m_bDocked) {
 		MRect rcClient;
 		::GetClientRect(hwnd, &rcClient);
@@ -389,8 +419,9 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 
 	m_svHintsScrollView.clear();
 
+	// レイアウトはスクロール領域のクライアント座標で行う。
 	MRect rcClient;
-	::GetClientRect(hwnd, &rcClient);
+	::GetClientRect(m_hwndScroll, &rcClient);
 	MSize size1, size2;
 	{
 		HDC hdc = ::CreateCompatibleDC(nullptr);
@@ -406,7 +437,7 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 
 	HDC hdc = ::CreateCompatibleDC(nullptr);
 	HGDIOBJ hFontOld = ::SelectObject(hdc, m_hCluesFont);
-	INT y = m_bDocked ? XG_CLUES_DOCK_HEADER_HEIGHT : 0;
+	INT y = 0;
 
 	if (XgIsUserJapanese()) {
 		// タテのカギ。
@@ -690,9 +721,9 @@ void MCluesWnd::DestroyDockPreview() {
 		if (wParam == VK_TAB) {
 			HWND hwndNext;
 			if (::GetAsyncKeyState(VK_SHIFT) < 0)
-				hwndNext = ::GetNextDlgTabItem(*pParent, hwnd, TRUE);
+				hwndNext = ::GetNextDlgTabItem(pParent->m_hwndScroll, hwnd, TRUE);
 			else
-				hwndNext = ::GetNextDlgTabItem(*pParent, hwnd, FALSE);
+				hwndNext = ::GetNextDlgTabItem(pParent->m_hwndScroll, hwnd, FALSE);
 			::SendMessageW(hwnd, EM_SETSEL, 0, 0);
 			::SendMessageW(hwndNext, EM_SETSEL, 0, -1);
 			::SetFocus(hwndNext);
@@ -840,6 +871,28 @@ BOOL MCluesWnd::CreateControls(HWND hwnd) {
 	return TRUE;
 }
 
+// スクロール領域を作成する。
+BOOL MCluesWnd::CreateScrollPane(HWND hwnd) {
+	if (m_hwndScroll)
+		return TRUE;
+
+	WNDCLASSW wc = {};
+	if (!::GetClassInfoW(xg_hInstance, XG_CLUES_SCROLL_PANE_CLASS, &wc)) {
+		wc.lpfnWndProc = XgCluesScrollPaneProc;
+		wc.hInstance = xg_hInstance;
+		wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+		wc.hbrBackground = ::GetSysColorBrush(COLOR_WINDOW);
+		wc.lpszClassName = XG_CLUES_SCROLL_PANE_CLASS;
+		if (!::RegisterClassW(&wc) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+			return FALSE;
+	}
+
+	m_hwndScroll = ::CreateWindowExW(0, XG_CLUES_SCROLL_PANE_CLASS, nullptr,
+		WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_VSCROLL,
+		0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
+	return m_hwndScroll != nullptr;
+}
+
 // WM_CREATE
 BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 	// 初期化。
@@ -847,7 +900,9 @@ BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 	m_ahwndVertEdits.clear();
 	m_ahwndHorzStatics.clear();
 	m_ahwndHorzEdits.clear();
-	m_svHintsScrollView.SetParent(hwnd);
+	if (!CreateScrollPane(hwnd))
+		return FALSE;
+	m_svHintsScrollView.SetParent(m_hwndScroll);
 	m_svHintsScrollView.ShowScrollBars(FALSE, TRUE);
 	m_hwndHighlightVertEdit = m_hwndHighlightHorzEdit = nullptr;
 
@@ -859,7 +914,7 @@ BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 
 	if (m_bDocked && !CreateDockControls(hwnd))
 		return FALSE;
-	if (!CreateControls(hwnd))
+	if (!CreateControls(m_hwndScroll))
 		return FALSE;
 
 	// 再配置。
@@ -888,6 +943,7 @@ void MCluesWnd::OnDestroy(HWND hwnd) {
 
 	DestroyDockControls();
 	DestroyControls();
+	m_hwndScroll = nullptr; // 子ウィンドウなので親と一緒に破棄される。
 
 	::DeleteObject(m_hCluesFont);
 	m_hCluesFont = nullptr;

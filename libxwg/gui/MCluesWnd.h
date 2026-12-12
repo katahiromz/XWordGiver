@@ -27,6 +27,9 @@ public:
 	HFONT				m_hCluesFont = nullptr;
 	INT					m_nWheelDelta = 0;
 
+	// ヒントのコントロールを載せるスクロール領域(ヘッダーの下)。所有権あり。
+	HWND				m_hwndScroll = nullptr;
+
 	// 縦のカギのコントロール群。
 	HWND				m_hwndVertCaptionStatic = nullptr; // 所有権あり。
 	std::vector<HWND>   m_ahwndVertStatics; // 所有権あり。
@@ -103,6 +106,7 @@ public:
 	LRESULT CALLBACK WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) override;
 
 protected:
+	BOOL CreateScrollPane(HWND hwnd);
 	BOOL CreateControls(HWND hwnd);
 	void DestroyControls();
 	void DestroyCtrl(HWND& hwndCtrl);
