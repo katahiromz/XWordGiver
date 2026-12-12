@@ -278,17 +278,20 @@ public:
 
 	// タグの検索。
 	void OnEdt1(HWND hwnd) noexcept {
-		WCHAR szText[64];
-		GetDlgItemTextW(hwnd, edt1, szText, _countof(szText));
+		const MStringW strText = GetDlgItemText(hwnd, edt1);
 
 		INT iItem;
 		HWND hLst1 = GetDlgItem(hwnd, lst1);
 		const INT nCount = ListView_GetItemCount(hLst1);
+		constexpr auto state = LVIS_FOCUSED | LVIS_SELECTED;
+		ListView_SetItemState(hLst1, -1, 0, state);
+		if (strText.empty())
+			return;
+
 		WCHAR szItem[XG_MAX_TAGSLEN];
 		for (iItem = 0; iItem < nCount; ++iItem) {
 			ListView_GetItemText(hLst1, iItem, 0, szItem, _countof(szItem));
-			if (StrStr(szItem, szText)) {
-				constexpr auto state = LVIS_FOCUSED | LVIS_SELECTED;
+			if (StrStr(szItem, strText.c_str())) {
 				ListView_SetItemState(hLst1, iItem, state, state);
 				ListView_EnsureVisible(hLst1, iItem, FALSE);
 				break;

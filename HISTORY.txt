@@ -448,6 +448,9 @@
     - Updated scroll information when a file is loaded.
     - Added "Your orders" label to "AI Helper Console".
     - In addition, minor improvements were made to the "AI Helper Console".
+    - Fixed theme-tag searches that selected the first tag for an empty query or kept an outdated selection after a failed search.
+    - Removed the theme-tag search input's 63-character truncation.
+    - Preserved long headers and notes, plus intentional blank lines, when editing notes.
     - Displayed an error when PAT.txt cannot be loaded.
     - Fixed invalid board dimensions when loading CRP/CRX files.
     - Fixed handling of malformed mark and number-crossword entries in XD files.
@@ -1267,6 +1270,9 @@
     - ファイル読込時にスクロール情報を更新するように修正。
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
     - その他、「AI ヘルパー コンソール」に軽微な改良を行った。
+    - テーマタグ検索で空の検索語が先頭タグを選んだり、検索失敗後に古い選択が残ったりする問題を修正。
+    - テーマタグ検索の入力が63文字で切り詰められる問題を修正。
+    - ヘッダーと備考欄の長文や、意図した空行を編集後も保持するよう修正。
     - PAT.txtの読み込みに失敗したときにエラーを表示。
     - CRP/CRXファイル読込時の盤面サイズの検証を修正。
     - XDファイルの不正な二重マス・ナンクロ情報の処理を修正。
