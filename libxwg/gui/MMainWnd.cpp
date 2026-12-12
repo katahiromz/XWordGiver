@@ -4861,6 +4861,7 @@ MMainWnd::WindowProcDx(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
 //////////////////////////////////////////////////////////////////////
 
+// アプリの起動。
 BOOL MMainWnd::InitInstance(HINSTANCE hInst) {
 	xg_hInstance = hInst;
 	InitCommonControls();
@@ -4881,6 +4882,7 @@ BOOL MMainWnd::InitInstance(HINSTANCE hInst) {
 	return TRUE;
 }
 
+// メインウィンドウを作成。
 BOOL MMainWnd::CreateMainWnd() {
 	DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
 	DWORD exstyle = WS_EX_ACCEPTFILES;
@@ -4894,6 +4896,7 @@ BOOL MMainWnd::CreateMainWnd() {
 	return TRUE;
 }
 
+// アプリを走らせる。
 INT MMainWnd::Run() {
 	MSG msg;
 	while (GetMessageW(&msg, nullptr, 0, 0)) {
