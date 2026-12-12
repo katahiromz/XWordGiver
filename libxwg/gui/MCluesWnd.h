@@ -13,6 +13,8 @@
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
 constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;
 constexpr INT XG_CLUES_DOCK_DEFAULT_WIDTH = 120;
+// ドッキング候補が出る、キャンバスの左右の端からのマウス ポインタ範囲(96DPI時のピクセル数)。
+constexpr INT XG_CLUES_DOCK_SNAP_BAND = 100;
 
 class MCluesWnd : public MWindowBase {
 public:

@@ -734,18 +734,35 @@ INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	// ドッキング後の幅は、ドラッグ中のフローティング ウィンドウの幅を引き継ぐ。
 	const INT widthMax = (std::max)(0, INT(rcCanvas.right - rcCanvas.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
 	const INT width = (std::min)(GetDockWidthFor(INT(rcWindow.right - rcWindow.left)), widthMax);
-	// ドッキングの吸着範囲は端からの固定幅とする。
-	const INT zone = XG_CLUES_DOCK_DEFAULT_WIDTH;
-	const INT xCenter = rcWindow.left + (rcWindow.right - rcWindow.left) / 2;
-	const INT yCenter = rcWindow.top + (rcWindow.bottom - rcWindow.top) / 2;
-	if (width <= 0 || yCenter < rcCanvas.top || yCenter > rcCanvas.bottom)
+	if (width <= 0)
 		return 0;
+
+	// マウス ポインタの位置で判定する。
+	POINT pt;
+	if (!::GetCursorPos(&pt))
+		return 0;
+	if (pt.y < rcCanvas.top || pt.y > rcCanvas.bottom)
+		return 0;
+
+	// 吸着範囲: キャンバスの左右の端から内側へ100px(DPI補正)。
+	// 端より外側でも、オーナーウィンドウの内側ならその側として扱う。
+	INT dpi = 96;
+	if (HDC hdc = ::GetDC(nullptr)) {
+		dpi = ::GetDeviceCaps(hdc, LOGPIXELSX);
+		::ReleaseDC(nullptr, hdc);
+	}
+	const INT canvasWidth = INT(rcCanvas.right - rcCanvas.left);
+	const INT band = (std::min)(::MulDiv(XG_CLUES_DOCK_SNAP_BAND, dpi, 96), canvasWidth / 2);
+	RECT rcOwner = rcCanvas;
+	if (m_hwndOwner && ::IsWindow(m_hwndOwner))
+		::GetWindowRect(m_hwndOwner, &rcOwner);
+
 	rcPreview = rcCanvas;
-	if (xCenter >= rcCanvas.left && xCenter <= rcCanvas.left + zone) {
+	if (pt.x >= rcOwner.left && pt.x <= rcCanvas.left + band) {
 		rcPreview.right = rcPreview.left + width;
 		return -1;
 	}
-	if (xCenter >= rcCanvas.right - zone && xCenter <= rcCanvas.right) {
+	if (pt.x <= rcOwner.right && pt.x >= rcCanvas.right - band) {
 		rcPreview.left = rcPreview.right - width;
 		return 1;
 	}
