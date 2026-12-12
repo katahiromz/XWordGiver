@@ -130,6 +130,8 @@ protected:
 	void DestroyDockControls();
 	void PaintDockHeader(HWND hwnd);
 	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);
+	// フローティング時の幅から、ドッキング幅(許容範囲に収めたもの)を求める。
+	INT GetDockWidthFor(INT nFloatWidth) const;
 	INT GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const;
 	BOOL DrawDockPreview(const RECT& rcPreview);
 	void UpdateDockPreview(const RECT& rcWindow);

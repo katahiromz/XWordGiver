@@ -288,6 +288,8 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		m_nWindowY = rc.top;
 		m_nWindowCX = rc.right - rc.left;
 		m_nWindowCY = rc.bottom - rc.top;
+		// フローティング時の幅をドッキング幅として引き継ぐ(高さはレイアウトで決まる)。
+		m_nDockWidth = GetDockWidthFor(m_nWindowCX);
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
 			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME)) |
@@ -304,6 +306,9 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		::SetWindowPos(m_hwnd, nullptr, 0, 0, m_nDockWidth, 250,
 			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 	} else {
+		// ドッキング時のサイズを、フローティング後のサイズとして引き継ぐ。
+		m_nWindowCX = (std::max)(INT(rc.right - rc.left), 256);
+		m_nWindowCY = (std::max)(INT(rc.bottom - rc.top), 128);
 		DestroyDockControls();
 		m_bDocked = FALSE;
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
@@ -315,6 +320,18 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, LONG_PTR(m_hwndOwner));
 		if (m_nWindowX == CW_USEDEFAULT)
 			AdjustPosInfo();
+		// 引き継いだサイズが作業領域に収まるようにする。
+		{
+			RECT rcFloat = { m_nWindowX, m_nWindowY, m_nWindowX + m_nWindowCX, m_nWindowY + m_nWindowCY };
+			MONITORINFO mi = { sizeof(mi) };
+			if (::GetMonitorInfoW(::MonitorFromRect(&rcFloat, MONITOR_DEFAULTTONEAREST), &mi)) {
+				const RECT& rcWork = mi.rcWork;
+				m_nWindowCX = (std::min)(m_nWindowCX, INT(rcWork.right - rcWork.left));
+				m_nWindowCY = (std::min)(m_nWindowCY, INT(rcWork.bottom - rcWork.top));
+				m_nWindowX = (std::max)(INT(rcWork.left), (std::min)(m_nWindowX, INT(rcWork.right) - m_nWindowCX));
+				m_nWindowY = (std::max)(INT(rcWork.top), (std::min)(m_nWindowY, INT(rcWork.bottom) - m_nWindowCY));
+			}
+		}
 		::SetWindowPos(m_hwnd, nullptr, m_nWindowX, m_nWindowY, m_nWindowCX, m_nWindowCY,
 			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 	}
@@ -695,23 +712,38 @@ LRESULT CALLBACK MCluesWnd::DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam
 	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
 }
 
+// フローティング時の幅から、ドッキング幅を求める。キャンバスが十分な幅を残せる範囲に収める。
+INT MCluesWnd::GetDockWidthFor(INT nFloatWidth) const {
+	HWND hwndBase = (m_hwndCanvas && ::IsWindow(m_hwndCanvas)) ? m_hwndCanvas : m_hwndOwner;
+	if (!hwndBase || !::IsWindow(hwndBase))
+		return (std::max)(XG_CLUES_DOCK_MIN_WIDTH, nFloatWidth);
+	RECT rcBase;
+	::GetWindowRect(hwndBase, &rcBase);
+	const INT maxWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH,
+		INT(rcBase.right - rcBase.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
+	return (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(maxWidth, nFloatWidth));
+}
+
 INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	if (!m_hwndCanvas || !::IsWindow(m_hwndCanvas))
 		return 0;
 	RECT rcCanvas;
 	::GetWindowRect(m_hwndCanvas, &rcCanvas);
-	const INT width = (std::min)(m_nDockWidth,
-		(std::max)(0, INT(rcCanvas.right - rcCanvas.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH));
+	// ドッキング後の幅は、ドラッグ中のフローティング ウィンドウの幅を引き継ぐ。
+	const INT widthMax = (std::max)(0, INT(rcCanvas.right - rcCanvas.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
+	const INT width = (std::min)(GetDockWidthFor(INT(rcWindow.right - rcWindow.left)), widthMax);
+	// ドッキングの吸着範囲は端からの固定幅とする。
+	const INT zone = XG_CLUES_DOCK_DEFAULT_WIDTH;
 	const INT xCenter = rcWindow.left + (rcWindow.right - rcWindow.left) / 2;
 	const INT yCenter = rcWindow.top + (rcWindow.bottom - rcWindow.top) / 2;
 	if (width <= 0 || yCenter < rcCanvas.top || yCenter > rcCanvas.bottom)
 		return 0;
 	rcPreview = rcCanvas;
-	if (xCenter >= rcCanvas.left && xCenter <= rcCanvas.left + m_nDockWidth) {
+	if (xCenter >= rcCanvas.left && xCenter <= rcCanvas.left + zone) {
 		rcPreview.right = rcPreview.left + width;
 		return -1;
 	}
-	if (xCenter >= rcCanvas.right - m_nDockWidth && xCenter <= rcCanvas.right) {
+	if (xCenter >= rcCanvas.right - zone && xCenter <= rcCanvas.right) {
 		rcPreview.left = rcPreview.right - width;
 		return 1;
 	}
