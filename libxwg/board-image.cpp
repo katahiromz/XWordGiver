@@ -1355,6 +1355,9 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 		blackCellImage += PathFindFileNameW(display.m_strBlackCellImage.c_str());
 	}
 
+	if (!XgWriteFileAll(filename, MStringA()))
+		return FALSE;
+
 	auto writeSetting = [filename](LPCWSTR key, LPCWSTR value) {
 		return WritePrivateProfileStringW(L"Looks", key, value, filename);
 	};
