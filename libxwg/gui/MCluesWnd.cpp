@@ -7,7 +7,6 @@
 #include <algorithm>
 
 static constexpr INT XG_CLUES_DOCK_HEADER_HEIGHT = 28;
-static constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 5;
 static constexpr INT XG_CLUES_DOCK_FLOAT_ID = 6001;
 static constexpr INT XG_CLUES_DOCK_CLOSE_ID = 6002;
 
@@ -59,7 +58,11 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 	m_hwndDockCloseButton = ::CreateWindowExW(0, L"BUTTON", L"×",
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 		0, 0, 0, 0, hwnd, HMENU(XG_CLUES_DOCK_CLOSE_ID), xg_hInstance, nullptr);
-	if (!m_hwndDockFloatButton || !m_hwndDockCloseButton) {
+	m_hwndDockSplitter = ::CreateWindowExW(0, L"STATIC", nullptr,
+		WS_CHILD | WS_VISIBLE | SS_ETCHEDFRAME,
+		0, 0, 0, 0, m_hwndOwner, nullptr, xg_hInstance, nullptr);
+	if (!m_hwndDockFloatButton || !m_hwndDockCloseButton || !m_hwndDockSplitter ||
+		!::SetWindowSubclass(m_hwndDockSplitter, DockSplitterProc, 1, DWORD_PTR(this))) {
 		DestroyDockControls();
 		return FALSE;
 	}
@@ -71,6 +74,10 @@ BOOL MCluesWnd::CreateDockControls(HWND hwnd) {
 }
 
 void MCluesWnd::DestroyDockControls() {
+	if (m_hwndDockSplitter) {
+		::DestroyWindow(m_hwndDockSplitter);
+		m_hwndDockSplitter = nullptr;
+	}
 	if (m_hwndDockFloatButton) {
 		::DestroyWindow(m_hwndDockFloatButton);
 		m_hwndDockFloatButton = nullptr;
@@ -85,6 +92,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 	if (!m_hwnd || !!m_bDocked == !!bDocked)
 		return TRUE;
 
+	DestroyDockPreview();
 	RECT rc;
 	::GetWindowRect(m_hwnd, &rc);
 	const LONG_PTR oldStyle = ::GetWindowLongPtrW(m_hwnd, GWL_STYLE);
@@ -94,8 +102,6 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		m_nWindowY = rc.top;
 		m_nWindowCX = rc.right - rc.left;
 		m_nWindowCY = rc.bottom - rc.top;
-		m_nDockWidth = (std::max)(256, (std::min)(m_nWindowCX, 4096));
-
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
 			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME)) |
@@ -127,7 +133,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 	}
 
-	::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 	return TRUE;
 }
 
@@ -314,13 +320,6 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 
 	MRect rcClient;
 	::GetClientRect(hwnd, &rcClient);
-	if (m_bDocked) {
-		if (m_bDockLeft)
-			rcClient.right -= XG_CLUES_DOCK_SPLITTER_WIDTH;
-		else
-			rcClient.left += XG_CLUES_DOCK_SPLITTER_WIDTH;
-	}
-
 	MSize size1, size2;
 	{
 		HDC hdc = ::CreateCompatibleDC(nullptr);
@@ -377,39 +376,113 @@ void MCluesWnd::PaintDockHeader(HWND hwnd) {
 		::DrawTextW(hdc, title.c_str(), INT(title.size()), &rcHeader,
 			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 	}
-	if (m_bDocked) {
-		RECT rcSplitter;
-		if (m_bDockLeft) {
-			rcSplitter = { rcClient.right - XG_CLUES_DOCK_SPLITTER_WIDTH,
-				XG_CLUES_DOCK_HEADER_HEIGHT, rcClient.right, rcClient.bottom };
-		} else {
-			rcSplitter = { 0, XG_CLUES_DOCK_HEADER_HEIGHT,
-				XG_CLUES_DOCK_SPLITTER_WIDTH, rcClient.bottom };
-		}
-		::FillRect(hdc, &rcSplitter, ::GetSysColorBrush(COLOR_BTNFACE));
-		::DrawEdge(hdc, &rcSplitter, EDGE_RAISED, m_bDockLeft ? BF_RIGHT : BF_LEFT);
-	}
 	::EndPaint(hwnd, &ps);
 }
 
-void MCluesWnd::ResizeDockedPane(HWND hwnd, LPARAM lParam) {
-	if (!m_hwndOwner)
-		return;
-
+void MCluesWnd::ResizeDockedPane(HWND hwndSplitter, LPARAM lParam) {
 	POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-	::ClientToScreen(hwnd, &pt);
+	::MapWindowPoints(hwndSplitter, m_hwndOwner, &pt, 1);
 	RECT rcOwner;
 	::GetClientRect(m_hwndOwner, &rcOwner);
-	POINT ptOwner[] = { { rcOwner.left, rcOwner.top }, { rcOwner.right, rcOwner.bottom } };
-	::MapWindowPoints(m_hwndOwner, nullptr, ptOwner, 2);
-
-	const INT maxWidth = (std::max)(128, INT(ptOwner[1].x - ptOwner[0].x) - 128);
-	const INT minWidth = (std::min)(256, maxWidth);
+	const INT maxWidth = (std::max)(128, (std::min)(4096,
+		INT(rcOwner.right - rcOwner.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH));
+	const INT splitterX = pt.x - m_nSplitterDragOffset;
 	const INT proposedWidth = m_bDockLeft
-		? INT(pt.x - ptOwner[0].x)
-		: INT(ptOwner[1].x - pt.x);
-	m_nDockWidth = (std::max)(minWidth, (std::min)(maxWidth, proposedWidth));
+		? INT(splitterX - rcOwner.left)
+		: INT(rcOwner.right - splitterX - XG_CLUES_DOCK_SPLITTER_WIDTH);
+	m_nDockWidth = (std::max)(128, (std::min)(maxWidth, proposedWidth));
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+}
+
+LRESULT CALLBACK MCluesWnd::DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+	LPARAM lParam, UINT_PTR id, DWORD_PTR refData) {
+	auto self = reinterpret_cast<MCluesWnd*>(refData);
+	switch (uMsg) {
+	case WM_SETCURSOR:
+		::SetCursor(::LoadCursorW(nullptr, IDC_SIZEWE));
+		return TRUE;
+	case WM_LBUTTONDOWN:
+		self->m_nSplitterDragOffset = GET_X_LPARAM(lParam);
+		self->m_bDockWidthDrag = TRUE;
+		::SetCapture(hwnd);
+		return 0;
+	case WM_MOUSEMOVE:
+		if (self->m_bDockWidthDrag) {
+			self->ResizeDockedPane(hwnd, lParam);
+			return 0;
+		}
+		break;
+	case WM_LBUTTONUP:
+		if (self->m_bDockWidthDrag) {
+			self->ResizeDockedPane(hwnd, lParam);
+			self->m_bDockWidthDrag = FALSE;
+			::ReleaseCapture();
+			return 0;
+		}
+		break;
+	case WM_CANCELMODE:
+		if (::GetCapture() == hwnd)
+			::ReleaseCapture();
+		self->m_bDockWidthDrag = FALSE;
+		break;
+	case WM_CAPTURECHANGED:
+		self->m_bDockWidthDrag = FALSE;
+		break;
+	case WM_NCDESTROY:
+		::RemoveWindowSubclass(hwnd, DockSplitterProc, id);
+		break;
+	}
+	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
+	if (!m_hwndCanvas || !::IsWindow(m_hwndCanvas))
+		return 0;
+	RECT rcCanvas;
+	::GetWindowRect(m_hwndCanvas, &rcCanvas);
+	const INT width = (std::min)(m_nDockWidth,
+		(std::max)(0, INT(rcCanvas.right - rcCanvas.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH));
+	const INT xCenter = rcWindow.left + (rcWindow.right - rcWindow.left) / 2;
+	const INT yCenter = rcWindow.top + (rcWindow.bottom - rcWindow.top) / 2;
+	if (width <= 0 || yCenter < rcCanvas.top || yCenter > rcCanvas.bottom)
+		return 0;
+	rcPreview = rcCanvas;
+	if (xCenter >= rcCanvas.left && xCenter <= rcCanvas.left + m_nDockWidth) {
+		rcPreview.right = rcPreview.left + width;
+		return -1;
+	}
+	if (xCenter >= rcCanvas.right - m_nDockWidth && xCenter <= rcCanvas.right) {
+		rcPreview.left = rcPreview.right - width;
+		return 1;
+	}
+	return 0;
+}
+
+void MCluesWnd::UpdateDockPreview(const RECT& rcWindow) {
+	RECT rcPreview;
+	if (!GetDockCandidate(rcWindow, rcPreview)) {
+		DestroyDockPreview();
+		return;
+	}
+	if (!m_hwndDockPreview) {
+		m_hwndDockPreview = ::CreateWindowExW(WS_EX_TRANSPARENT, L"STATIC", nullptr,
+			WS_CHILD | SS_BLACKFRAME, 0, 0, 0, 0, m_hwndOwner, nullptr, xg_hInstance, nullptr);
+		if (!m_hwndDockPreview) {
+			::OutputDebugStringW(L"Failed to create clues docking preview.\n");
+			return;
+		}
+	}
+	::MapWindowPoints(nullptr, m_hwndOwner, reinterpret_cast<POINT*>(&rcPreview), 2);
+	::SetWindowPos(m_hwndDockPreview, HWND_TOP, rcPreview.left, rcPreview.top,
+		rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
+		SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void MCluesWnd::DestroyDockPreview() {
+	if (m_hwndDockPreview) {
+		::DestroyWindow(m_hwndDockPreview);
+		m_hwndDockPreview = nullptr;
+	}
 }
 
 /*static*/ LRESULT CALLBACK MCluesWnd::XgHintEditWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -685,6 +758,7 @@ BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 // WM_DESTROY
 void MCluesWnd::OnDestroy(HWND hwnd) {
 	UpdateHintData();
+	DestroyDockPreview();
 
 	// 現在の位置とサイズを保存する。
 	MRect rc;
@@ -968,23 +1042,28 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			::ScreenToClient(hWnd, &pt);
 			RECT rcClient;
 			::GetClientRect(hWnd, &rcClient);
-			if (pt.x >= (m_bDockLeft ? rcClient.right - XG_CLUES_DOCK_SPLITTER_WIDTH : 0) &&
-				pt.x < (m_bDockLeft ? rcClient.right : XG_CLUES_DOCK_SPLITTER_WIDTH) &&
-				pt.y >= XG_CLUES_DOCK_HEADER_HEIGHT && pt.y < rcClient.bottom)
-				return m_bDockLeft ? HTRIGHT : HTLEFT;
 			if (pt.y >= 0 && pt.y < XG_CLUES_DOCK_HEADER_HEIGHT &&
 				pt.x >= 0 && pt.x < rcClient.right - 58)
 				return HTCAPTION;
 		}
 		break;
 	case WM_NCLBUTTONDOWN:
-		if (m_bDocked && wParam == (m_bDockLeft ? HTRIGHT : HTLEFT)) {
-			m_bDockWidthDrag = TRUE;
-			::SetCapture(hWnd);
-			return 0;
-		}
 		if (m_bDocked && wParam == HTCAPTION) {
-			SetDocked(FALSE);
+			RECT rcDocked;
+			::GetWindowRect(hWnd, &rcDocked);
+			const INT cursorX = GET_X_LPARAM(lParam);
+			const INT cursorY = GET_Y_LPARAM(lParam);
+			if (!SetDocked(FALSE))
+				return 0;
+			const INT frame = ::GetSystemMetrics(SM_CXSIZEFRAME);
+			const INT maxOffset = (std::max)(frame, m_nWindowCX - frame -
+				::GetSystemMetrics(SM_CXSMSIZE));
+			const INT offsetX = (std::max)(frame, (std::min)(maxOffset,
+				INT(cursorX - rcDocked.left)));
+			const INT offsetY = ::GetSystemMetrics(SM_CYSIZEFRAME) +
+				::GetSystemMetrics(SM_CYSMCAPTION) / 2;
+			::SetWindowPos(hWnd, nullptr, cursorX - offsetX, cursorY - offsetY, 0, 0,
+				SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 			m_bTitleDrag = TRUE;
 			return ::DefWindowProcW(hWnd, uMsg, wParam, lParam);
 		}
@@ -997,48 +1076,19 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			return 0;
 		}
 		break;
-	case WM_SETCURSOR:
-		if (m_bDocked && LOWORD(lParam) == (m_bDockLeft ? HTRIGHT : HTLEFT)) {
-			::SetCursor(::LoadCursorW(nullptr, IDC_SIZEWE));
-			return TRUE;
-		}
-		break;
-	case WM_MOUSEMOVE:
-		if (m_bDockWidthDrag) {
-			ResizeDockedPane(hWnd, lParam);
-			return 0;
-		}
-		break;
-	case WM_LBUTTONUP:
-		if (m_bDockWidthDrag) {
-			m_bDockWidthDrag = FALSE;
-			::ReleaseCapture();
-			return 0;
-		}
-		break;
-	case WM_CAPTURECHANGED:
-		m_bDockWidthDrag = FALSE;
+	case WM_MOVING:
+		if (m_bTitleDrag && !m_bDocked && m_hwndOwner)
+			UpdateDockPreview(*reinterpret_cast<const RECT*>(lParam));
 		break;
 	case WM_EXITSIZEMOVE:
 		if (m_bTitleDrag && !m_bDocked && m_hwndOwner) {
 			m_bTitleDrag = FALSE;
-			RECT rcWnd, rcClient;
+			DestroyDockPreview();
+			RECT rcWnd, rcPreview;
 			::GetWindowRect(hWnd, &rcWnd);
-			::GetClientRect(m_hwndOwner, &rcClient);
-			POINT ptClient[] = { { rcClient.left, rcClient.top }, { rcClient.right, rcClient.bottom } };
-			::MapWindowPoints(m_hwndOwner, nullptr, ptClient, 2);
-			const INT xCenter = (rcWnd.left + rcWnd.right) / 2;
-			const INT yCenter = (rcWnd.top + rcWnd.bottom) / 2;
-			const INT dockZoneWidth = m_nDockWidth;
-			const BOOL insideDockHeight =
-				yCenter >= ptClient[0].y && yCenter <= ptClient[1].y;
-			if (insideDockHeight && xCenter >= ptClient[0].x &&
-				xCenter <= ptClient[0].x + dockZoneWidth) {
-				m_bDockLeft = TRUE;
-				SetDocked(TRUE);
-			} else if (insideDockHeight && xCenter >= ptClient[1].x - dockZoneWidth &&
-				xCenter <= ptClient[1].x) {
-				m_bDockLeft = FALSE;
+			const INT candidate = GetDockCandidate(rcWnd, rcPreview);
+			if (candidate) {
+				m_bDockLeft = (candidate < 0);
 				SetDocked(TRUE);
 			} else {
 				m_nWindowX = rcWnd.left;
@@ -1049,6 +1099,7 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			return 0;
 		}
 		m_bTitleDrag = FALSE;
+		DestroyDockPreview();
 		break;
 	case WM_ERASEBKGND:
 		if (m_bDocked)

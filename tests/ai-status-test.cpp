@@ -188,8 +188,106 @@ static void TestEnvironmentRefreshPreservesAppChanges() {
 	ClearEnvironment();
 }
 
-int main() {
+static void TestCluesDocking() {
+	InitCommonControls();
+	HWND owner = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW,
+		100, 100, 800, 600, nullptr, nullptr, xg_hInstance, nullptr);
+	CHECK(owner != nullptr);
+	HWND canvas = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
+		0, 0, 700, 500, owner, nullptr, xg_hInstance, nullptr);
+	CHECK(canvas != nullptr);
+
+	std::vector<MPlaceInfo> horizontal, vertical;
+	MStringMapW clues;
+	LOGFONTW font = {};
+	CHECK(GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font));
+	MCluesWnd window(horizontal, vertical, clues, font);
+	window.m_hwndCanvas = canvas;
+	window.m_nDockWidth = 150;
+	CHECK(window.CreateDx(owner));
+	CHECK(window.m_hwndDockSplitter != nullptr);
+	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
+	CHECK(window.SetDocked(FALSE));
+	CHECK(window.m_hwndDockSplitter == nullptr);
+	CHECK(window.SetDocked(TRUE));
+	CHECK(window.m_nDockWidth == 150);
+	CHECK(window.SetDocked(FALSE));
+
+	RECT rcCanvas;
+	CHECK(GetWindowRect(canvas, &rcCanvas));
+	RECT candidate = { rcCanvas.right - 230, rcCanvas.top + 10,
+		rcCanvas.right + 26, rcCanvas.top + 210 };
+	window.m_bTitleDrag = TRUE;
+	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
+	CHECK(window.m_hwndDockPreview != nullptr);
+	RECT preview;
+	CHECK(GetWindowRect(window.m_hwndDockPreview, &preview));
+	CHECK(preview.right == rcCanvas.right);
+	CHECK(preview.right - preview.left == 150);
+
+	RECT outside = { rcCanvas.left - 300, rcCanvas.top, rcCanvas.left - 100, rcCanvas.top + 100 };
+	SendMessageW(window, WM_MOVING, 0, LPARAM(&outside));
+	CHECK(window.m_hwndDockPreview == nullptr);
+	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
+	CHECK(window.m_hwndDockPreview != nullptr);
+	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
+		candidate.right - candidate.left, candidate.bottom - candidate.top,
+		SWP_NOZORDER | SWP_NOACTIVATE));
+	SendMessageW(window, WM_EXITSIZEMOVE, 0, 0);
+	CHECK(window.m_bDocked && !window.m_bDockLeft);
+	CHECK(window.m_nDockWidth == 150);
+	CHECK(window.m_hwndDockPreview == nullptr);
+	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
+
+	CHECK(window.SetDocked(FALSE));
+	candidate = { rcCanvas.left - 26, rcCanvas.top + 10,
+		rcCanvas.left + 230, rcCanvas.top + 210 };
+	window.m_bTitleDrag = TRUE;
+	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
+	CHECK(window.m_hwndDockPreview != nullptr);
+	CHECK(GetWindowRect(window.m_hwndDockPreview, &preview));
+	CHECK(preview.left == rcCanvas.left);
+	CHECK(preview.right - preview.left == 150);
+	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
+		candidate.right - candidate.left, candidate.bottom - candidate.top,
+		SWP_NOZORDER | SWP_NOACTIVATE));
+	SendMessageW(window, WM_EXITSIZEMOVE, 0, 0);
+	CHECK(window.m_bDocked && window.m_bDockLeft);
+	CHECK(window.m_nDockWidth == 150);
+
+	RECT rcOwner;
+	CHECK(GetClientRect(owner, &rcOwner));
+	CHECK(MoveWindow(window.m_hwndDockSplitter, 150, 0, XG_CLUES_DOCK_SPLITTER_WIDTH, 500, FALSE));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(3, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(23, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONUP, 0, MAKELPARAM(23, 10));
+	CHECK(window.m_nDockWidth == 170);
+	CHECK(window.SetDocked(FALSE));
+	CHECK(window.SetDocked(TRUE));
+	CHECK(window.m_nDockWidth == 170);
+
+	window.m_bDockLeft = FALSE;
+	CHECK(MoveWindow(window.m_hwndDockSplitter, rcOwner.right - 170 - XG_CLUES_DOCK_SPLITTER_WIDTH,
+		0, XG_CLUES_DOCK_SPLITTER_WIDTH, 500, FALSE));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(3, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(-27, 10));
+	SendMessageW(window.m_hwndDockSplitter, WM_LBUTTONUP, 0, MAKELPARAM(-27, 10));
+	CHECK(window.m_nDockWidth == 200);
+	CHECK(window.SetDocked(FALSE));
+	CHECK(window.SetDocked(TRUE));
+	CHECK(window.m_nDockWidth == 200);
+
+	CHECK(DestroyWindow(window));
+	CHECK(DestroyWindow(owner));
+}
+
+int main(int argc, char** argv) {
 	CHECK(SUCCEEDED(XgInitialize()));
+	if (argc == 2 && std::string(argv[1]) == "--clues-docking-only") {
+		TestCluesDocking();
+		XgUninitialize();
+		return 0;
+	}
 	const LCID oldLocale = GetThreadLocale();
 	{
 		MMainWnd mainWnd(0, nullptr);
@@ -199,6 +297,7 @@ int main() {
 		TestUndoableBoardCommands(mainWnd);
 		TestReadAllReportsErrors();
 		TestEnvironmentRefreshPreservesAppChanges();
+		TestCluesDocking();
 	}
 	CHECK(SetThreadLocale(oldLocale));
 	XgUninitialize();

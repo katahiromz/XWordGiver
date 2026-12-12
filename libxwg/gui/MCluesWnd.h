@@ -9,6 +9,8 @@
 
 #define XGWM_HIGHLIGHT1 (WM_APP + 200)
 
+constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
+
 class MCluesWnd : public MWindowBase {
 public:
 	std::vector<MPlaceInfo>& m_vHorzInfo;
@@ -42,8 +44,11 @@ public:
 	BOOL m_bDockLeft = FALSE;
 	BOOL m_bTitleDrag = FALSE;
 	BOOL m_bDockWidthDrag = FALSE;
-	INT m_nDockWidth = 210;
+	INT m_nDockWidth = 180;
+	INT m_nSplitterDragOffset = 0;
 	HWND m_hwndOwner = nullptr;
+	HWND m_hwndDockSplitter = nullptr;
+	HWND m_hwndDockPreview = nullptr;
 	HWND m_hwndDockFloatButton = nullptr;
 	HWND m_hwndDockCloseButton = nullptr;
 
@@ -101,7 +106,12 @@ protected:
 	BOOL CreateDockControls(HWND hwnd);
 	void DestroyDockControls();
 	void PaintDockHeader(HWND hwnd);
-	void ResizeDockedPane(HWND hwnd, LPARAM lParam);
+	void ResizeDockedPane(HWND hwndSplitter, LPARAM lParam);
+	INT GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const;
+	void UpdateDockPreview(const RECT& rcWindow);
+	void DestroyDockPreview();
+	static LRESULT CALLBACK DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+		LPARAM lParam, UINT_PTR id, DWORD_PTR refData);
     void AdjustPosInfo();
 	void LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
 	void LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
@@ -123,7 +133,7 @@ protected:
 
 	// WM_GETMINMAXINFO
 	void OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo) noexcept {
-		lpMinMaxInfo->ptMinTrackSize.x = 256;
+		lpMinMaxInfo->ptMinTrackSize.x = m_bDocked ? 128 : 256;
 		lpMinMaxInfo->ptMinTrackSize.y = 128;
 	}
 

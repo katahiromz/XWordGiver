@@ -1014,7 +1014,7 @@ void MMainWnd::ResetSettings() {
 	m_hCluesWnd.m_nWindowCY = 450;
 	m_hCluesWnd.m_bDocked = TRUE;
 	m_hCluesWnd.m_bDockLeft = FALSE;
-	m_hCluesWnd.m_nDockWidth = 210;
+	m_hCluesWnd.m_nDockWidth = 180;
 	m_hMarksDlg.m_nWindowX = CW_USEDEFAULT;
 	m_hMarksDlg.m_nWindowY = CW_USEDEFAULT;
 	m_ai_helper.m_nX = CW_USEDEFAULT;
@@ -2038,16 +2038,24 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 	rcClient.bottom -= cyStatus;
 
 	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
-		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
+		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
 			(std::max)(0, rcClient.Width() - 128));
+		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
+			(std::max)(0, rcClient.Width() - 128 - splitterWidth));
 		if (m_hCluesWnd.m_bDockLeft) {
 			::MoveWindow(m_hCluesWnd, rcClient.left, rcClient.top,
 				dockWidth, rcClient.Height(), TRUE);
 			rcClient.left += dockWidth;
+			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.left, rcClient.top,
+				splitterWidth, rcClient.Height(), TRUE);
+			rcClient.left += splitterWidth;
 		} else {
 			rcClient.right -= dockWidth;
 			::MoveWindow(m_hCluesWnd, rcClient.right, rcClient.top,
 				dockWidth, rcClient.Height(), TRUE);
+			rcClient.right -= splitterWidth;
+			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.right, rcClient.top,
+				splitterWidth, rcClient.Height(), TRUE);
 		}
 	}
 
