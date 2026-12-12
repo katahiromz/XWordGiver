@@ -498,6 +498,11 @@
     - Save bitmaps through a temporary file so failed writes preserve existing files.
     - Keep double-frame marks aligned with board edits and safely handle invalid mark coordinates.
     - Preserve the current puzzle state when an invalid XWD file fails to load.
+    - Localized the generated HTML title and instructions for Japanese users.
+    - Localized the board and cell accessible labels in generated HTML.
+    - Provided actionable feedback identifying incorrect cells after answer checks.
+    - Reduced grid Tab stops to one while preserving arrow-key and input navigation.
+    - Selected the focused cell's existing text for easy replacement.
 
 # 開発履歴 (Japanese)
 
@@ -1342,3 +1347,8 @@
     - ビットマップの保存を一時ファイル経由で行うようにし、書き込みに失敗した場合でも既存のファイルが保持されるようにした。
     - 二重枠のマークを盤面の編集内容と同期させ、不正な座標が指定された場合でも安全に処理できるようにした。
     - 不正なXWDファイルの読み込みに失敗した際、現在のパズルの状態が保持されるようにした。
+    - 生成HTMLのタイトルと遊び方を日本語環境に合わせて表示するようにした。
+    - 生成HTMLの盤面ラベルを日本語化し、読み上げ時の言語不一致を解消した。
+    - 答え合わせで不正解の場合も、修正箇所を示すメッセージを表示するようにした。
+    - 盤面のTab移動を1マスに集約し、矢印キーと入力による移動を維持するようにした。
+    - キーボードでマスにフォーカスした際、既存の文字を選択して置き換えられるようにした。

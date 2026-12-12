@@ -2171,10 +2171,20 @@ function feed(c) {
 }
 
 function updateResult() {
-	if (result)
-		result.hidden = !checking || !cells.length ||
-			cells.some(c => normalize(c.value) !== normalize(c.dataset.answer)) ||
-			(markWord !== null && normalize(markWord.value) !== normalize(markWord.dataset.answer));
+	if (!result || !cells.length)
+		return;
+	const solved = cells.every(c => normalize(c.value) === normalize(c.dataset.answer)) &&
+		(markWord === null || normalize(markWord.value) === normalize(markWord.dataset.answer));
+	result.hidden = !checking;
+	if (checking) {
+		const message = solved
+			? (document.documentElement.lang === 'ja' ? '正解です！' : 'Congratulations!')
+			: (document.documentElement.lang === 'ja'
+				? 'まだ正解していません。色の付いたマスを確認してください。'
+				: 'Not solved yet. Check the highlighted cells and try again.');
+		if (result.textContent !== message)
+			result.textContent = message;
+	}
 }
 
 function update(c) {
@@ -2220,6 +2230,11 @@ function watchInput(c) {
 }
 
 cells.forEach(c => {
+	c.tabIndex = cells[0] === c ? 0 : -1;
+	c.addEventListener('focus', () => {
+		cells.forEach(other => { other.tabIndex = other === c ? 0 : -1; });
+		c.select();
+	});
 	watchInput(c);
 	c.addEventListener('click', () => c.select());
 	c.addEventListener('keydown', e => {
@@ -2378,7 +2393,9 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	html += "  <head>\n";
 	html += "    <meta charset=\"utf-8\">\n";
 	html += "    <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n";
-	html += "    <title>Crossword</title>\n";
+	html += "    <title>";
+	html += XgIsUserJapanese() ? XgHtmlEscape(L"クロスワード") : "Crossword";
+	html += "</title>\n";
 	html += "    <link rel=\"stylesheet\" href=\"xwordgiver.css\">\n";
 	html += "    <script defer src=\"xwordgiver.js\"></script>\n";
 	html += "  </head>\n";
@@ -2389,13 +2406,21 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 	html += XgHtmlEscape(display.m_bSolved ? solutionText : boardText);
 	html += "\n    </pre>\n";
 	html += "    <div class=\"header\">\n";
-	html += "      <h1>Crossword</h1>\n";
-	html += "      <div class=\"text\">Let's play!</div>\n";
+	html += "      <h1>";
+	html += XgIsUserJapanese() ? XgHtmlEscape(L"クロスワード") : "Crossword";
+	html += "</h1>\n";
+	html += "      <div class=\"text\">";
+	html += XgIsUserJapanese()
+		? XgHtmlEscape(L"文字を入力すると次のマスへ進みます。矢印キーでヨコ・タテを切り替えます。")
+		: "Type a letter to move to the next cell. Use the arrow keys to switch direction.";
+	html += "</div>\n";
 	html += "    </div>\n";
 	html += "    <div class=\"board\">\n";
 	html += "      <div class=\"grid-wrap\">\n";
 	html += "        <div class=\"grid\" style=\"--columns:" +
-		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"Crossword\">\n";
+		std::to_string(board.Columns()) + "\" role=\"group\" aria-label=\"";
+	html += XgIsUserJapanese() ? XgHtmlEscape(L"クロスワード") : "Crossword";
+	html += "\">\n";
 	for (INT y = 0; y < board.Rows(); ++y) {
 		for (INT x = 0; x < board.Columns(); ++x) {
 			if (board.GetCell(x, y) == ZEN_BLACK) {
@@ -2410,8 +2435,11 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 				html += "<span class=\"mark-order\">" + alphabeticLabel(size_t(markOrder[index])) + "</span>";
 			const WCHAR ch = display.m_bSolved && board.IsFull() ? ZEN_SPACE : board.GetCell(x, y);
 			const WCHAR answer = solution.GetCell(x, y);
-			html += "<input type=\"text\" autocomplete=\"off\" aria-label=\"Row " + std::to_string(y + 1) +
-				", column " + std::to_string(x + 1) + "\" data-x=\"" + std::to_string(x) +
+			html += "<input type=\"text\" autocomplete=\"off\" aria-label=\"";
+			html += XgIsUserJapanese()
+				? std::to_string(y + 1) + "行 " + std::to_string(x + 1) + "列"
+				: "Row " + std::to_string(y + 1) + ", column " + std::to_string(x + 1);
+			html += "\" data-x=\"" + std::to_string(x) +
 				"\" data-y=\"" + std::to_string(y) + "\" value=\"" +
 				(ch == ZEN_SPACE ? "" : XgHtmlEscape(MStringW(1, ch))) + "\" data-answer=\"" +
 				(display.m_bSolved ? XgHtmlEscape(MStringW(1, answer)) : "") + "\"></div>\n";
@@ -2425,9 +2453,7 @@ BOOL XgSaveHtmlFile(MBoardDisplay& display, LPCWSTR filename) {
 		html += "      <p><button type=\"button\" id=\"check\">";
 		html += XgIsUserJapanese() ? XgHtmlEscape(L"答え合わせ") : "Check answers";
 		html += "</button></p>\n";
-		html += "      <p id=\"check-result\" role=\"status\" hidden>";
-		html += XgIsUserJapanese() ? XgHtmlEscape(L"おめでとうございます！") : "Congratulations!";
-		html += "</p>\n";
+		html += "      <p id=\"check-result\" role=\"status\" hidden></p>\n";
 		if (hasMarkWord) {
 			html += "      <p class=\"mark-word\"><label for=\"mark-word\">";
 			html += XgIsUserJapanese() ? XgHtmlEscape(L"答え") : "Answer";
