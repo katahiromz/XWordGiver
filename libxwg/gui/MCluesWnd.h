@@ -39,6 +39,7 @@ public:
 	INT m_nWindowCX = 420;
     INT m_nWindowCY = 250;
 	BOOL m_bDocked = TRUE;
+	BOOL m_bDockLeft = FALSE;
 	BOOL m_bTitleDrag = FALSE;
 	BOOL m_bDockWidthDrag = FALSE;
 	INT m_nDockWidth = 360;

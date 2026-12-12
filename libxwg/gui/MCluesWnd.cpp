@@ -314,8 +314,12 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 
 	MRect rcClient;
 	::GetClientRect(hwnd, &rcClient);
-	if (m_bDocked)
-		rcClient.left += XG_CLUES_DOCK_SPLITTER_WIDTH;
+	if (m_bDocked) {
+		if (m_bDockLeft)
+			rcClient.right -= XG_CLUES_DOCK_SPLITTER_WIDTH;
+		else
+			rcClient.left += XG_CLUES_DOCK_SPLITTER_WIDTH;
+	}
 
 	MSize size1, size2;
 	{
@@ -374,10 +378,16 @@ void MCluesWnd::PaintDockHeader(HWND hwnd) {
 			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 	}
 	if (m_bDocked) {
-		RECT rcSplitter = { 0, XG_CLUES_DOCK_HEADER_HEIGHT,
-			XG_CLUES_DOCK_SPLITTER_WIDTH, rcClient.bottom };
+		RECT rcSplitter;
+		if (m_bDockLeft) {
+			rcSplitter = { rcClient.right - XG_CLUES_DOCK_SPLITTER_WIDTH,
+				XG_CLUES_DOCK_HEADER_HEIGHT, rcClient.right, rcClient.bottom };
+		} else {
+			rcSplitter = { 0, XG_CLUES_DOCK_HEADER_HEIGHT,
+				XG_CLUES_DOCK_SPLITTER_WIDTH, rcClient.bottom };
+		}
 		::FillRect(hdc, &rcSplitter, ::GetSysColorBrush(COLOR_BTNFACE));
-		::DrawEdge(hdc, &rcSplitter, EDGE_RAISED, BF_LEFT);
+		::DrawEdge(hdc, &rcSplitter, EDGE_RAISED, m_bDockLeft ? BF_RIGHT : BF_LEFT);
 	}
 	::EndPaint(hwnd, &ps);
 }
@@ -395,7 +405,10 @@ void MCluesWnd::ResizeDockedPane(HWND hwnd, LPARAM lParam) {
 
 	const INT maxWidth = std::max(128, INT(ptOwner[1].x - ptOwner[0].x) - 128);
 	const INT minWidth = std::min(256, maxWidth);
-	m_nDockWidth = std::max(minWidth, std::min(maxWidth, INT(ptOwner[1].x - pt.x)));
+	const INT proposedWidth = m_bDockLeft
+		? INT(pt.x - ptOwner[0].x)
+		: INT(ptOwner[1].x - pt.x);
+	m_nDockWidth = std::max(minWidth, std::min(maxWidth, proposedWidth));
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 }
 
@@ -955,16 +968,17 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			::ScreenToClient(hWnd, &pt);
 			RECT rcClient;
 			::GetClientRect(hWnd, &rcClient);
-			if (pt.x >= 0 && pt.x < XG_CLUES_DOCK_SPLITTER_WIDTH &&
+			if (pt.x >= (m_bDockLeft ? rcClient.right - XG_CLUES_DOCK_SPLITTER_WIDTH : 0) &&
+				pt.x < (m_bDockLeft ? rcClient.right : XG_CLUES_DOCK_SPLITTER_WIDTH) &&
 				pt.y >= XG_CLUES_DOCK_HEADER_HEIGHT && pt.y < rcClient.bottom)
-				return HTLEFT;
+				return m_bDockLeft ? HTRIGHT : HTLEFT;
 			if (pt.y >= 0 && pt.y < XG_CLUES_DOCK_HEADER_HEIGHT &&
 				pt.x >= 0 && pt.x < rcClient.right - 58)
 				return HTCAPTION;
 		}
 		break;
 	case WM_NCLBUTTONDOWN:
-		if (m_bDocked && wParam == HTLEFT) {
+		if (m_bDocked && wParam == (m_bDockLeft ? HTRIGHT : HTLEFT)) {
 			m_bDockWidthDrag = TRUE;
 			::SetCapture(hWnd);
 			return 0;
@@ -984,7 +998,7 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 	case WM_SETCURSOR:
-		if (m_bDocked && LOWORD(lParam) == HTLEFT) {
+		if (m_bDocked && LOWORD(lParam) == (m_bDockLeft ? HTRIGHT : HTLEFT)) {
 			::SetCursor(::LoadCursorW(nullptr, IDC_SIZEWE));
 			return TRUE;
 		}
@@ -1015,9 +1029,16 @@ MCluesWnd::WindowProcDx(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			::MapWindowPoints(m_hwndOwner, nullptr, ptClient, 2);
 			const INT xCenter = (rcWnd.left + rcWnd.right) / 2;
 			const INT yCenter = (rcWnd.top + rcWnd.bottom) / 2;
-			const INT dockZoneLeft = ptClient[0].x + (ptClient[1].x - ptClient[0].x) * 3 / 4;
-			if (xCenter >= dockZoneLeft && xCenter <= ptClient[1].x &&
-				yCenter >= ptClient[0].y && yCenter <= ptClient[1].y) {
+			const INT dockZoneWidth = (ptClient[1].x - ptClient[0].x) / 4;
+			const BOOL insideDockHeight =
+				yCenter >= ptClient[0].y && yCenter <= ptClient[1].y;
+			if (insideDockHeight && xCenter >= ptClient[0].x &&
+				xCenter <= ptClient[0].x + dockZoneWidth) {
+				m_bDockLeft = TRUE;
+				SetDocked(TRUE);
+			} else if (insideDockHeight && xCenter >= ptClient[1].x - dockZoneWidth &&
+				xCenter <= ptClient[1].x) {
+				m_bDockLeft = FALSE;
 				SetDocked(TRUE);
 			} else {
 				m_nWindowX = rcWnd.left;
