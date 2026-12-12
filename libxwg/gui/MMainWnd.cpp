@@ -3904,6 +3904,7 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		m_ai_helper.GetWindow(),
 	};
 	const INT count = (INT)_countof(ahwnd);
+	const BOOL bCluesDocked = (m_hCluesWnd && m_hCluesWnd.m_bDocked);
 
 	// 現在のフォアグラウンドウィンドウの位置を探す
 	const HWND hwndFore = ::GetForegroundWindow();
@@ -3914,6 +3915,11 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 			break;
 		}
 	}
+
+	// ドッキング中のヒントウィンドウは、メインウィンドウの子なので
+	// フォアグラウンドでは区別できない。フォーカスの位置で判断する。
+	if (i == 0 && bCluesDocked && ::IsChild(m_hCluesWnd, ::GetFocus()))
+		i = 1;
 
 	// リストにないウィンドウがアクティブなら、メインウィンドウに戻す
 	if (i < 0) {
@@ -3927,8 +3933,29 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 	for (INT k = 1; k < count; ++k) {
 		const INT m = (i + k * step) % count;
 		HWND hTarget = ahwnd[m];
-		if (hTarget == m_hCluesWnd && m_hCluesWnd.m_bDocked)
+
+		// ドッキング中のヒントウィンドウ: 最初の入力欄にフォーカスする。
+		if (hTarget == m_hCluesWnd && bCluesDocked) {
+			if (!::IsWindowVisible(hTarget))
+				continue;
+			if (hwndFore != m_hwnd)
+				::SetForegroundWindow(m_hwnd);
+			if (m_hCluesWnd.FocusFirstClue())
+				break;
 			continue;
+		}
+
+		// メインウィンドウ: ヒントウィンドウ内のフォーカスを戻すため、SetFocusも行う。
+		if (hTarget == m_hwnd) {
+			if (::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd)) {
+				if (hwndFore != m_hwnd)
+					::SetForegroundWindow(m_hwnd);
+				::SetFocus(m_hwnd);
+				break;
+			}
+			continue;
+		}
+
 		if (hTarget && ::IsWindowVisible(hTarget) && ::IsWindowEnabled(hTarget)) {
 			::SetForegroundWindow(hTarget);
 			break;

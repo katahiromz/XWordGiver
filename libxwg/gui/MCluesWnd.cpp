@@ -124,7 +124,7 @@ BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 
 	const DWORD style = m_bDocked
 		? WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER
-		: WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+		: WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
 	const DWORD exstyle = m_bDocked ? 0 : WS_EX_TOOLWINDOW;
 	auto text = XgLoadString(IDS_HINTS);
 	if (!CreateWindowDx(hwndOwner, text.c_str(), style, exstyle,
@@ -213,8 +213,8 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		DestroyDockControls();
 		m_bDocked = FALSE;
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
-			(oldStyle & ~(WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER)) |
-			WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME);
+			(oldStyle & ~(WS_CHILD | WS_BORDER)) |
+			WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
 		::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE,
 			::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
 		::SetParent(m_hwnd, nullptr);
