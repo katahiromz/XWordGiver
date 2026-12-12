@@ -1355,67 +1355,85 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 		blackCellImage += PathFindFileNameW(display.m_strBlackCellImage.c_str());
 	}
 
+	auto writeSetting = [filename](LPCWSTR key, LPCWSTR value) {
+		return WritePrivateProfileStringW(L"Looks", key, value, filename);
+	};
+
 	// 文字の大きさの設定。
-	WritePrivateProfileStringW(L"Looks", L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents), filename);
-	WritePrivateProfileStringW(L"Looks", L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents), filename);
+	if (!writeSetting(L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents)) ||
+		!writeSetting(L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents)))
+		return FALSE;
 
 	// セルフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfCellLogFont, sizeof(display.m_lfCellLogFont));
-		WritePrivateProfileStringW(L"Looks", L"CellLogFont", str.c_str(), filename);
+		if (!writeSetting(L"CellLogFont", str.c_str()))
+			return FALSE;
 	}
 	// 小さい文字のフォント。
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont, sizeof(display.m_lfSmallLogFont));
-		WritePrivateProfileStringW(L"Looks", L"SmallLogFont", str.c_str(), filename);
+		if (!writeSetting(L"SmallLogFont", str.c_str()))
+			return FALSE;
 	}
 	{
 		MStringW str = XgBinToHex(&display.m_lfSmallLogFont2, sizeof(display.m_lfSmallLogFont2));
-		WritePrivateProfileStringW(L"Looks", L"SmallLogFont2", str.c_str(), filename);
+		if (!writeSetting(L"SmallLogFont2", str.c_str()))
+			return FALSE;
 	}
 
 	// もし黒マス画像が指定されていれば
 	if (hasBlackCellImage) {
-		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", blackCellImage.c_str(), filename);
+		if (!writeSetting(L"BlackCellImage", blackCellImage.c_str()))
+			return FALSE;
 	}
 	else
 	{
-		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", L"", filename);
+		if (!writeSetting(L"BlackCellImage", L""))
+			return FALSE;
 	}
 
 	// スケルトンビューか？
 	const BOOL bSkeltonView = (display.m_nViewMode == XG_VIEW_SKELETON);
-	WritePrivateProfileStringW(L"Looks", L"SkeletonView", XgIntToStr(bSkeltonView), filename);
+	if (!writeSetting(L"SkeletonView", XgIntToStr(bSkeltonView)))
+		return FALSE;
 
 	// 太枠をつけるか？
-	WritePrivateProfileStringW(L"Looks", L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame), filename);
+	if (!writeSetting(L"AddThickFrame", XgIntToStr(display.m_bAddThickFrame)))
+		return FALSE;
 
 	// 二重マスに枠をつけるか？
-	WritePrivateProfileStringW(L"Looks", L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell), filename);
+	if (!writeSetting(L"DrawFrameForMarkedCell", XgIntToStr(display.m_bDrawFrameForMarkedCell)))
+		return FALSE;
 
 	// 英小文字か？
-	WritePrivateProfileStringW(L"Looks", L"Lowercase", XgIntToStr(display.m_bLowercase), filename);
+	if (!writeSetting(L"Lowercase", XgIntToStr(display.m_bLowercase)))
+		return FALSE;
 
 	// ひらがなか？
-	WritePrivateProfileStringW(L"Looks", L"Hiragana", XgIntToStr(display.m_bHiragana), filename);
+	if (!writeSetting(L"Hiragana", XgIntToStr(display.m_bHiragana)))
+		return FALSE;
 
 	// 色を設定する。
-	WritePrivateProfileStringW(L"Looks", L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor), filename);
-	WritePrivateProfileStringW(L"Looks", L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor), filename);
-	WritePrivateProfileStringW(L"Looks", L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor), filename);
+	if (!writeSetting(L"WhiteCellColor", XgIntToStr(display.m_rgbWhiteCellColor)) ||
+		!writeSetting(L"BlackCellColor", XgIntToStr(display.m_rgbBlackCellColor)) ||
+		!writeSetting(L"MarkedCellColor", XgIntToStr(display.m_rgbMarkedCellColor)))
+		return FALSE;
 
 	// 線の幅（pt）を設定する。
 	{
 		WCHAR sz[64];
 		StringCchPrintfW(sz, _countof(sz), L"%.1f", display.m_nLineWidthInPt);
-		WritePrivateProfileStringW(L"Looks", L"LineWidthInPt", sz, filename);
+		if (!writeSetting(L"LineWidthInPt", sz))
+			return FALSE;
 	}
 
 	// 二重マス文字。
 	{
 		MStringW str = display.m_strDoubleFrameLetters;
 		str = XgBinToHex(str.c_str(), str.size() * sizeof(WCHAR));
-		WritePrivateProfileStringW(L"Looks", L"DoubleFrameLetters", str.c_str(), filename);
+		if (!writeSetting(L"DoubleFrameLetters", str.c_str()))
+			return FALSE;
 	}
 
 	// フラッシュ！ すべてを完了させるための儀式。

@@ -564,11 +564,10 @@ static void XgCoreRegressionTest() {
 	image.m_binary = "image data";
 	looks.m_images.push_back(std::move(image));
 	const MStringW looksFile = outputDir + L"\\theme.looks";
-	HANDLE looksFileHandle = CreateFileW(looksFile.c_str(), GENERIC_WRITE, 0, nullptr,
-		CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	XG_CORE_CHECK(looksFileHandle != INVALID_HANDLE_VALUE);
-	XG_CORE_CHECK(CloseHandle(looksFileHandle));
-	XG_CORE_CHECK(XgExportLooksFile(looks, looksFile.c_str()));
+	const BOOL looksExported = XgExportLooksFile(looks, looksFile.c_str());
+	if (!looksExported)
+		fprintf(stderr, "Appearance export failed with Win32 error %lu\n", GetLastError());
+	XG_CORE_CHECK(looksExported);
 	MStringA exportedImage;
 	XG_CORE_CHECK(XgReadFileAll((outputDir + L"\\image.png").c_str(), exportedImage));
 	XG_CORE_CHECK(exportedImage == "image data");
