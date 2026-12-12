@@ -14,9 +14,6 @@ public:
 	MStringW m_header; // ヘッダー。
 	MStringW m_notes; // 備考欄。
 
-	// 各テキストボックスの最大バッファ サイズ(終端のNULを含む)。
-	static constexpr INT MAX_TEXT = 512;
-
 	MNotesDialog(const MStringW& header, const MStringW& notes)
 		: m_header(header)
 		, m_notes(notes)
@@ -45,8 +42,8 @@ protected:
 		CenterWindowDx(hwnd);
 
 		// 文字数制限をする。
-		::SendDlgItemMessageW(hwnd, edt1, EM_LIMITTEXT, MAX_TEXT - 1, 0);
-		::SendDlgItemMessageW(hwnd, edt2, EM_LIMITTEXT, MAX_TEXT - 1, 0);
+		::SendDlgItemMessageW(hwnd, edt1, EM_LIMITTEXT, MAXSHORT, 0);
+		::SendDlgItemMessageW(hwnd, edt2, EM_LIMITTEXT, MAXSHORT, 0);
 
 		// ヘッダーを設定する。空ならひな形を使う。
 		if (m_header.empty())
@@ -67,18 +64,17 @@ protected:
 	}
 
 	// テキストボックスの内容を取得し、前後の空白を除く。
-	static MStringW GetTrimmedText(HWND hwnd, INT id) {
-		WCHAR text[MAX_TEXT];
-		text[0] = 0;
-		::GetDlgItemTextW(hwnd, id, text, _countof(text));
-		MStringW str = text;
+	static MStringW GetTrimmedText(HWND hwnd, INT id, BOOL bHeader) {
+		MStringW str = GetDlgItemTextW(hwnd, id);
 		// 前後の空白を取り除く。
 		XgStrTrim(str);
-		// 二重改行はダメ。
-		while (XgStrReplace(str, L"\r\n\r\n", L"\r\n"))
-			;
-		while (XgStrReplace(str, L"\n\n", L"\n"))
-			;
+		if (bHeader) {
+			// XD形式ファイルの制限のため、ヘッダーでは二重改行は禁止。
+			while (XgStrReplace(str, L"\r\n\r\n", L"\r\n"))
+				;
+			while (XgStrReplace(str, L"\n\n", L"\n"))
+				;
+		}
 		// 改行の後の空白を取り除く。
 		while (XgStrReplace(str, L"\n ", L"\n") || XgStrReplace(str, L"\n\t", L"\n") ||
 		       XgStrReplace(str, L"\n　", L"\n"))
@@ -92,8 +88,8 @@ protected:
 	void OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify) {
 		switch (id) {
 		case IDOK:
-			m_header = GetTrimmedText(hwnd, edt1);
-			m_notes = GetTrimmedText(hwnd, edt2);
+			m_header = GetTrimmedText(hwnd, edt1, TRUE);
+			m_notes = GetTrimmedText(hwnd, edt2, FALSE);
 			EndDialog(IDOK);
 			break;
 		case IDCANCEL:
