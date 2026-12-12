@@ -1025,7 +1025,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 
 	// カギの処理。
 	std::vector<MPlaceInfo> vHorzInfo, vVertInfo;
-	display.m_bSolved = FALSE;
+	BOOL bSolved = FALSE;
 	MStringMapW word2clue;
 	if (board.IsFull()) {
 		// 番号付け。
@@ -1051,7 +1051,7 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 					if (!found)
 						return FALSE;
 				}
-				display.m_bSolved = !word2clue.empty();
+				bSolved = !word2clue.empty();
 			}
 		}
 	}
@@ -1066,7 +1066,8 @@ BOOL XgLoadXwdFile(MBoardDisplay& display, LPCWSTR filename) {
 	display.m_board = board;
 	xg_nRules = board.Rules();
 	display.m_solution = board;
-	if (display.m_bSolved)
+	display.m_bSolved = bSolved;
+	if (bSolved)
 		display.m_board.ClearLetters();
 	display.m_caret_pos = { 0, 0 };
 	display.m_bCheckingAnswer = FALSE;

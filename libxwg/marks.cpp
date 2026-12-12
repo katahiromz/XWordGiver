@@ -208,6 +208,12 @@ BOOL __fastcall XgGetMarkWord(MBoardDisplay& display, MStringW& str) {
 
 	// 二重マス単語を構築する。
 	for (const auto& mark : display.m_vMarks) {
+		if (mark.m_j < 0 || mark.m_j >= display.m_solution.Columns() ||
+			mark.m_i < 0 || mark.m_i >= display.m_solution.Rows())
+		{
+			str.clear();
+			return FALSE;
+		}
 		const WCHAR ch = display.m_solution.GetCell0(mark.m_j, mark.m_i);
 		// 空白マスか黒マスであれば、二重マス単語はない。
 		if (ch == ZEN_SPACE || ch == ZEN_BLACK)

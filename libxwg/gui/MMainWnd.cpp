@@ -40,6 +40,7 @@
 #include "MGenerativeDialog.h"
 #include "WonSetThreadUILanguage.h"
 #include "EnvVars.h"
+#include <algorithm>
 #include <set>
 #include "resource.h"
 
@@ -3451,6 +3452,9 @@ void MMainWnd::OnSwapLeftRight(HWND hwnd) {
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 	m_display.m_board = new_board;
 	m_display.m_solution = std::move(new_board);
+	for (auto& mark : m_display.m_vMarks)
+		if (0 <= mark.m_j && mark.m_j < m_display.m_board.Columns())
+			mark.m_j = m_display.m_board.Columns() - 1 - mark.m_j;
 	m_display.m_bSolved = FALSE;
 	m_display.m_caret_pos = { 0, 0 };
 	UpdateCaretPos();
@@ -3467,6 +3471,9 @@ void MMainWnd::OnSwapTopBottom(HWND hwnd) {
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
 	m_display.m_board = new_board;
 	m_display.m_solution = std::move(new_board);
+	for (auto& mark : m_display.m_vMarks)
+		if (0 <= mark.m_i && mark.m_i < m_display.m_board.Rows())
+			mark.m_i = m_display.m_board.Rows() - 1 - mark.m_i;
 	m_display.m_bSolved = FALSE;
 	m_display.m_caret_pos = { 0, 0 };
 	UpdateCaretPos();
@@ -4223,10 +4230,13 @@ void MMainWnd::OnInsertRow(HWND hwnd, BOOL bBelow) {
 		return;
 
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
-	if (bBelow) {
-		XgInsertRows(m_board, m_caret_pos.m_i + 1);
-	} else {
-		XgInsertRows(m_board, m_caret_pos.m_i);
+	const INT iRow = m_caret_pos.m_i + (bBelow ? 1 : 0);
+	const INT oldRows = m_board.Rows();
+	XgInsertRows(m_board, iRow);
+	if (m_board.Rows() > oldRows) {
+		for (auto& mark : m_vMarks)
+			if (iRow <= mark.m_i && mark.m_i < oldRows)
+				++mark.m_i;
 	}
 	m_solution = m_board;
 	UpdateScrollInfo();
@@ -4241,10 +4251,13 @@ void MMainWnd::OnInsertColumn(HWND hwnd, BOOL bRight) {
 		return;
 
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
-	if (bRight) {
-		XgInsertColumns(m_board, m_caret_pos.m_j + 1);
-	} else {
-		XgInsertColumns(m_board, m_caret_pos.m_j);
+	const INT jColumn = m_caret_pos.m_j + (bRight ? 1 : 0);
+	const INT oldColumns = m_board.Columns();
+	XgInsertColumns(m_board, jColumn);
+	if (m_board.Columns() > oldColumns) {
+		for (auto& mark : m_vMarks)
+			if (jColumn <= mark.m_j && mark.m_j < oldColumns)
+				++mark.m_j;
 	}
 	m_solution = m_board;
 	UpdateScrollInfo();
@@ -4259,7 +4272,16 @@ void MMainWnd::OnDeleteRow(HWND hwnd) {
 		return;
 
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
-	XgDeleteRow(m_board, m_caret_pos.m_i);
+	const INT iRow = m_caret_pos.m_i;
+	const INT oldRows = m_board.Rows();
+	XgDeleteRow(m_board, iRow);
+	if (m_board.Rows() < oldRows) {
+		m_vMarks.erase(std::remove_if(m_vMarks.begin(), m_vMarks.end(),
+			[iRow](const MBoardPos& mark) { return mark.m_i == iRow; }), m_vMarks.end());
+		for (auto& mark : m_vMarks)
+			if (iRow < mark.m_i && mark.m_i < oldRows)
+				--mark.m_i;
+	}
 	m_solution = m_board;
 	UpdateScrollInfo();
 	UpdateCaretPos();
@@ -4273,7 +4295,16 @@ void MMainWnd::OnDeleteColumn(HWND hwnd) {
 		return;
 
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_BOARD, 0);
-	XgDeleteColumn(m_board, m_caret_pos.m_j);
+	const INT jColumn = m_caret_pos.m_j;
+	const INT oldColumns = m_board.Columns();
+	XgDeleteColumn(m_board, jColumn);
+	if (m_board.Columns() < oldColumns) {
+		m_vMarks.erase(std::remove_if(m_vMarks.begin(), m_vMarks.end(),
+			[jColumn](const MBoardPos& mark) { return mark.m_j == jColumn; }), m_vMarks.end());
+		for (auto& mark : m_vMarks)
+			if (jColumn < mark.m_j && mark.m_j < oldColumns)
+				--mark.m_j;
+	}
 	m_solution = m_board;
 	UpdateScrollInfo();
 	UpdateCaretPos();
@@ -4361,6 +4392,8 @@ void MMainWnd::OnClearNonBlocks(HWND hwnd) {
 void MMainWnd::OnFlipVH(HWND hwnd) {
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, 0, 0);
 	std::swap(m_caret_pos.m_j, m_caret_pos.m_i);
+	for (auto& mark : m_vMarks)
+		std::swap(mark.m_j, mark.m_i);
 
 	if (m_bSolved) {
 		auto word2clue = m_word2clue;

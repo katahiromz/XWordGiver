@@ -248,66 +248,62 @@ inline LONG MRegKey::SetMultiSz(
 template <typename T_STRING>
 LONG MRegKey::QuerySz(LPCTSTR pszValueName, T_STRING& strValue) noexcept
 {
-	LONG result;
 	strValue.clear();
-
-	#ifndef NDEBUG
-		DWORD dwType;
-		result = RegQueryValueEx(pszValueName, nullptr, &dwType, nullptr, nullptr);
-		if (result == ERROR_SUCCESS)
-			assert(dwType == REG_SZ);
-	#endif
-
-	DWORD cbData;
-	result = RegQueryValueEx(pszValueName, nullptr, nullptr, nullptr, &cbData);
+	DWORD dwType = 0, cbData = 0;
+	LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType, nullptr, &cbData);
 	if (result != ERROR_SUCCESS)
 		return result;
+	if (dwType != REG_SZ || cbData % sizeof(TCHAR) != 0)
+		return ERROR_INVALID_DATA;
 
-	LPTSTR psz = new(std::nothrow) TCHAR[cbData / sizeof(TCHAR) + 1];
-	assert(psz);
-	if (psz)
-	{
-		result = RegQueryValueEx(pszValueName, nullptr, nullptr,
-								 reinterpret_cast<LPBYTE>(psz), &cbData);
-		if (result == ERROR_SUCCESS)
-		{
+	const DWORD cch = cbData / sizeof(TCHAR);
+	LPTSTR psz = new(std::nothrow) TCHAR[cch + 1]();
+	if (!psz)
+		return ERROR_NOT_ENOUGH_MEMORY;
+	DWORD cbRead = cbData;
+	dwType = 0;
+	result = RegQueryValueEx(pszValueName, nullptr, &dwType,
+							 reinterpret_cast<LPBYTE>(psz), &cbRead);
+	if (result == ERROR_SUCCESS) {
+		if (dwType != REG_SZ || cbRead > cbData || cbRead % sizeof(TCHAR) != 0) {
+			result = ERROR_INVALID_DATA;
+		} else {
+			psz[cbRead / sizeof(TCHAR)] = TEXT('\0');
 			strValue = psz;
 		}
-		delete[] psz;
 	}
+	delete[] psz;
 	return result;
 }
 
 template <typename T_STRING>
 LONG MRegKey::QueryExpandSz(LPCTSTR pszValueName, T_STRING& strValue) noexcept
 {
-	LONG result;
 	strValue.clear();
-
-	#ifndef NDEBUG
-		DWORD dwType;
-		result = RegQueryValueEx(pszValueName, nullptr, &dwType, nullptr, nullptr);
-		if (result == ERROR_SUCCESS)
-			assert(dwType == REG_EXPAND_SZ);
-	#endif
-
-	DWORD cbData;
-	result = RegQueryValueEx(pszValueName, nullptr, nullptr, nullptr, &cbData);
+	DWORD dwType = 0, cbData = 0;
+	LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType, nullptr, &cbData);
 	if (result != ERROR_SUCCESS)
 		return result;
+	if (dwType != REG_EXPAND_SZ || cbData % sizeof(TCHAR) != 0)
+		return ERROR_INVALID_DATA;
 
-	LPTSTR psz = new(std::nothrow) TCHAR[cbData / sizeof(TCHAR) + 1];
-	assert(psz);
-	if (psz)
-	{
-		result = RegQueryValueEx(pszValueName, nullptr, nullptr,
-								 reinterpret_cast<LPBYTE>(psz), &cbData);
-		if (result == ERROR_SUCCESS)
-		{
+	const DWORD cch = cbData / sizeof(TCHAR);
+	LPTSTR psz = new(std::nothrow) TCHAR[cch + 1]();
+	if (!psz)
+		return ERROR_NOT_ENOUGH_MEMORY;
+	DWORD cbRead = cbData;
+	dwType = 0;
+	result = RegQueryValueEx(pszValueName, nullptr, &dwType,
+							 reinterpret_cast<LPBYTE>(psz), &cbRead);
+	if (result == ERROR_SUCCESS) {
+		if (dwType != REG_EXPAND_SZ || cbRead > cbData || cbRead % sizeof(TCHAR) != 0) {
+			result = ERROR_INVALID_DATA;
+		} else {
+			psz[cbRead / sizeof(TCHAR)] = TEXT('\0');
 			strValue = psz;
 		}
-		delete[] psz;
 	}
+	delete[] psz;
 	return result;
 }
 
@@ -503,30 +499,55 @@ inline LONG MRegKey::QueryDwordBE(LPCTSTR pszValueName, DWORD& dw) noexcept
 inline LONG
 MRegKey::QuerySz(LPCTSTR pszValueName, LPTSTR pszValue, DWORD cchValue) noexcept
 {
-	#ifndef NDEBUG
-		DWORD dwType;
-		const LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType,
-											nullptr, nullptr);
-		if (result == ERROR_SUCCESS)
-			assert(dwType == REG_SZ);
-	#endif
-	DWORD cbData = cchValue * sizeof(TCHAR);
-	return RegQueryValueEx(pszValueName, nullptr, nullptr,
-						   reinterpret_cast<LPBYTE>(pszValue), &cbData);
+	if (!pszValue || cchValue == 0 ||
+		cchValue > MAXDWORD / sizeof(TCHAR))
+	{
+		return ERROR_INVALID_PARAMETER;
+	}
+	pszValue[0] = TEXT('\0');
+	DWORD dwType = 0, cbData = cchValue * sizeof(TCHAR);
+	LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType,
+								  reinterpret_cast<LPBYTE>(pszValue), &cbData);
+	if (result == ERROR_SUCCESS) {
+		if (dwType != REG_SZ || cbData % sizeof(TCHAR) != 0) {
+			pszValue[0] = TEXT('\0');
+			return ERROR_INVALID_DATA;
+		}
+		DWORD cchRead = cbData / sizeof(TCHAR);
+		if (cchRead >= cchValue)
+			cchRead = cchValue - 1;
+		pszValue[cchRead] = TEXT('\0');
+	} else {
+		pszValue[0] = TEXT('\0');
+	}
+	return result;
 }
 
 inline LONG MRegKey::QueryExpandSz(
 	LPCTSTR pszValueName, LPTSTR pszValue, DWORD cchValue) noexcept
 {
-#ifndef NDEBUG
-	DWORD dwType;
-	const LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType, nullptr, nullptr);
-	if (result == ERROR_SUCCESS)
-		assert(dwType == REG_EXPAND_SZ);
-#endif
-	DWORD cbData = cchValue * sizeof(TCHAR);
-	return RegQueryValueEx(pszValueName, nullptr, nullptr,
-						   reinterpret_cast<LPBYTE>(pszValue), &cbData);
+	if (!pszValue || cchValue == 0 ||
+		cchValue > MAXDWORD / sizeof(TCHAR))
+	{
+		return ERROR_INVALID_PARAMETER;
+	}
+	pszValue[0] = TEXT('\0');
+	DWORD dwType = 0, cbData = cchValue * sizeof(TCHAR);
+	LONG result = RegQueryValueEx(pszValueName, nullptr, &dwType,
+								  reinterpret_cast<LPBYTE>(pszValue), &cbData);
+	if (result == ERROR_SUCCESS) {
+		if (dwType != REG_EXPAND_SZ || cbData % sizeof(TCHAR) != 0) {
+			pszValue[0] = TEXT('\0');
+			return ERROR_INVALID_DATA;
+		}
+		DWORD cchRead = cbData / sizeof(TCHAR);
+		if (cchRead >= cchValue)
+			cchRead = cchValue - 1;
+		pszValue[cchRead] = TEXT('\0');
+	} else {
+		pszValue[0] = TEXT('\0');
+	}
+	return result;
 }
 
 inline LONG MRegKey::QueryMultiSz(

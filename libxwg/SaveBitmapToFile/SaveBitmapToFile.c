@@ -2,6 +2,7 @@
 /* Copyright (C) 2019 Katayama Hirofumi MZ <katayama.hirofumi.mz@gmail.com>. */
 /* This file is public domain software. */
 #include "SaveBitmapToFile.h"
+#include <tchar.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,15 +16,68 @@ typedef struct tagKHMZ_BITMAPINFOEX
     RGBQUAD          bmiColors[256];
 } KHMZ_BITMAPINFOEX, FAR *LPKHMZ_BITMAPINFOEX;
 
+static BOOL ReadExact(HANDLE file, LPVOID data, DWORD size)
+{
+    BYTE *cursor = (BYTE *)data;
+    while (size)
+    {
+        DWORD count = 0;
+        if (!ReadFile(file, cursor, size, &count, NULL) || !count)
+            return FALSE;
+        cursor += count;
+        size -= count;
+    }
+    return TRUE;
+}
+
+static BOOL WriteExact(HANDLE file, LPCVOID data, DWORD size)
+{
+    const BYTE *cursor = (const BYTE *)data;
+    while (size)
+    {
+        DWORD count = 0;
+        if (!WriteFile(file, cursor, size, &count, NULL) || !count)
+            return FALSE;
+        cursor += count;
+        size -= count;
+    }
+    return TRUE;
+}
+
+static BOOL MakeSiblingTempPath(LPCTSTR filePath, LPTSTR tempPath, DWORD cchTempPath)
+{
+    if (!filePath || !tempPath || cchTempPath < MAX_PATH)
+        return FALSE;
+    TCHAR fullPath[MAX_PATH];
+    DWORD length = GetFullPathName(filePath, ARRAYSIZE(fullPath), fullPath, NULL);
+    if (!length || length >= ARRAYSIZE(fullPath))
+        return FALSE;
+
+    LPTSTR separator = _tcsrchr(fullPath, TEXT('\\'));
+    if (!separator)
+        return FALSE;
+    separator[1] = TEXT('\0');
+    if (GetTempFileName(fullPath, TEXT("xwg"), 0, tempPath) == 0)
+        return FALSE;
+    if (_tcslen(tempPath) >= cchTempPath)
+    {
+        DeleteFile(tempPath);
+        return FALSE;
+    }
+    return TRUE;
+}
+
 HBITMAP WINAPI LoadBitmapFromFile(LPCTSTR bmp_file)
 {
-    HANDLE hFile;
+    HANDLE hFile = INVALID_HANDLE_VALUE;
     BITMAPFILEHEADER bf;
     KHMZ_BITMAPINFOEX bmi;
-    DWORD cb, cbImage;
-    LPVOID pvBits1, pvBits2;
-    HDC hDC;
-    HBITMAP hbm;
+    DWORD cbInfo, cbImage, cbColors = 0;
+    LPVOID pvBits = NULL, pvBits2 = NULL;
+    HDC hDC = NULL;
+    HBITMAP hbm = NULL;
+    LARGE_INTEGER fileSize;
+    ULONGLONG rowBytes, requiredBytes, height, colorCount;
 
     /* LoadImage can load a bottom-up bitmap */
     hbm = (HBITMAP)LoadImage(NULL, bmp_file, IMAGE_BITMAP, 0, 0,
@@ -40,92 +94,124 @@ HBITMAP WINAPI LoadBitmapFromFile(LPCTSTR bmp_file)
         return NULL;
     }
 
-    if (!ReadFile(hFile, &bf, sizeof(BITMAPFILEHEADER), &cb, NULL))
+    if (!GetFileSizeEx(hFile, &fileSize) ||
+        fileSize.QuadPart < (LONGLONG)sizeof(BITMAPFILEHEADER) ||
+        !ReadExact(hFile, &bf, sizeof(bf)))
+        goto cleanup;
+
+    if (bf.bfType != BM_MAGIC || bf.bfReserved1 != 0 || bf.bfReserved2 != 0 ||
+        bf.bfOffBits < sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) ||
+        bf.bfOffBits > sizeof(BITMAPFILEHEADER) + sizeof(KHMZ_BITMAPINFOEX) ||
+        bf.bfSize <= bf.bfOffBits || (ULONGLONG)bf.bfSize > (ULONGLONG)fileSize.QuadPart)
+        goto cleanup;
+
+    cbInfo = bf.bfOffBits - sizeof(BITMAPFILEHEADER);
+    cbImage = bf.bfSize - bf.bfOffBits;
+    ZeroMemory(&bmi, sizeof(bmi));
+    if (!ReadExact(hFile, &bmi, cbInfo) ||
+        bmi.bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ||
+        bmi.bmiHeader.biSize > cbInfo ||
+        bmi.bmiHeader.biWidth <= 0 || bmi.bmiHeader.biHeight == 0 ||
+        bmi.bmiHeader.biHeight == (LONG)0x80000000 ||
+        bmi.bmiHeader.biPlanes != 1 || bmi.bmiHeader.biCompression != BI_RGB)
+        goto cleanup;
+
+    switch (bmi.bmiHeader.biBitCount)
     {
-        /* failed to read the file */
-        CloseHandle(hFile);
-        return NULL;
+    case 1: case 4: case 8: case 16: case 24: case 32:
+        break;
+    default:
+        goto cleanup;
     }
 
-    /* allocate the bits and read from file */
-    pvBits1 = NULL;
-    if (bf.bfType == BM_MAGIC && bf.bfReserved1 == 0 && bf.bfReserved2 == 0 &&
-        bf.bfSize > bf.bfOffBits && bf.bfOffBits > sizeof(BITMAPFILEHEADER) &&
-        bf.bfOffBits <= sizeof(BITMAPFILEHEADER) + sizeof(KHMZ_BITMAPINFOEX))
+    colorCount = bmi.bmiHeader.biClrUsed;
+    if (bmi.bmiHeader.biBitCount <= 8)
     {
-        cbImage = bf.bfSize - bf.bfOffBits;
-        pvBits1 = HeapAlloc(GetProcessHeap(), 0, cbImage);
-        if (pvBits1)
-        {
-            if (!ReadFile(hFile, &bmi, bf.bfOffBits -
-                          sizeof(BITMAPFILEHEADER), &cb, NULL) ||
-                !ReadFile(hFile, pvBits1, cbImage, &cb, NULL))
-            {
-                /* failed to read the file */
-                HeapFree(GetProcessHeap(), 0, pvBits1);
-                pvBits1 = NULL;
-            }
-        }
+        const ULONGLONG maxColors = (ULONGLONG)1 << bmi.bmiHeader.biBitCount;
+        if (!colorCount)
+            colorCount = maxColors;
+        if (colorCount > maxColors)
+            goto cleanup;
     }
+    else if (colorCount)
+    {
+        goto cleanup;
+    }
+    cbColors = (DWORD)(colorCount * sizeof(RGBQUAD));
+    if ((ULONGLONG)sizeof(BITMAPFILEHEADER) + bmi.bmiHeader.biSize + cbColors > bf.bfOffBits)
+        goto cleanup;
 
-    /* close the file */
+    height = bmi.bmiHeader.biHeight < 0
+        ? (ULONGLONG)(-(LONGLONG)bmi.bmiHeader.biHeight)
+        : (ULONGLONG)bmi.bmiHeader.biHeight;
+    rowBytes = ((((ULONGLONG)bmi.bmiHeader.biWidth * bmi.bmiHeader.biBitCount) + 31) / 32) * 4;
+    requiredBytes = rowBytes * height;
+    if (!requiredBytes || requiredBytes > cbImage)
+        goto cleanup;
+
+    pvBits = HeapAlloc(GetProcessHeap(), 0, cbImage);
+    if (!pvBits || !ReadExact(hFile, pvBits, cbImage))
+        goto cleanup;
+
     CloseHandle(hFile);
-
-    if (pvBits1 == NULL)
-    {
-        return NULL;    /* allocation failure */
-    }
-
-    /* create the DIB object and get the handle */
+    hFile = INVALID_HANDLE_VALUE;
     hbm = CreateDIBSection(NULL, (BITMAPINFO*)&bmi, DIB_RGB_COLORS,
                            &pvBits2, NULL, 0);
-    if (hbm)
+    if (!hbm)
+        goto cleanup;
+    hDC = CreateCompatibleDC(NULL);
+    if (!hDC || SetDIBits(hDC, hbm, 0, (UINT)height, pvBits,
+                          (BITMAPINFO*)&bmi, DIB_RGB_COLORS) != (int)height)
     {
-        hDC = CreateCompatibleDC(NULL);
-        if (!SetDIBits(hDC, hbm, 0, (UINT)labs(bmi.bmiHeader.biHeight),
-                       pvBits1, (BITMAPINFO*)&bmi, DIB_RGB_COLORS))
-        {
-            /* failed to get the bits */
-            DeleteObject(hbm);
-            hbm = NULL;
-        }
-        DeleteDC(hDC);
+        DeleteObject(hbm);
+        hbm = NULL;
     }
 
-    /* clean up */
-    HeapFree(GetProcessHeap(), 0, pvBits1);
-
+cleanup:
+    if (hDC)
+        DeleteDC(hDC);
+    if (hFile != INVALID_HANDLE_VALUE)
+        CloseHandle(hFile);
+    if (pvBits)
+        HeapFree(GetProcessHeap(), 0, pvBits);
     return hbm;
 }
 
 /* save the bitmap to a BMP/DIB file */
 BOOL WINAPI SaveBitmapToFile(LPCTSTR bmp_file, HBITMAP hbm)
 {
-    BOOL fOK;
+    BOOL fOK = FALSE;
     BITMAPFILEHEADER bf;
     KHMZ_BITMAPINFOEX bmi;
     BITMAPINFOHEADER *pbmih;
-    DWORD cb, cbColors;
-    HDC hDC;
-    HANDLE hFile;
-    LPVOID pBits;
+    DWORD cb, cbColors, cbInfo;
+    HDC hDC = NULL;
+    HANDLE hFile = INVALID_HANDLE_VALUE;
+    LPVOID pBits = NULL;
     BITMAP bm;
+    TCHAR tempPath[MAX_PATH];
+    BOOL hasTempFile = FALSE;
+    ULONGLONG imageSize, fileSize;
 
     /* verify the bitmap */
-    if (!GetObject(hbm, sizeof(BITMAP), &bm))
-    {
+    if (!hbm || !GetObject(hbm, sizeof(BITMAP), &bm) ||
+        bm.bmWidth <= 0 || bm.bmHeight <= 0 ||
+        (bm.bmBitsPixel != 1 && bm.bmBitsPixel != 4 && bm.bmBitsPixel != 8 &&
+         bm.bmBitsPixel != 16 && bm.bmBitsPixel != 24 && bm.bmBitsPixel != 32))
         return FALSE;
-    }
 
+    ZeroMemory(&bmi, sizeof(bmi));
     pbmih = &bmi.bmiHeader;
-    ZeroMemory(pbmih, sizeof(BITMAPINFOHEADER));
     pbmih->biSize             = sizeof(BITMAPINFOHEADER);
     pbmih->biWidth            = bm.bmWidth;
     pbmih->biHeight           = bm.bmHeight;
     pbmih->biPlanes           = 1;
     pbmih->biBitCount         = bm.bmBitsPixel;
     pbmih->biCompression      = BI_RGB;
-    pbmih->biSizeImage        = (DWORD)(bm.bmWidthBytes * bm.bmHeight);
+    imageSize = (ULONGLONG)bm.bmWidthBytes * (ULONGLONG)bm.bmHeight;
+    if (!imageSize || imageSize > MAXDWORD)
+        return FALSE;
+    pbmih->biSizeImage = (DWORD)imageSize;
 
     /* size of color table */
     if (bm.bmBitsPixel <= 8)
@@ -133,55 +219,62 @@ BOOL WINAPI SaveBitmapToFile(LPCTSTR bmp_file, HBITMAP hbm)
     else
         cbColors = 0;
 
+    cbInfo = sizeof(BITMAPINFOHEADER) + cbColors;
+    fileSize = (ULONGLONG)sizeof(BITMAPFILEHEADER) + cbInfo + imageSize;
+    if (fileSize > MAXDWORD)
+        return FALSE;
     bf.bfType = BM_MAGIC;
     bf.bfReserved1 = 0;
     bf.bfReserved2 = 0;
-    cb = sizeof(BITMAPFILEHEADER) + pbmih->biSize + cbColors;
+    cb = sizeof(BITMAPFILEHEADER) + cbInfo;
     bf.bfOffBits = cb;
-    bf.bfSize = cb + pbmih->biSizeImage;
+    bf.bfSize = (DWORD)fileSize;
 
     /* allocate the bits */
     pBits = HeapAlloc(GetProcessHeap(), 0, pbmih->biSizeImage);
-    if (pBits == NULL)
-    {
-        return FALSE;   /* allocation failure */
-    }
+    if (!pBits)
+        goto cleanup;
 
     /* create a DC */
     hDC = CreateCompatibleDC(NULL);
+    if (!hDC)
+        goto cleanup;
 
     /* get the bits */
-    fOK = FALSE;
     if (GetDIBits(hDC, hbm, 0, (UINT)bm.bmHeight, pBits, (BITMAPINFO *)&bmi,
-                  DIB_RGB_COLORS))
-    {
-        /* create the file */
-        hFile = CreateFile(bmp_file, GENERIC_WRITE, FILE_SHARE_READ, NULL,
-                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL |
-                           FILE_FLAG_WRITE_THROUGH, NULL);
-        if (hFile != INVALID_HANDLE_VALUE)
-        {
-            /* write to file */
-            fOK = WriteFile(hFile, &bf, sizeof(bf), &cb, NULL) &&
-                  WriteFile(hFile, &bmi, sizeof(BITMAPINFOHEADER) + cbColors, &cb, NULL) &&
-                  WriteFile(hFile, pBits, pbmih->biSizeImage, &cb, NULL);
+                  DIB_RGB_COLORS) != bm.bmHeight)
+        goto cleanup;
 
-            /* close the file */
-            CloseHandle(hFile);
+    if (!MakeSiblingTempPath(bmp_file, tempPath, ARRAYSIZE(tempPath)))
+        goto cleanup;
+    hasTempFile = TRUE;
+    hFile = CreateFile(tempPath, GENERIC_WRITE, 0, NULL,
+                       TRUNCATE_EXISTING, FILE_ATTRIBUTE_NORMAL |
+                       FILE_FLAG_WRITE_THROUGH, NULL);
+    if (hFile == INVALID_HANDLE_VALUE)
+        goto cleanup;
 
-            /* if writing failed, delete the file */
-            if (!fOK)
-            {
-                DeleteFile(bmp_file);
-            }
-        }
-    }
+    fOK = WriteExact(hFile, &bf, sizeof(bf)) &&
+          WriteExact(hFile, &bmi, cbInfo) &&
+          WriteExact(hFile, pBits, pbmih->biSizeImage);
+    if (!CloseHandle(hFile))
+        fOK = FALSE;
+    hFile = INVALID_HANDLE_VALUE;
+    if (fOK)
+        fOK = MoveFileEx(tempPath, bmp_file, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 
+cleanup:
+    if (hFile != INVALID_HANDLE_VALUE)
+        CloseHandle(hFile);
+    if (hasTempFile && !fOK)
+        DeleteFile(tempPath);
     /* delete the DC */
-    DeleteDC(hDC);
+    if (hDC)
+        DeleteDC(hDC);
 
     /* clean up */
-    HeapFree(GetProcessHeap(), 0, pBits);
+    if (pBits)
+        HeapFree(GetProcessHeap(), 0, pBits);
 
     return fOK;
 }
