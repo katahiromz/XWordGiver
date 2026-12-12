@@ -949,6 +949,17 @@ void MMainWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) {
 		OnReturn(hwnd);
 		break;
 
+	case VK_TAB:    // Tab / Shift+Tab。
+		// ヒントウィンドウがあれば、Tabで最初の、Shift+Tabで最後のコントロールへフォーカスを移す。
+		// ドッキング中はヘッダーのボタンも含めたTab順の端へ入る(lParam=TRUE)。
+		if (m_hCluesWnd && ::GetKeyState(VK_CONTROL) >= 0 && ::GetKeyState(VK_MENU) >= 0) {
+			::PostMessageW(m_hCluesWnd, XGWM_FOCUS_FIRST_CLUE,
+				(::GetKeyState(VK_SHIFT) < 0), (m_hCluesWnd.m_bDocked ? 1 : 0));
+		}
+		m_prev_vk = 0;
+		m_chAccent = 0;
+		break;
+
 	default:
 		if (::GetKeyState(VK_CONTROL) < 0 && ::GetKeyState(VK_SHIFT) >= 0) {
 			// [Ctrl] キーが押されている。

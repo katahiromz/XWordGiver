@@ -8,7 +8,7 @@
 #include "MScrollView.h"
 
 #define XGWM_HIGHLIGHT1 (WM_APP + 200)
-#define XGWM_FOCUS_FIRST_CLUE (WM_APP + 201) // 最初のヒント入力欄にフォーカスする。
+#define XGWM_FOCUS_FIRST_CLUE (WM_APP + 201) // 最初(wParam!=0なら最後)のヒント入力欄にフォーカスする。lParam!=0ならヘッダーのボタンも含めたTab順の端。
 
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
 constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;
@@ -99,7 +99,12 @@ public:
 	BOOL UpdateHintData();
 
 	// 最初のヒント入力欄にフォーカスを移動する。
-	BOOL FocusFirstClue() noexcept;
+	BOOL FocusFirstClue() noexcept { return FocusClueEdge(FALSE); }
+	// 最後のヒント入力欄にフォーカスを移動する。
+	BOOL FocusLastClue() noexcept { return FocusClueEdge(TRUE); }
+	// 最初(bLast=FALSE)または最後(bLast=TRUE)のヒント入力欄にフォーカスを移動する。
+	// bIncludeButtons=TRUEなら、ヘッダーのボタンも対象に含めたTab順の端を選ぶ。
+	BOOL FocusClueEdge(BOOL bLast, BOOL bIncludeButtons = FALSE) noexcept;
 
 	struct MClueEditData {
 		WNDPROC m_fnOldWndProc;
