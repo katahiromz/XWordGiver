@@ -35,7 +35,12 @@ static bool ReadAIModelsFileTextRaw(const MStringW& path, MStringW& outText) {
 	size_t n;
 	while ((n = fread(buf, 1, sizeof(buf), fp)) > 0)
 		data.append(buf, n);
-	fclose(fp);
+	const bool readOk = !ferror(fp);
+	const bool closeOk = fclose(fp) == 0;
+	if (!readOk || !closeOk) {
+		outText.clear();
+		return false;
+	}
 
 	// UTF-8 BOM (EF BB BF) を取り除く。
 	if (data.size() >= 3 && memcmp(&data[0], "\xEF\xBB\xBF", 3) == 0) {

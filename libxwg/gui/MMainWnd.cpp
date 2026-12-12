@@ -312,7 +312,13 @@ BOOL MMainWnd::SaveFile1(HWND hwnd, LPCWSTR file, BOOL bUpdateMRU) {
 		StringCchCatW(path, _countof(path), L"\\");
 		StringCchCatW(path, _countof(path), title.c_str());
 		StringCchCatW(path, _countof(path), L".looks");
-		XgExportLooksFile(m_display, path);
+		if (!XgExportLooksFile(m_display, path)) {
+			MessageBoxW(hwnd,
+				XgIsUserJapanese() ? L"外観設定ファイルまたは画像を保存できませんでした。"
+				                  : L"Failed to save the appearance settings or an image.",
+				XgIsUserJapanese() ? L"保存エラー" : L"Save error",
+				MB_ICONWARNING | MB_OK);
+		}
 	}
 
 	// MRU (最近使ったファイル)を更新。

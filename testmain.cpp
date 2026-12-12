@@ -547,6 +547,44 @@ static void XgFileLoadRegressionTest() {
 } } while (0)
 
 static void XgCoreRegressionTest() {
+	WCHAR tempPath[MAX_PATH], tempRoot[MAX_PATH];
+	XG_CORE_CHECK(GetTempPathW(_countof(tempPath), tempPath));
+	XG_CORE_CHECK(GetTempFileNameW(tempPath, L"xwg", 0, tempRoot));
+	XG_CORE_CHECK(DeleteFileW(tempRoot));
+	XG_CORE_CHECK(CreateDirectoryW(tempRoot, nullptr));
+	const MStringW root = tempRoot;
+	const MStringW sourceDir = root + L"\\source";
+	const MStringW outputDir = root + L"\\output";
+	XG_CORE_CHECK(CreateDirectoryW(sourceDir.c_str(), nullptr));
+	XG_CORE_CHECK(CreateDirectoryW(outputDir.c_str(), nullptr));
+
+	MBoardDisplay looks;
+	MBoardImage image;
+	image.m_filename = sourceDir + L"\\image.png";
+	image.m_binary = "image data";
+	looks.m_images.push_back(std::move(image));
+	const MStringW looksFile = outputDir + L"\\theme.looks";
+	XG_CORE_CHECK(XgExportLooksFile(looks, looksFile.c_str()));
+	MStringA exportedImage;
+	XG_CORE_CHECK(XgReadFileAll((outputDir + L"\\image.png").c_str(), exportedImage));
+	XG_CORE_CHECK(exportedImage == "image data");
+	XG_CORE_CHECK(looks.m_images[0].m_filename == L"$FILES\\image.png");
+
+	MBoardDisplay failedLooks;
+	MBoardImage failedImage;
+	failedImage.m_filename = sourceDir + L"\\failed.png";
+	failedImage.m_binary = "image data";
+	failedLooks.m_images.push_back(std::move(failedImage));
+	const MStringW originalImageName = failedLooks.m_images[0].m_filename;
+	XG_CORE_CHECK(!XgExportLooksFile(failedLooks, (root + L"\\missing\\theme.looks").c_str()));
+	XG_CORE_CHECK(failedLooks.m_images[0].m_filename == originalImageName);
+
+	XG_CORE_CHECK(DeleteFileW((outputDir + L"\\theme.looks").c_str()));
+	XG_CORE_CHECK(DeleteFileW((outputDir + L"\\image.png").c_str()));
+	XG_CORE_CHECK(RemoveDirectoryW(outputDir.c_str()));
+	XG_CORE_CHECK(RemoveDirectoryW(sourceDir.c_str()));
+	XG_CORE_CHECK(RemoveDirectoryW(root.c_str()));
+
 	if (sizeof(size_t) <= sizeof(INT)) {
 		XG_CORE_CHECK(MBod::size((std::numeric_limits<INT>::max)(),
 								 (std::numeric_limits<INT>::max)()) == 0);

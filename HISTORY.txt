@@ -444,7 +444,7 @@
 - 2026-10-11 ver.5.4.7
     - Adjusted the print layout for large boards.
     - Gave precedence to Ctrl+C, Ctrl+V, etc., in "Clues" window over accelerators.
-- 20XX-YY-ZZ ver.5.4.8
+- 2026-12-12 ver.5.4.8
     - Updated scroll information when a file is loaded.
     - Added "Your orders" label to "AI Helper Console".
     - In addition, minor improvements were made to the "AI Helper Console".
@@ -503,6 +503,9 @@
     - Provided actionable feedback identifying incorrect cells after answer checks.
     - Reduced grid Tab stops to one while preserving arrow-key and input navigation.
     - Selected the focused cell's existing text for easy replacement.
+    - Saved appearance images beside the exported settings file and reported failures.
+    - Rejected incomplete reads of AI model, dictionary, and pattern files.
+    - Detected pattern-file flush and close failures.
 
 # 開発履歴 (Japanese)
 
@@ -1263,7 +1266,7 @@
 - 2026-12-11 ver.5.4.7
     - 大きな盤面において、印刷レイアウトを修正。
     - 「ヒント」ウィンドウのCtrl+C、Ctrl+Vなどをアクセラレータよりも優先。
-- 20XX-YY-ZZ ver.5.4.8
+- 2026-12-12 ver.5.4.8
     - ファイル読込時にスクロール情報を更新するように修正。
     - 「AI ヘルパー コンソール」に「ご命令を」というラベルを追加。
     - その他、「AI ヘルパー コンソール」に軽微な改良を行った。
@@ -1352,3 +1355,6 @@
     - 答え合わせで不正解の場合も、修正箇所を示すメッセージを表示するようにした。
     - 盤面のTab移動を1マスに集約し、矢印キーと入力による移動を維持するようにした。
     - キーボードでマスにフォーカスした際、既存の文字を選択して置き換えられるようにした。
+    - 外観設定の画像を設定ファイルと同じフォルダーへ保存し、失敗を通知するようにした。
+    - AIモデル・辞書・パターンファイルの不完全な読み込みを拒否するようにした。
+    - パターンファイル保存時のフラッシュ・クローズ失敗を検出するようにした。

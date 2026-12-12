@@ -361,11 +361,12 @@ struct AutoFClose {
 	AutoFClose(const AutoFClose&) = delete;
 	AutoFClose& operator=(const AutoFClose&) = delete;
 
-	void __fastcall Close() noexcept {
-		if (m_fp) {
-			fclose(m_fp);
-			m_fp = nullptr;
-		}
+	BOOL __fastcall Close() noexcept {
+		if (!m_fp)
+			return TRUE;
+		FILE *fp = m_fp;
+		m_fp = nullptr;
+		return fclose(fp) == 0;
 	}
 
 	operator FILE*() const noexcept {

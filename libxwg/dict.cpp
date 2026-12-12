@@ -175,6 +175,11 @@ HRESULT __fastcall MDict::load_file(LPCWSTR pathname, BOOL bCommentOnly) {
 		m_word2tags.emplace(word, std::move(tags));
 	}
 
+	if (ferror(fin) || !auto_close.Close()) {
+		clear();
+		return E_FAIL;
+	}
+
 	// コメントを解析する。
 	parse_comments();
 

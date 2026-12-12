@@ -138,6 +138,12 @@ HRESULT __fastcall XgLoadPatFile(LPCWSTR pszFileName, std::vector<MBoard>& board
 		}
 	}
 
+	if (ferror(fin) || !auto_close.Close()) {
+		boards.clear();
+		comments.clear();
+		return E_FAIL;
+	}
+
 	if (boards.empty())
 		return E_FAIL;
 
@@ -175,10 +181,9 @@ HRESULT __fastcall XgSavePatFile(LPCWSTR pszFileName, std::vector<MBoard>& board
 		fprintf(fout, "%s", utf8.c_str());
 	}
 
-	if (ferror(fout))
-		return E_FAIL;
-
-	return S_OK;
+	const BOOL write_ok = !ferror(fout);
+	const BOOL close_ok = auto_close.Close();
+	return write_ok && close_ok ? S_OK : E_FAIL;
 }
 
 // パターン編集。

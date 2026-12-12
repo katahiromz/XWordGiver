@@ -1332,6 +1332,29 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 	StringCchCopyW(subdir, _countof(subdir), filename);
 	PathRemoveFileSpecW(subdir);
 
+	std::vector<MStringW> imageFilenames;
+	imageFilenames.reserve(display.m_images.size());
+	for (const auto& image : display.m_images) {
+		const auto title = PathFindFileNameW(image.m_filename.c_str());
+		MStringW destination = subdir;
+		destination += L"\\";
+		destination += title;
+		if (!XgWriteFileAll(destination.c_str(), image.m_binary))
+			return FALSE;
+
+		MStringW relative = L"$FILES\\";
+		relative += title;
+		imageFilenames.push_back(std::move(relative));
+	}
+
+	MStringW blackCellImage;
+	const BOOL hasBlackCellImage = display.m_strBlackCellImage.size() &&
+		display.m_strBlackCellImage != L"(None)" && display.m_strBlackCellImage != L"(なし)";
+	if (hasBlackCellImage) {
+		blackCellImage = L"$FILES\\";
+		blackCellImage += PathFindFileNameW(display.m_strBlackCellImage.c_str());
+	}
+
 	// 文字の大きさの設定。
 	WritePrivateProfileStringW(L"Looks", L"CellCharPercents", XgIntToStr(display.m_nCellCharPercents), filename);
 	WritePrivateProfileStringW(L"Looks", L"SmallCharPercents", XgIntToStr(display.m_nSmallCharPercents), filename);
@@ -1351,31 +1374,9 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 		WritePrivateProfileStringW(L"Looks", L"SmallLogFont2", str.c_str(), filename);
 	}
 
-	// 画像ファイルを出力し、MBoardImage::m_filename を "$FILES\\..." 形式に変更する。
-	for (auto& image : display.m_images) {
-		auto title = PathFindFileNameW(image.m_filename.c_str());
-		auto resolved = XgResolveImageFile(image.m_filename, subdir);
-		if (lstrcmpiW(PathFindFileNameW(image.m_filename.c_str()), title) == 0) {
-			XgWriteFileAll(resolved.c_str(), image.m_binary);
-		}
-
-		MStringW str = L"$FILES\\";
-		str += title;
-		image.m_filename = std::move(str);
-	}
-
 	// もし黒マス画像が指定されていれば
-	if (display.m_strBlackCellImage.size() &&
-		display.m_strBlackCellImage != L"(None)" && display.m_strBlackCellImage != L"(なし)")
-	{
-		// すでに、画像ファイルは上記のコードで保存されているはず。
-		auto title = PathFindFileNameW(display.m_strBlackCellImage.c_str());
-
-		// "$FILES\\" 形式に変更。
-		MStringW str = L"$FILES\\";
-		str += title;
-		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", str.c_str(), filename);
-		display.m_strBlackCellImage = str;
+	if (hasBlackCellImage) {
+		WritePrivateProfileStringW(L"Looks", L"BlackCellImage", blackCellImage.c_str(), filename);
 	}
 	else
 	{
@@ -1418,7 +1419,14 @@ BOOL XgExportLooksFile(MBoardDisplay& display, LPCWSTR filename) {
 	}
 
 	// フラッシュ！ すべてを完了させるための儀式。
-	return WritePrivateProfileStringW(nullptr, nullptr, nullptr, filename);
+	if (!WritePrivateProfileStringW(nullptr, nullptr, nullptr, filename))
+		return FALSE;
+
+	for (size_t i = 0; i < display.m_images.size(); ++i)
+		display.m_images[i].m_filename = std::move(imageFilenames[i]);
+	if (hasBlackCellImage)
+		display.m_strBlackCellImage = std::move(blackCellImage);
+	return TRUE;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
