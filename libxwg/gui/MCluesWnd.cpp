@@ -9,6 +9,42 @@
 static constexpr INT XG_CLUES_DOCK_HEADER_HEIGHT = 28;
 static constexpr INT XG_CLUES_DOCK_FLOAT_ID = 6001;
 static constexpr INT XG_CLUES_DOCK_CLOSE_ID = 6002;
+static constexpr LPCWSTR XG_CLUES_DOCK_PREVIEW_CLASS = L"XgCluesDockPreview";
+
+static LRESULT CALLBACK XgDockPreviewWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	switch (uMsg) {
+	case WM_ERASEBKGND:
+		return TRUE;
+	case WM_PAINT:
+		{
+			PAINTSTRUCT ps;
+			HDC hdc = ::BeginPaint(hwnd, &ps);
+			RECT rc;
+			::GetClientRect(hwnd, &rc);
+			::FillRect(hdc, &rc, HBRUSH(::GetStockObject(BLACK_BRUSH)));
+			HPEN hPen = ::CreatePen(PS_SOLID, 3, RGB(255, 255, 255));
+			if (!hPen) {
+				::EndPaint(hwnd, &ps);
+				return 0;
+			}
+			const INT oldRop = ::SetROP2(hdc, R2_XORPEN);
+			HGDIOBJ oldPen = ::SelectObject(hdc, hPen);
+			HGDIOBJ oldBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
+			::Rectangle(hdc, 1, 1, rc.right - 1, rc.bottom - 1);
+			::SelectObject(hdc, oldBrush);
+			::SelectObject(hdc, oldPen);
+			::DeleteObject(hPen);
+			::SetROP2(hdc, oldRop);
+			::EndPaint(hwnd, &ps);
+			return 0;
+		}
+	case WM_NCHITTEST:
+		return HTTRANSPARENT;
+	case WM_MOUSEACTIVATE:
+		return MA_NOACTIVATE;
+	}
+	return ::DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
 
 static MStringW XgGetWindowTextString(HWND hwnd) {
 	const INT cch = ::GetWindowTextLengthW(hwnd);
@@ -459,23 +495,48 @@ INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 }
 
 BOOL MCluesWnd::DrawDockPreview(const RECT& rcPreview) {
-	HDC hdc = ::GetDC(nullptr);
-	if (!hdc) {
-		::OutputDebugStringW(L"Failed to acquire DC for clues docking preview.\n");
-		return FALSE;
+	WNDCLASSW wc = {};
+	if (!::GetClassInfoW(xg_hInstance, XG_CLUES_DOCK_PREVIEW_CLASS, &wc)) {
+		wc.lpfnWndProc = XgDockPreviewWndProc;
+		wc.hInstance = xg_hInstance;
+		wc.hbrBackground = HBRUSH(::GetStockObject(BLACK_BRUSH));
+		wc.lpszClassName = XG_CLUES_DOCK_PREVIEW_CLASS;
+		if (!::RegisterClassW(&wc) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+			::OutputDebugStringW(L"Failed to register clues docking preview window.\n");
+			return FALSE;
+		}
 	}
-	const INT oldRop = ::SetROP2(hdc, R2_XORPEN);
-	HGDIOBJ oldPen = ::SelectObject(hdc, ::GetStockObject(WHITE_PEN));
-	HGDIOBJ oldBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
-	const BOOL drawn = ::Rectangle(hdc, rcPreview.left, rcPreview.top,
-		rcPreview.right, rcPreview.bottom);
-	::SelectObject(hdc, oldBrush);
-	::SelectObject(hdc, oldPen);
-	::SetROP2(hdc, oldRop);
-	::ReleaseDC(nullptr, hdc);
-	if (!drawn)
-		::OutputDebugStringW(L"Failed to draw clues docking preview.\n");
-	return drawn;
+
+	if (!m_hwndDockPreview) {
+		m_hwndDockPreview = ::CreateWindowExW(
+			WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+			XG_CLUES_DOCK_PREVIEW_CLASS, nullptr, WS_POPUP,
+			rcPreview.left, rcPreview.top,
+			rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
+			m_hwnd, nullptr, xg_hInstance, nullptr);
+		if (!m_hwndDockPreview) {
+			::OutputDebugStringW(L"Failed to create clues docking preview window.\n");
+			return FALSE;
+		}
+		if (!::SetLayeredWindowAttributes(m_hwndDockPreview, RGB(0, 0, 0), 0, LWA_COLORKEY)) {
+			::DestroyWindow(m_hwndDockPreview);
+			m_hwndDockPreview = nullptr;
+			::OutputDebugStringW(L"Failed to configure clues docking preview window.\n");
+			return FALSE;
+		}
+	}
+
+	const BOOL positioned = ::SetWindowPos(m_hwndDockPreview, HWND_TOPMOST,
+		rcPreview.left, rcPreview.top,
+		rcPreview.right - rcPreview.left, rcPreview.bottom - rcPreview.top,
+		SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	if (positioned)
+		::InvalidateRect(m_hwndDockPreview, nullptr, TRUE);
+	else {
+		::OutputDebugStringW(L"Failed to position clues docking preview window.\n");
+		::ShowWindow(m_hwndDockPreview, SW_HIDE);
+	}
+	return positioned;
 }
 
 void MCluesWnd::UpdateDockPreview(const RECT& rcWindow) {
@@ -484,20 +545,21 @@ void MCluesWnd::UpdateDockPreview(const RECT& rcWindow) {
 		DestroyDockPreview();
 		return;
 	}
-	if (m_bDockPreviewVisible && ::EqualRect(&m_rcDockPreview, &rcPreview))
+	if (m_bDockPreviewVisible && ::IsWindowVisible(m_hwndDockPreview) &&
+		::EqualRect(&m_rcDockPreview, &rcPreview))
 		return;
-	DestroyDockPreview();
 	if (DrawDockPreview(rcPreview)) {
 		m_rcDockPreview = rcPreview;
 		m_bDockPreviewVisible = TRUE;
+	} else {
+		DestroyDockPreview();
 	}
 }
 
 void MCluesWnd::DestroyDockPreview() {
-	if (m_bDockPreviewVisible) {
-		DrawDockPreview(m_rcDockPreview);
-		m_bDockPreviewVisible = FALSE;
-	}
+	if (m_hwndDockPreview)
+		::ShowWindow(m_hwndDockPreview, SW_HIDE);
+	m_bDockPreviewVisible = FALSE;
 }
 
 /*static*/ LRESULT CALLBACK MCluesWnd::XgHintEditWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -774,6 +836,10 @@ BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 void MCluesWnd::OnDestroy(HWND hwnd) {
 	UpdateHintData();
 	DestroyDockPreview();
+	if (m_hwndDockPreview) {
+		::DestroyWindow(m_hwndDockPreview);
+		m_hwndDockPreview = nullptr;
+	}
 
 	// 現在の位置とサイズを保存する。
 	MRect rc;

@@ -50,6 +50,7 @@ public:
 	INT m_nSplitterDragOffset = 0;
 	HWND m_hwndOwner = nullptr;
 	HWND m_hwndDockSplitter = nullptr;
+	HWND m_hwndDockPreview = nullptr;
 	BOOL m_bDockPreviewVisible = FALSE;
 	RECT m_rcDockPreview = {};
 	HWND m_hwndDockFloatButton = nullptr;
