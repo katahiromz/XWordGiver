@@ -44,6 +44,7 @@ public:
 	HWND m_hwndParent;
 	POINT m_ptMButtonDragging = { -1, -1 };
 	BOOL m_bMButtonDragging = FALSE;
+	INT m_nWheelDelta = 0;
 	HBITMAP m_hbmImage = nullptr;
 	BOOL m_bUpdatingScroll = FALSE; // UpdateScrollInfo の再入防止。
 	std::function<void()> m_fnLayoutChanged; // スクロール情報(サイズやズーム)が更新されたときの通知。
@@ -447,6 +448,7 @@ public:
 			HANDLE_MSG(hwnd, WM_MBUTTONUP, OnMButtonUp);
 			HANDLE_MSG(hwnd, WM_RBUTTONDOWN, OnRButtonDown);
 			HANDLE_MSG(hwnd, WM_RBUTTONDBLCLK, OnRButtonDown);
+			HANDLE_MSG(hwnd, WM_CONTEXTMENU, OnContextMenu);
 			HANDLE_MSG(hwnd, WM_MOUSEWHEEL, OnMouseWheel);
 			HANDLE_MSG(hwnd, WM_HSCROLL, OnHScroll);
 			HANDLE_MSG(hwnd, WM_VSCROLL, OnVScroll);
@@ -555,6 +557,8 @@ protected:
 		if (!HitTestCell(hwnd, x, y, j, i))
 			return;
 
+		::SetFocus(m_hwndParent);
+
 		// キャレットを移動して、イメージを更新する。
 		MoveCaretTo(j, i);
 		InvalidateImage();
@@ -602,23 +606,38 @@ protected:
 		ShowContextMenu(hwnd, pt);
 	}
 
+	// WM_CONTEXTMENU
+	void OnContextMenu(HWND hwnd, HWND /*hwndContext*/, INT x, INT y) {
+		POINT pt = { x, y };
+		if (x != -1 || y != -1)
+			::ScreenToClient(hwnd, &pt);
+		ShowContextMenu(hwnd, pt);
+	}
+
 	// WM_MOUSEWHEEL
 	// マウスホイールが回転した。
 	void OnMouseWheel(HWND hwnd, INT x, INT y, INT zDelta, UINT fwKeys) noexcept {
 		if (zDelta == 0)
 			return;
 
-		if (fwKeys & MK_CONTROL) {
-			// Ctrlが押されていればズーム。
-			::SendMessageW(hwnd, WM_COMMAND, (zDelta < 0) ? ID_ZOOMOUT : ID_ZOOMIN, 0);
-		} else if (fwKeys & MK_SHIFT) {
-			// Shiftが押されていれば横スクロール。
-			::SendMessageW(hwnd, WM_HSCROLL,
-				MAKEWPARAM((zDelta < 0) ? SB_LINERIGHT : SB_LINELEFT, 0), 0);
-		} else {
-			// さもなければ縦スクロール。
-			::SendMessageW(hwnd, WM_VSCROLL,
-				MAKEWPARAM((zDelta < 0) ? SB_LINEDOWN : SB_LINEUP, 0), 0);
+		m_nWheelDelta += zDelta;
+		const INT nDetents = m_nWheelDelta / WHEEL_DELTA;
+		m_nWheelDelta %= WHEEL_DELTA;
+		const INT nCount = (nDetents < 0) ? -nDetents : nDetents;
+		for (INT i = 0; i < nCount; ++i) {
+			const BOOL bDown = (nDetents < 0);
+			if (fwKeys & MK_CONTROL) {
+				// Ctrlが押されていればズーム。
+				::SendMessageW(hwnd, WM_COMMAND, bDown ? ID_ZOOMOUT : ID_ZOOMIN, 0);
+			} else if (fwKeys & MK_SHIFT) {
+				// Shiftが押されていれば横スクロール。
+				::SendMessageW(hwnd, WM_HSCROLL,
+					MAKEWPARAM(bDown ? SB_LINERIGHT : SB_LINELEFT, 0), 0);
+			} else {
+				// さもなければ縦スクロール。
+				::SendMessageW(hwnd, WM_VSCROLL,
+					MAKEWPARAM(bDown ? SB_LINEDOWN : SB_LINEUP, 0), 0);
+			}
 		}
 	}
 
