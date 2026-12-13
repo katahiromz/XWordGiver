@@ -202,7 +202,7 @@ static void TestCluesDocking() {
 	LOGFONTW font = {};
 	CHECK(GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font));
 	MCluesWnd window(horizontal, vertical, clues, font);
-	CHECK(window.m_nDockWidth == 120);
+	CHECK(window.m_nDockWidth == XG_CLUES_DOCK_DEFAULT_WIDTH);
 	window.m_hwndCanvas = canvas;
 	window.m_nDockWidth = 150;
 	CHECK(window.CreateDx(owner));
