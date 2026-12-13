@@ -553,11 +553,11 @@ protected:
 
 	// WM_LBUTTONUP
 	void OnLButtonUp(HWND hwnd, INT x, INT y, UINT keyFlags) {
+		::SetFocus(m_hwndParent);
+
 		INT j, i;
 		if (!HitTestCell(hwnd, x, y, j, i))
 			return;
-
-		::SetFocus(m_hwndParent);
 
 		// キャレットを移動して、イメージを更新する。
 		MoveCaretTo(j, i);
