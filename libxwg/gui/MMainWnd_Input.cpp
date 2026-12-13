@@ -904,10 +904,7 @@ katakana:;
 
 // WM_SYSKEYDOWN, WM_SYSKEYUP
 void MMainWnd::OnSysKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) {
-	if (!fDown)
-		return;
-
-	if (m_ai_helper.GetWindow()) {
+	if (fDown && m_ai_helper.GetWindow()) {
 		if (vk == L'O') { // Alt+O
 			::SetFocus(GetDlgItem(m_ai_helper.GetWindow(), edt1)); // 「ご命令を」
 			return;
@@ -917,6 +914,12 @@ void MMainWnd::OnSysKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags)
 			return;
 		}
 	}
+
+	// Alt+F4などが働くようにする。
+	if (fDown)
+		FORWARD_WM_SYSKEYDOWN(hwnd, vk, cRepeat, flags, DefWindowProcW);
+	else
+		FORWARD_WM_SYSKEYUP(hwnd, vk, cRepeat, flags, DefWindowProcW);
 }
 
 // WM_KEYDOWN, WM_KEYUP

@@ -1367,6 +1367,8 @@ void MCluesWnd::OnDestroy(HWND hwnd) {
 
 	if (m_bTest)
 		PostQuitMessage(0);
+
+	::SetForegroundWindow(xg_hMainWnd);
 }
 
 // WM_COMMAND

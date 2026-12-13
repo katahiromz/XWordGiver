@@ -2180,6 +2180,8 @@ void MAIHelper::OnDestroy() {
 	// ドッキング中に破棄されたらメインのレイアウトを更新する。
 	if (m_bDocked && m_hwndOwner && ::IsWindow(m_hwndOwner))
 		::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+
+	::SetForegroundWindow(xg_hMainWnd);
 }
 
 // ---------------------------------------------------------------------------
