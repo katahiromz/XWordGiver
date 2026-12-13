@@ -1751,7 +1751,7 @@ STRINGTABLE
     IDS_ERROR "Error"
     IDS_COPYRIGHTTEXT "Copyright (C) 2012-2026 katahiromz.\r\nCopyright (C) 2021-2022 スフィンクス.\r\nCopyright (C) 2021-2022 catworks99.\r\nCopyright (C) 2022 yukokumar.\r\nCopyright (C) 2022 Hiroshima.cw.\r\nAll rights reserved."
     IDS_CRPSAVEWARNING "Saving in CRP format will not preserve the header or the remarks field. Do you wish to proceed?"
-    IDS_SERVERACCESSCONFIRM "AI Helper is attempting to connect to the server. Proceed?"
+    IDS_SERVERACCESSCONFIRM "AI Helper is attempting to connect to the AI server. Proceed?"
 }
 
 //////////////////////////////////////////////////////////////////////////////
