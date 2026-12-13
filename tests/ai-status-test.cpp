@@ -195,8 +195,10 @@ static void TestCluesDocking() {
 	CHECK(owner != nullptr);
 	ShowWindow(owner, SW_SHOWNOACTIVATE);
 	CHECK(IsWindowVisible(owner));
+	RECT rcOwnerClient;
+	CHECK(GetClientRect(owner, &rcOwnerClient));
 	HWND canvas = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
-		0, 0, 700, 500, owner, nullptr, xg_hInstance, nullptr);
+		0, 0, rcOwnerClient.right, rcOwnerClient.bottom, owner, nullptr, xg_hInstance, nullptr);
 	CHECK(canvas != nullptr);
 
 	std::vector<MPlaceInfo> horizontal, vertical;
@@ -222,6 +224,7 @@ static void TestCluesDocking() {
 	RECT candidate = { rcCanvas.right - 230, rcCanvas.top + 10,
 		rcCanvas.right + 26, rcCanvas.top + 210 };
 	window.m_bTitleDrag = TRUE;
+	CHECK(SetCursorPos(rcCanvas.right - 1, rcCanvas.top + 10));
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
 	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 	RECT preview = window.m_rcDockPreview;
@@ -234,8 +237,10 @@ static void TestCluesDocking() {
 	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 
 	RECT outside = { rcCanvas.left - 300, rcCanvas.top, rcCanvas.left - 100, rcCanvas.top + 100 };
+	CHECK(SetCursorPos(rcCanvas.left - 100, rcCanvas.top + 10));
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&outside));
 	CHECK(!window.m_bDockPreviewVisible && !IsWindowVisible(window.m_hwndDockPreview));
+	CHECK(SetCursorPos(rcCanvas.right - 1, rcCanvas.top + 10));
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
 	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
@@ -252,6 +257,7 @@ static void TestCluesDocking() {
 	candidate = { rcCanvas.left - 26, rcCanvas.top + 10,
 		rcCanvas.left + 230, rcCanvas.top + 210 };
 	window.m_bTitleDrag = TRUE;
+	CHECK(SetCursorPos(rcCanvas.left + 1, rcCanvas.top + 10));
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
 	CHECK(window.m_bDockPreviewVisible);
 	preview = window.m_rcDockPreview;
