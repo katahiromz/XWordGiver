@@ -907,9 +907,15 @@ void MMainWnd::OnSysKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags)
 	if (!fDown)
 		return;
 
-	if (vk == L'O') { // Alt+O
-		::SetFocus(GetDlgItem(m_ai_helper.GetWindow(), edt1));
-		return;
+	if (m_ai_helper.GetWindow()) {
+		if (vk == L'O') { // Alt+O
+			::SetFocus(GetDlgItem(m_ai_helper.GetWindow(), edt1)); // 「ご命令を」
+			return;
+		}
+		if (vk == L'E') { // Alt+E
+			::SetFocus(GetDlgItem(m_ai_helper.GetWindow(), IDOK)); // 「Enter」
+			return;
+		}
 	}
 }
 
