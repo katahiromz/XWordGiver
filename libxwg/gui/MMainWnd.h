@@ -293,6 +293,7 @@ public:
 	void OnInitMenuPopup(HWND hwnd, HMENU hMenu, UINT item, BOOL fSystemMenu);
 	void OnDropFiles(HWND hwnd, HDROP hdrop);
 	void OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo);
+	void OnSysKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags);
 
 	//////////////////
 	// WM_COMMAND handlers

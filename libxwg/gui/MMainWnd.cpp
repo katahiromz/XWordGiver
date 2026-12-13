@@ -4996,6 +4996,8 @@ MMainWnd::WindowProcDx(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 		HANDLE_MSG(hwnd, WM_NOTIFY, OnNotify);
 		HANDLE_MSG(hwnd, WM_KEYDOWN, OnKey);
 		HANDLE_MSG(hwnd, WM_KEYUP, OnKey);
+		HANDLE_MSG(hwnd, WM_SYSKEYDOWN, OnSysKey);
+		HANDLE_MSG(hwnd, WM_SYSKEYUP, OnSysKey);
 		HANDLE_MSG(hwnd, WM_CHAR, OnChar);
 		HANDLE_MSG(hwnd, WM_CLOSE, OnClose);
 		HANDLE_MSG(hwnd, WM_INITMENUPOPUP, OnInitMenuPopup);

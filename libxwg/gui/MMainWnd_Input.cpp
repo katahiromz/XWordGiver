@@ -902,6 +902,17 @@ katakana:;
 	}
 }
 
+// WM_SYSKEYDOWN, WM_SYSKEYUP
+void MMainWnd::OnSysKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) {
+	if (!fDown)
+		return;
+
+	if (vk == L'O') { // Alt+O
+		::SetFocus(GetDlgItem(m_ai_helper.GetWindow(), edt1));
+		return;
+	}
+}
+
 // WM_KEYDOWN, WM_KEYUP
 void MMainWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) {
 	// 特定の条件において、キー入力を拒否する。
