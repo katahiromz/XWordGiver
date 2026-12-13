@@ -514,7 +514,8 @@
     - Ensured that AI helper output is not truncated.
 - 20XX-YY-ZZ ver.5.5.0
     - Made the "AI Helper" display command a toggle.
-    - Enabled multi-line pasting for the AI ​​helper.
+    - Enabled multi-line pasting for AI ​​Helper.
+    - Improved the control layout for AI Helper.
 
 # 開発履歴 (Japanese)
 
@@ -1376,3 +1377,4 @@
 - 20XX-YY-ZZ ver.5.5.0
     - 「AIヘルパー」表示コマンドを切り替え式に。
     - AIヘルパーを複数行貼り付け可能に。
+    - AIヘルパーのコントロール配置を改良。

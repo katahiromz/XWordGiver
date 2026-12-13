@@ -1676,7 +1676,7 @@ void MAIHelper::CustomPrompt(INT type, const MStringW& clue_name) {
 #ifndef MAIHELPER_NO_GUI
 
 static PCWSTR const MAIHELPER_PROP_THIS = L"MAIHelper.this";
-static const INT g_nFontPointSizeMin = 6;
+static const INT g_nFontPointSizeMin = 8;
 static const INT g_nFontPointSizeMax = 36;
 
 static WNDPROC g_fnOldEdt1WndProc = nullptr;
@@ -1957,11 +1957,15 @@ void MAIHelper::OnZoom(int nDelta) {
 	// 新しいフォントに合わせて、各コントロールの位置とサイズを計算し直す。
 	ApplyLayout(m_hwnd);
 	InvalidateRect(m_hwnd, nullptr, TRUE);
+	// 次の２つはスタティックコントロールなので再描画が必要。
+	InvalidateRect(GetDlgItem(m_hwnd, stc1), nullptr, TRUE);
 	InvalidateRect(GetDlgItem(m_hwnd, stc2), nullptr, TRUE);
 }
 
 // 現在のフォント(m_hFont)の基準単位から、各コントロールを配置する。
-// 元のリソース(283x133 DU)と同じ並びで、lst1が伸縮し、下の入力欄は下端に追従する。
+// リソース(283x93 DU)と同じ並びで、lst1が伸縮し、下の入力欄は下端に追従する。
+//   stc1  5,5,20,20 / lst1 35,7,240,60 / stc2 5,72,50,10
+//   edt1 60,72,145,14 / IDOK 215,72,60,14 （右余白8・下余白7・入力行上ギャップ5）
 // ドッキング時は上端にヘッダー分の余白を取る。起動時・リサイズ時・ズーム時に呼ぶ。
 void MAIHelper::ApplyLayout(HWND hwnd) {
 	LONG baseUnitX, baseUnitY;
@@ -1982,16 +1986,19 @@ void MAIHelper::ApplyLayout(HWND hwnd) {
 		cyFairy = bm.bmHeight;
 	}
 
-	const int xCtl = X(35);
-	const int xOK = W - X(68);
-	const int yRow = H - Y(21);          // edt1とIDOKの行
-	int cxEdt = xOK - X(10) - xCtl;
+	// リソース: IDOK 右端 = 215+60 = 275 → 右余白 283-275 = 8
+	//           行 y = 72、高さ 14 → 下余白 93-86 = 7 → yRow = H - 21
+	const int xOK = W - X(68);           // 右余白8 + ボタン幅60
+	const int yRow = H - Y(21);          // 下余白7 + 行高14
+	const int xEdt = X(60);              // リソース edt1.x
+	int cxEdt = xOK - X(10) - xEdt;      // ボタン手前の隙間10（215-205）
 	if (cxEdt < X(20))
 		cxEdt = X(20);
-	int cyLst = H - yTop - Y(34) - Y(7);
+	// lst1: 上端 yTop+7、下端は入力行の5 DU上（リソース: 67 → 72）
+	int cyLst = yRow - Y(5) - (yTop + Y(7));
 	if (cyLst < Y(10))
 		cyLst = Y(10);
-	int cxLst = W - X(10);
+	int cxLst = W - X(8);                // 右余白8（リソース: 35+240=275）
 	if (cxLst < X(10))
 		cxLst = X(10);
 
@@ -2005,11 +2012,11 @@ void MAIHelper::ApplyLayout(HWND hwnd) {
 
 	struct ITEM { int id, x, y, cx, cy; };
 	const ITEM items[] = {
-		{ lst1, X(5),  yTop + Y(7), cxLst,  cyLst },
-		{ stc1, X(5),  H - Y(33),   cxFairy, cyFairy },
-		{ stc2, xCtl,  yRow - Y(11), cxEdt, Y(10) },
-		{ edt1, xCtl,  yRow,        cxEdt,  Y(14) },
-		{ IDOK, xOK,   yRow,        X(60),  Y(14) },
+		{ stc1, X(5),  yTop + Y(5),  cxFairy, cyFairy },
+		{ lst1, X(35), yTop + Y(7),  cxLst - X(35), cyLst },
+		{ stc2, X(5),  yRow,         X(50), Y(10) },  // ラベルは入力行と同じ y
+		{ edt1, xEdt,  yRow,         cxEdt, Y(14) },
+		{ IDOK, xOK,   yRow,         X(60), Y(14) },
 	};
 
 	HDWP hdwp = BeginDeferWindowPos((int)(sizeof(items) / sizeof(items[0])));
