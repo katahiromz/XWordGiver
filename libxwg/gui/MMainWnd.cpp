@@ -1033,7 +1033,7 @@ void MMainWnd::ResetSettings() {
 	m_ai_helper.m_nY = CW_USEDEFAULT;
 	m_ai_helper.m_nCX = CW_USEDEFAULT;
 	m_ai_helper.m_nCY = CW_USEDEFAULT;
-	m_ai_helper.m_bDocked = FALSE;
+	m_ai_helper.m_bDocked = TRUE;
 	m_ai_helper.m_bDockTop = FALSE;
 	m_ai_helper.m_nDockHeight = XG_AIHELPER_DOCK_DEFAULT_HEIGHT;
 	MInputPalette::s_nWindowX = CW_USEDEFAULT;
@@ -1052,9 +1052,9 @@ void MMainWnd::ResetSettings() {
 	GetObjectW(GetStockFont(DEFAULT_GUI_FONT), sizeof(m_lfCluesLogFont), &m_lfCluesLogFont);
 	m_recently_used_files.clear();
 	GetObjectW(GetStockFont(DEFAULT_GUI_FONT), sizeof(m_lfAIHelper), &m_lfAIHelper);
-	{ // AIヘルパーの既定のフォントサイズは11pt。
+	{ // AIヘルパーの既定のフォントサイズは9pt。
 		HDC hdc = GetDC(nullptr);
-		m_lfAIHelper.lfHeight = -MulDiv(11, GetDeviceCaps(hdc, LOGPIXELSY), 72);
+		m_lfAIHelper.lfHeight = -MulDiv(9, GetDeviceCaps(hdc, LOGPIXELSY), 72);
 		m_lfAIHelper.lfWidth = 0;
 		ReleaseDC(nullptr, hdc);
 	}

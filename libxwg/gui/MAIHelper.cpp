@@ -1876,6 +1876,7 @@ void MAIHelper::OnZoom(int nDelta) {
 	// 新しいフォントに合わせて、各コントロールの位置とサイズを計算し直す。
 	ApplyLayout(m_hwnd);
 	InvalidateRect(m_hwnd, nullptr, TRUE);
+	InvalidateRect(GetDlgItem(m_hwnd, stc2), nullptr, TRUE);
 }
 
 // 現在のフォント(m_hFont)の基準単位から、各コントロールを配置する。
@@ -1961,10 +1962,10 @@ void MAIHelper::InitControls(HWND hwnd) {
 			SendMessageW(hCtl, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	}
 
-	// クライアント領域が283x133DU(現在のフォント基準)になるよう、ウィンドウ全体をリサイズする
+	// クライアント領域が283x93DU(現在のフォント基準)になるよう、ウィンドウ全体をリサイズする
 	LONG baseUnitX, baseUnitY;
 	ComputeDialogBaseUnits(m_hFont, baseUnitX, baseUnitY);
-	RECT rc = { 0, 0, DuToPixelX(283, baseUnitX), DuToPixelY(133, baseUnitY) };
+	RECT rc = { 0, 0, DuToPixelX(283, baseUnitX), DuToPixelY(93, baseUnitY) };
 	AdjustWindowRectEx(&rc, (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE), FALSE,
 		(DWORD)GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
 	SetWindowPos(hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
