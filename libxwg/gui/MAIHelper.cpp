@@ -3010,4 +3010,3 @@ void MAIHelper::CloseGUI() {
 }
 
 #endif // !MAIHELPER_NO_GUI
-
