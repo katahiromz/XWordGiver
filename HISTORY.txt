@@ -511,6 +511,7 @@
     - Saved and restored the Clues window docking state, side, and width in the registry.
     - "AI Helper Console" can now also be docked at the top or bottom.
     - Added the ability to select a dictionary in "Marking" dialog.
+    - Ensured that AI helper output is not truncated.
 
 # 開発履歴 (Japanese)
 
@@ -1368,3 +1369,4 @@
     - 「ヒント」ウィンドウのドッキング状態・位置・幅をレジストリに保存・復元するようにした。
     - 「AI ヘルパー コンソール」も上下にドッキング可能に。
     - 「二重マス単語の候補と配置」において辞書を選べるようにした。
+    - AI ヘルパー出力が途切れないようにした。

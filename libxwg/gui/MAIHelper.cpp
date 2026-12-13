@@ -166,6 +166,70 @@ static bool JsonFindString(const MStringW& json, PCWSTR key, MStringW& out) {
 	}
 }
 
+// 簡易: レスポンス内のすべての "text": "..." を順番に連結する
+// （thinking 用パートも混ざる場合は、必要なら "thought" を見て除外）
+static bool JsonFindAllStrings(const MStringW& json, PCWSTR key, MStringW& out) {
+	out.clear();
+	MStringW pat = L"\"";
+	pat += key;
+	pat += L"\"";
+	size_t pos = 0;
+	bool any = false;
+	for (;;) {
+		pos = json.find(pat, pos);
+		if (pos == MStringW::npos)
+			break;
+		pos += pat.size();
+		size_t i = pos;
+		while (i < json.size() && iswspace(json[i])) ++i;
+		if (i >= json.size() || json[i] != L':') continue;
+		++i;
+		while (i < json.size() && iswspace(json[i])) ++i;
+		if (i >= json.size() || json[i] != L'"') continue;
+		++i;
+
+		MStringW val;
+		bool closed = false;
+		while (i < json.size()) {
+			wchar_t c = json[i++];
+			if (c == L'\\' && i < json.size()) {
+				wchar_t n = json[i++];
+				switch (n) {
+				case L'n': val += L'\n'; break;
+				case L'r': val += L'\r'; break;
+				case L't': val += L'\t'; break;
+				case L'b': val += L'\b'; break;
+				case L'f': val += L'\f'; break;
+				case L'u': {
+					int v = 0;
+					bool ok = (i + 4 <= json.size());
+					for (size_t k = 0; ok && k < 4; ++k) {
+						int h = HexValue(json[i + k]);
+						if (h < 0) ok = false; else v = v * 16 + h;
+					}
+					if (ok) { val += (wchar_t)v; i += 4; }
+					else val += L'u';
+					break;
+				}
+				default: val += n; break;
+				}
+			} else if (c == L'"') {
+				closed = true;
+				break;
+			} else {
+				val += c;
+			}
+		}
+		if (!closed)
+			return false;
+		if (any) out += L'\n'; // パート間は改行でつなぐ（要件に合わせて調整可）
+		out += val;
+		any = true;
+		// pos は既に進んでいるのでこのまま次の find
+	}
+	return any;
+}
+
 // 回答の前後に付く (*...*) 形式のタグ（事前情報など）をすべて取り除く。表示前のフィルタリング用。
 // また、markdownで太字を表す「**」（ダブル アスタリスク）を取り除く。
 static MStringW StripAiPreTextTag(PCWSTR pszLine) {
@@ -459,7 +523,7 @@ static bool AskOpenAICompat(const ProviderInfo& info, const MStringW& provider, 
 	body += EscapeJson(model);
 	body += L"\",\"messages\":";
 	body += BuildMessagesJson(hist);
-	body += L"}";
+	body += L",\"max_tokens\":8192}";
 
 	MStringW headers = L"Content-Type: application/json\r\n";
 	if (!apiKey.empty()) {
@@ -472,7 +536,7 @@ static bool AskOpenAICompat(const ProviderInfo& info, const MStringW& provider, 
 	if (!PostJson(info, provider, info.path, headers, body, wresp, err))
 		return false;
 
-	if (JsonFindString(wresp, L"content", answer)) // choices[0].message.content
+	if (JsonFindAllStrings(wresp, L"content", answer)) // choices[0].message.content
 		return true;
 	err = L"Failed to parse response";
 	return false;
@@ -487,7 +551,7 @@ static bool AskClaude(const ProviderInfo& info, const MStringW& provider, const 
 
 	MStringW body = L"{\"model\":\"";
 	body += EscapeJson(model);
-	body += L"\",\"max_tokens\":1024,\"messages\":";
+	body += L"\",\"max_tokens\":8192,\"messages\":";
 	body += BuildMessagesJson(hist);
 	body += L"}";
 
@@ -499,7 +563,7 @@ static bool AskClaude(const ProviderInfo& info, const MStringW& provider, const 
 	if (!PostJson(info, provider, info.path, headers, body, wresp, err))
 		return false;
 
-	if (JsonFindString(wresp, L"text", answer)) // content[0].text
+	if (JsonFindAllStrings(wresp, L"text", answer)) // content[0].text
 		return true;
 	err = L"Failed to parse Claude response";
 	return false;
@@ -524,7 +588,7 @@ static bool AskGemini(const ProviderInfo& info, const MStringW& provider, const 
 		body += EscapeJson(m.second);
 		body += L"\"}]}";
 	}
-	body += L"]}";
+	body += L"],\"generationConfig\":{\"maxOutputTokens\":8192}}";
 
 	// APIキーはURLではなくヘッダーで渡す（URLはログやエラー文に残りやすいため）。
 	MStringW path = L"/v1beta/models/";
@@ -538,7 +602,7 @@ static bool AskGemini(const ProviderInfo& info, const MStringW& provider, const 
 	if (!PostJson(info, provider, path, headers, body, wresp, err))
 		return false;
 
-	if (JsonFindString(wresp, L"text", answer)) // candidates[0].content.parts[0].text
+	if (JsonFindAllStrings(wresp, L"text", answer)) // candidates[0].content.parts[0].text
 		return true;
 	err = L"Failed to parse Gemini response";
 	return false;
