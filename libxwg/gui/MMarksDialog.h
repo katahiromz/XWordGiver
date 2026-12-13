@@ -15,11 +15,13 @@
 class MMarksDialog : public MDialogBase {
 public:
 	enum { REFRESH_TIMER_ID = 999 };
+	MDictList m_dict_list;
+	MDict m_dict;
+	MStringW m_dict_name;
 	BOOL m_bUpdating = FALSE;
 	BOOL m_bInitted = FALSE;
 	MBoardDisplay& m_display;
 	MBoard& m_solution;
-	MDict& m_dict;
 	std::vector<MBoardPos>& m_vMarks;
 	INT m_iMarkedCand = -1;
 	MStringListW m_vMarkedCands;
@@ -30,10 +32,9 @@ public:
 	INT m_iLayout = -1;                 // 現在の配置のインデックス。
 	MStringW m_strLayoutWord;           // m_layouts を作った単語。
 
-	MMarksDialog(MDict& dict, MBoardDisplay& display) noexcept
+	MMarksDialog(MBoardDisplay& display) noexcept
 		: m_display(display)
 		, m_solution(display.m_solution)
-		, m_dict(dict)
 		, m_vMarks(display.m_vMarks)
 	{
 	}
@@ -85,6 +86,14 @@ public:
 			GetWindowRect(hwnd, &rc);
 			MoveWindow(hwnd, m_nWindowX, m_nWindowY, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 			SendMessageW(hwnd, DM_REPOSITION, 0, 0);
+		}
+		// 辞書コンボボックス。
+		HWND hCmb1 = GetDlgItem(hwnd, cmb1);
+		for (auto& entry : m_dict_list) {
+			INT iItem = ComboBox_AddString(hCmb1, entry.m_friendly_name.c_str());
+			if (m_dict.m_friendly_name == entry.m_friendly_name) {
+				ComboBox_SetCurSel(hCmb1, iItem);
+			}
 		}
 		// 候補を初期化する。
 		RefreshCandidates(hwnd);
@@ -276,6 +285,38 @@ public:
 				::EndDialog(hwnd, id);
 			else
 				::DestroyWindow(hwnd);
+			break;
+		case cmb1: // 辞書の変更。
+			if (codeNotify == CBN_SELENDOK) {
+				HWND hCmb1 = GetDlgItem(hwnd, cmb1);
+				INT iItem = ComboBox_GetCurSel(hCmb1);
+				if (iItem == CB_ERR)
+					return;
+				// 辞書を読み込む。
+				m_dict.load_file(m_dict_list[iItem].m_pathname.c_str());
+
+				// 二重マスがあれば、二重マスをクリアする。
+				if (m_strMarked.size()) {
+					SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_MARKS, 0);
+					m_vMarks.clear();
+					m_iMarkedCand = -1;
+					SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_MARKS, 0);
+					ClearLayouts();
+					m_strMarked.clear();
+
+					m_bUpdating = TRUE;
+					::SetDlgItemTextW(hwnd, edt1, L"");
+					::SendDlgItemMessageW(hwnd, lst1, LB_SETCURSEL, (WPARAM)-1, 0); // リストの選択を解除
+					m_bUpdating = FALSE;
+				}
+
+				::SetDlgItemTextW(hwnd, stc1, XgLoadString(IDS_MARKINGEMPTY).c_str());
+
+				// 候補を更新。
+				RefreshCandidates(hwnd);
+				// ボタンを更新。
+				UpdateButtons(hwnd);
+			}
 			break;
 		case edt1: // 二重マス単語
 			if (codeNotify == EN_CHANGE) {

@@ -183,7 +183,7 @@ public:
 
 	MMarksDialog m_hMarksDlg;
 
-	BOOL CreateMarksDlg();
+	BOOL OpenMarksDlg();
 	void DestroyMarksDlg();
 
 	//////////////////

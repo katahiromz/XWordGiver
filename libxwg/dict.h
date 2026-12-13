@@ -38,6 +38,7 @@ struct MDict {
 	MStringW m_default_theme_tags; // デフォルトのテーマ タグ。
 	MStringW m_english_name; // 英語名。
 	MStringW m_japanese_name; // 日本語名。
+	MStringW m_friendly_name; // 親しみやすい名前。
 	// 優先タグの付いたタグ集合。
 	std::unordered_set<MStringW> m_priority_tags;
 	// 除外タグの付いたタグ集合。

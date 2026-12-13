@@ -50,6 +50,7 @@ void __fastcall MDict::clear() noexcept {
 	m_default_theme_tags.clear();
 	m_english_name.clear();
 	m_japanese_name.clear();
+	m_friendly_name.clear();
 	m_word2tags.clear();
 	m_priority_tags.clear();
 	m_forbidden_tags.clear();
@@ -256,6 +257,24 @@ void __fastcall MDict::parse_comments() {
 				XgStrTrim(m_default_theme_tags);
 				continue;
 			}
+		}
+	}
+
+	if (XgIsUserJapanese()) {
+		if (m_japanese_name.size()) {
+			m_friendly_name = m_japanese_name;
+		} else if (m_english_name.size()) {
+			m_friendly_name = m_english_name;
+		} else {
+			m_friendly_name = m_filename;
+		}
+	} else {
+		if (m_english_name.size()) {
+			m_friendly_name = m_english_name;
+		} else if (m_japanese_name.size()) {
+			m_friendly_name = m_japanese_name;
+		} else {
+			m_friendly_name = m_filename;
 		}
 	}
 }

@@ -1409,22 +1409,24 @@ FONT 9, "MS UI Gothic", 0, 0, 128 // SHIFTJIS_CHARSET
     DEFPUSHBUTTON "OK", IDOK, 145, 145, 60, 20
 }
 
-IDD_MARKING DIALOGEX 0, 0, 215, 230
+IDD_MARKING DIALOGEX 0, 0, 215, 250
 CAPTION "二重マス単語の候補と配置 (Ctrl+J)"
 STYLE DS_CENTER | DS_MODALFRAME | WS_POPUPWINDOW | WS_CAPTION
 EXSTYLE WS_EX_TOOLWINDOW
 FONT 9, "MS UI Gothic", 0, 0, 128 // SHIFTJIS_CHARSET
 {
-    LTEXT "二重マス単語またはフレーズ(&W):", -1, 5, 5, 128, 12
-    EDITTEXT edt1, 5, 20, 205, 14
-    LTEXT "単語を入力、または下の候補から選択して下さい：", stc1, 5, 40, 205, 14
-    LISTBOX lst1, 5, 60, 205, 100, LBS_MULTICOLUMN | LBS_NOINTEGRALHEIGHT | LBS_HASSTRINGS | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
-    PUSHBUTTON "←前の単語(&P)", psh1, 5, 165, 100, 17
-    PUSHBUTTON "次の単語(&N)→", psh2, 110, 165, 100, 17
-    PUSHBUTTON "←前の配置(&A)", psh3, 6, 185, 100, 17
-    PUSHBUTTON "次の配置(&R)→", psh4, 110, 185, 100, 17
-    PUSHBUTTON "二重マス単語をクリア(&C)", psh5, 5, 205, 80, 17
-    PUSHBUTTON "候補一覧をコピー(&P)", psh6, 90, 205, 120, 17
+    RTEXT "辞書(&D):", -1, 5, 5, 30, 15
+    COMBOBOX cmb1, 41, 5, 170, 300, CBS_HASSTRINGS | CBS_AUTOHSCROLL | CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "二重マス単語またはフレーズ(&W):", -1, 5, 25, 128, 12
+    EDITTEXT edt1, 5, 40, 205, 14
+    LTEXT "単語を入力、または下の候補から選択して下さい：", stc1, 5, 60, 205, 14
+    LISTBOX lst1, 5, 80, 205, 100, LBS_MULTICOLUMN | LBS_NOINTEGRALHEIGHT | LBS_HASSTRINGS | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
+    PUSHBUTTON "←前の単語(&P)", psh1, 5, 185, 100, 17
+    PUSHBUTTON "次の単語(&N)→", psh2, 110, 185, 100, 17
+    PUSHBUTTON "←前の配置(&A)", psh3, 6, 205, 100, 17
+    PUSHBUTTON "次の配置(&R)→", psh4, 110, 205, 100, 17
+    PUSHBUTTON "二重マス単語をクリア(&C)", psh5, 5, 225, 80, 17
+    PUSHBUTTON "候補一覧をコピー(&P)", psh6, 90, 225, 120, 17
 }
 
 IDD_JUMP DIALOGEX 0, 0, 193, 185

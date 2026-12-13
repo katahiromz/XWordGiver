@@ -509,6 +509,8 @@
 - 20XX-YY-ZZ ver.5.4.9
     - Docked the Clues window to the main window by default, with left/right drag-to-dock, detach, close, and docked resizing.
     - Saved and restored the Clues window docking state, side, and width in the registry.
+    - "AI Helper Console" can now also be docked at the top or bottom.
+    - Added the ability to select a dictionary in "Marking" dialog.
 
 # 開発履歴 (Japanese)
 
@@ -1365,3 +1367,4 @@
     - 「ヒント」ウィンドウをデフォルトでメインウィンドウにドッキングし、左右へのドラッグドッキング、取り外し、閉じる操作、ドッキング中のサイズ変更に対応。
     - 「ヒント」ウィンドウのドッキング状態・位置・幅をレジストリに保存・復元するようにした。
     - 「AI ヘルパー コンソール」も上下にドッキング可能に。
+    - 「二重マス単語の候補と配置」において辞書を選べるようにした。

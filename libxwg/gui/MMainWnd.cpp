@@ -51,7 +51,7 @@
 MMainWnd::MMainWnd(INT argc, LPWSTR* wargv)
 	: m_argc(argc)
 	, m_wargv(wargv)
-	, m_hMarksDlg(m_dict, m_display)
+	, m_hMarksDlg(m_display)
 	, m_hJumpDialog(m_display)
 	, m_hCanvasWnd(m_display, m_imode)
 	, m_hCluesWnd(m_vHorzInfo, m_vVertInfo, m_word2clue, m_lfCluesLogFont)
@@ -743,9 +743,21 @@ void MMainWnd::CheckAnswer() {
 	MsgBoxDx(IDS_CONGRATS, IDS_CORRECTANSWER, MB_ICONINFORMATION);
 }
 
-// 二重マス単語ダイアログを作成。
-BOOL MMainWnd::CreateMarksDlg() {
-	return m_hMarksDlg.CreateDx(m_hwnd);
+// 二重マス単語ダイアログを表示。
+BOOL MMainWnd::OpenMarksDlg() {
+	// 辞書データを渡す。
+	m_hMarksDlg.m_dict = m_dict;
+	m_hMarksDlg.m_dict_name = m_dict_name;
+	m_hMarksDlg.m_dict_list = m_dict_list;
+
+	// モーダルで表示。
+	m_hMarksDlg.DoModal(m_hwnd);
+
+	// メモリー使用量を減らす。
+	m_hMarksDlg.m_dict.clear();
+	m_hMarksDlg.m_dict_name.clear();
+	m_hMarksDlg.m_dict_list.clear();
+	return TRUE;
 }
 
 // 二重マス単語ダイアログを破棄。
@@ -2235,7 +2247,7 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 	case ID_MARKSNEXT: // 二重マス単語の候補と配置
 	case ID_MARKSPREV:
 		if (m_bSolved)
-			CreateMarksDlg();
+			OpenMarksDlg();
 		break;
 	case ID_SHOWHIDESOLUTION: // 答えの表示切替。
 		SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_VIEW, 0);
@@ -3943,7 +3955,9 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		m_hCluesWnd,
 		m_hCandsWnd,
 		m_hInputPalette,
+#if 0 // m_hMarksDlgはモーダル化した。
 		m_hMarksDlg,
+#endif
 		m_hJumpDialog,
 		hwndAI,
 	};
@@ -5123,8 +5137,10 @@ INT MMainWnd::Run() {
 			continue;
 		if (m_hJumpDialog && IsDialogMessageW(m_hJumpDialog, &msg))
 			continue;
+#if 0 // m_hMarksDlgはモーダル化した。
 		if (m_hMarksDlg && IsDialogMessageW(m_hMarksDlg, &msg))
 			continue;
+#endif
 		// m_hCluesWnd はダイアログではないが、IsDialogMessageは可能。
 		// Ctrl+Cでm_hAccelのID_COPYが発火しないように、ここでIsDialogMessageが必要。
 		if (m_hCluesWnd && IsDialogMessageW(m_hCluesWnd, &msg))

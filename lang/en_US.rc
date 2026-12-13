@@ -1406,22 +1406,24 @@ FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
     DEFPUSHBUTTON "OK", IDOK, 145, 145, 60, 20
 }
 
-IDD_MARKING DIALOGEX 0, 0, 215, 230
+IDD_MARKING DIALOGEX 0, 0, 215, 250
 CAPTION "Marking (Ctrl+J)"
 STYLE DS_CENTER | DS_MODALFRAME | WS_POPUPWINDOW | WS_CAPTION
 EXSTYLE WS_EX_TOOLWINDOW
 FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
 {
-    LTEXT "The double-frame &word or phrase:", -1, 5, 5, 128, 12
-    EDITTEXT edt1, 5, 20, 205, 14
-    LTEXT "Enter a word or choose from the suggestions below:", stc1, 5, 40, 205, 14
-    LISTBOX lst1, 5, 60, 205, 100, LBS_MULTICOLUMN | LBS_NOINTEGRALHEIGHT | LBS_HASSTRINGS | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
-    PUSHBUTTON "<< &previous word", psh1, 5, 165, 100, 17
-    PUSHBUTTON "&next word >>", psh2, 110, 165, 100, 17
-    PUSHBUTTON "< Previous &arrangement", psh3, 6, 185, 100, 17
-    PUSHBUTTON "Next a&rrangement >", psh4, 110, 185, 100, 17
-    PUSHBUTTON "&Clear double-frame", psh5, 5, 205, 80, 17
-    PUSHBUTTON "Copy ca&ndidates", psh6, 90, 205, 120, 17
+    RTEXT "&Dict:", -1, 5, 5, 30, 15
+    COMBOBOX cmb1, 41, 5, 170, 300, CBS_HASSTRINGS | CBS_AUTOHSCROLL | CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "The double-frame &word or phrase:", -1, 5, 25, 128, 12
+    EDITTEXT edt1, 5, 40, 205, 14
+    LTEXT "Enter a word or choose from the suggestions below:", stc1, 5, 60, 205, 14
+    LISTBOX lst1, 5, 80, 205, 100, LBS_MULTICOLUMN | LBS_NOINTEGRALHEIGHT | LBS_HASSTRINGS | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
+    PUSHBUTTON "<< &previous word", psh1, 5, 185, 100, 17
+    PUSHBUTTON "&next word >>", psh2, 110, 185, 100, 17
+    PUSHBUTTON "< Previous &arrangement", psh3, 6, 205, 100, 17
+    PUSHBUTTON "Next a&rrangement >", psh4, 110, 205, 100, 17
+    PUSHBUTTON "&Clear double-frame", psh5, 5, 225, 80, 17
+    PUSHBUTTON "Copy ca&ndidates", psh6, 90, 225, 120, 17
 }
 
 IDD_JUMP DIALOGEX 0, 0, 193, 185
