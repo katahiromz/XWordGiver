@@ -1490,7 +1490,7 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	}
 
 	if (!IsRunning() && !EnsureReady()) {
-		AddLine(XgIsUserJapanese() ? L"[エラー] AIヘルパーを開始できませんでした。"
+		AddLine(XgIsUserJapanese() ? L"[エラー] AI ヘルパーを開始できませんでした。"
 								   : L"[Error] Failed to start the AI helper. ");
 		return;
 	}
@@ -2006,7 +2006,7 @@ BOOL MAIHelper::OnInitDialog(HWND hwnd) {
 
 	// ウィンドウを開くと同時に通信を開始し、閉じるまで使い回す。
 	// 出力行はこのウィンドウへ WM_APP_AI_LINE としてポストされる。
-	AddLine(XgIsUserJapanese() ? L"[システム] AIヘルパーを起動しています..." : L"[System] Starting the AI helper...");
+	AddLine(XgIsUserJapanese() ? L"[システム] AI ヘルパーを起動しています..." : L"[System] Starting the AI helper...");
 	Start(hwnd);
 
 	// 前回の位置・サイズが保存されていれば、それを尊重して復元する。
@@ -2512,7 +2512,7 @@ void MAIHelper::PaintDockHeader(HWND hwnd) {
 		::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
 		rcHeader.left = 8;
 		rcHeader.right -= 60;
-		const WCHAR* title = XgIsUserJapanese() ? L"AIヘルパー" : L"AI Helper";
+		const WCHAR* title = XgIsUserJapanese() ? L"AI ヘルパー" : L"AI Helper";
 		::DrawTextW(hdc, title, -1, &rcHeader,
 			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 	}
