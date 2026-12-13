@@ -1833,7 +1833,7 @@ void MAIHelper::HistoryGoForward(HWND hwndEdit) {
 		SetEdt1Text(hwndEdit, m_history[m_nHistoryIndex]);
 }
 
-// edt1 用サブクラスウィンドウプロシージャ（↑↓キーで送信履歴を辿る）
+// edt1 用サブクラスウィンドウプロシージャ（↑↓キーで送信履歴を辿る / 複数行貼り付け時は改行を除去）
 LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	MAIHelper* self = (MAIHelper*)GetPropW(hwnd, MAIHELPER_PROP_THIS);
 	if (self && self->m_bDocked) {
@@ -1865,6 +1865,23 @@ LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 				self->HistoryGoForward(hwnd);
 			return 0;
 		}
+	}
+	// 複数行テキストの貼り付けを許可し、改行(\r/\n)は削除して1行にまとめる。
+	// 単一行EDITでもクリップボード全文を挿入できるようにする。
+	if (uMsg == WM_PASTE) {
+		MStringW clip = XgGetClipboardUnicodeText(hwnd);
+		if (!clip.empty()) {
+			MStringW flat;
+			flat.reserve(clip.size());
+			for (wchar_t ch : clip) {
+				if (ch != L'\r' && ch != L'\n')
+					flat += ch;
+			}
+			if (!flat.empty())
+				SendMessageW(hwnd, EM_REPLACESEL, TRUE, (LPARAM)flat.c_str());
+			return 0;
+		}
+		// クリップボードが空／取得失敗時は既定の貼り付け処理へ
 	}
 	return CallWindowProcW(g_fnOldEdt1WndProc, hwnd, uMsg, wParam, lParam);
 }
