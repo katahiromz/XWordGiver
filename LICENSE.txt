@@ -1,8 +1,6 @@
-﻿================================================================
-  クロスワード ギバー 使用許諾契約書
+﻿  クロスワード ギバー 使用許諾契約書
   The License Agreement for "XWordGiver"
   (Japanese / English)
-================================================================
 
 Copyright (c) 2012-2026 Katayama Hirofumi MZ
 Copyright (c) 2013-2019 Niels Lohmann
@@ -12,9 +10,7 @@ Copyright (c) 2022 yukokumar
 Copyright (c) 2022 Hiroshima.cw
 Copyright (c) 2026 omochineko2
 
-----------------------------------------------------------------
 【日本語】 「クロスワード ギバー」使用許諾契約書
-----------------------------------------------------------------
 
 1. シェアウェアについて
 
@@ -59,9 +55,7 @@ Copyright (c) 2026 omochineko2
      電子メール: katayama.hirofumi.mz@gmail.com
 
 
-----------------------------------------------------------------
 [English] The License Agreement for "XWordGiver"
-----------------------------------------------------------------
 
 1. Shareware
 
