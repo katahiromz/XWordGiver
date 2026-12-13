@@ -2618,7 +2618,7 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 	case ID_JUMP: // ジャンプ
 		OnJump(hwnd);
 		break;
-	case ID_OPENAIHELPER: // AI ヘルパーを開く
+	case ID_OPENAIHELPER: // AI ヘルパーの表示を切り替え。
 		OnOpenAIHelper(hwnd);
 		break;
 	case ID_GENERATEHINT: // AI: このカギを再生成
@@ -4975,9 +4975,13 @@ void MMainWnd::OnDebugAction2(HWND hwnd) {
 
 // ID_OPENAIHELPER
 void MMainWnd::OnOpenAIHelper(HWND hwnd) {
-	if (m_bServerAccessConfirmed || MsgBoxDx(IDS_SERVERACCESSCONFIRM, MB_YESNOCANCEL) == IDYES) {
-		m_bServerAccessConfirmed = TRUE;
-		m_ai_helper.OpenGUI(hwnd);
+	if (m_ai_helper.GetWindow()) {
+		m_ai_helper.CloseGUI();
+	} else {
+		if (m_bServerAccessConfirmed || MsgBoxDx(IDS_SERVERACCESSCONFIRM, MB_YESNOCANCEL) == IDYES) {
+			m_bServerAccessConfirmed = TRUE;
+			m_ai_helper.OpenGUI(hwnd);
+		}
 	}
 }
 

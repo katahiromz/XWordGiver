@@ -513,6 +513,7 @@
     - Added the ability to select a dictionary in "Marking" dialog.
     - Ensured that AI helper output is not truncated.
 - 20XX-YY-ZZ ver.5.5.0
+    - Made the "AI Helper" display command a toggle.
 
 # 開発履歴 (Japanese)
 
@@ -1372,3 +1373,4 @@
     - 「二重マス単語の候補と配置」において辞書を選べるようにした。
     - AI ヘルパー出力が途切れないようにした。
 - 20XX-YY-ZZ ver.5.5.0
+    - 「AIヘルパー」表示コマンドを切り替え式に。
