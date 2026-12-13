@@ -2067,7 +2067,30 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 	}
 	rcClient.bottom -= cyStatus;
 
-	// AIヘルパーの上下ドッキング（ヒントの左右ドッキングより先に高さを確保する）。
+	// ヒントの左右ドッキングを先に行い、全高を確保する（AIヘルパーの横幅より優先）。
+	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
+		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
+			(std::max)(0, rcClient.Width() - 128));
+		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
+			(std::max)(0, rcClient.Width() - 128 - splitterWidth));
+		if (m_hCluesWnd.m_bDockLeft) {
+			::MoveWindow(m_hCluesWnd, rcClient.left, rcClient.top,
+				dockWidth, rcClient.Height(), TRUE);
+			rcClient.left += dockWidth;
+			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.left, rcClient.top,
+				splitterWidth, rcClient.Height(), TRUE);
+			rcClient.left += splitterWidth;
+		} else {
+			rcClient.right -= dockWidth;
+			::MoveWindow(m_hCluesWnd, rcClient.right, rcClient.top,
+				dockWidth, rcClient.Height(), TRUE);
+			rcClient.right -= splitterWidth;
+			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.right, rcClient.top,
+				splitterWidth, rcClient.Height(), TRUE);
+		}
+	}
+
+	// AIヘルパーの上下ドッキング（ヒント配置後の残り幅に収める）。
 	if (m_ai_helper.GetWindow() && m_ai_helper.m_bDocked) {
 		const INT splitterHeight = (std::min)(XG_AIHELPER_DOCK_SPLITTER_HEIGHT,
 			(std::max)(0, rcClient.Height() - 128));
@@ -2091,28 +2114,6 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 				::MoveWindow(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.bottom,
 					rcClient.Width(), splitterHeight, TRUE);
 			}
-		}
-	}
-
-	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
-		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
-			(std::max)(0, rcClient.Width() - 128));
-		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
-			(std::max)(0, rcClient.Width() - 128 - splitterWidth));
-		if (m_hCluesWnd.m_bDockLeft) {
-			::MoveWindow(m_hCluesWnd, rcClient.left, rcClient.top,
-				dockWidth, rcClient.Height(), TRUE);
-			rcClient.left += dockWidth;
-			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.left, rcClient.top,
-				splitterWidth, rcClient.Height(), TRUE);
-			rcClient.left += splitterWidth;
-		} else {
-			rcClient.right -= dockWidth;
-			::MoveWindow(m_hCluesWnd, rcClient.right, rcClient.top,
-				dockWidth, rcClient.Height(), TRUE);
-			rcClient.right -= splitterWidth;
-			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.right, rcClient.top,
-				splitterWidth, rcClient.Height(), TRUE);
 		}
 	}
 

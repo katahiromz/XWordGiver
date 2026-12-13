@@ -2680,14 +2680,34 @@ INT MAIHelper::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	if (!m_hwndOwner || !::IsWindow(m_hwndOwner))
 		return 0;
 
-	// OnSize と同じコンテンツ領域（ツールバー下〜ステータス上・全幅）を基準にする。
-	// キャンバス基準だとヒント左右ドック時に幅がずれ、実際の配置と一致しない。
+	// OnSize と同じコンテンツ領域を基準にする。
+	// ヒントが左右ドック済みなら、ヒント側を除いた残り幅にプレビューを合わせる
+	// （OnSize はヒント全高を優先し、AI は残り幅に収める）。
 	RECT rcContentClient;
 	GetMainContentRect(m_hMainWnd, m_hwndOwner, rcContentClient);
+	if (m_hMainWnd.m_hCluesWnd && ::IsWindow(m_hMainWnd.m_hCluesWnd) &&
+		m_hMainWnd.m_hCluesWnd.m_bDocked)
+	{
+		const INT availW = rcContentClient.right - rcContentClient.left;
+		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
+			(std::max)(0, availW - 128));
+		const INT dockWidth = (std::min)(m_hMainWnd.m_hCluesWnd.m_nDockWidth,
+			(std::max)(0, availW - 128 - splitterWidth));
+		if (m_hMainWnd.m_hCluesWnd.m_bDockLeft) {
+			rcContentClient.left += dockWidth + splitterWidth;
+		} else {
+			rcContentClient.right -= dockWidth + splitterWidth;
+		}
+		if (rcContentClient.right < rcContentClient.left)
+			rcContentClient.right = rcContentClient.left;
+	}
 	RECT rcContent = rcContentClient;
 	::MapWindowPoints(m_hwndOwner, nullptr, (LPPOINT)&rcContent, 2);
 
 	const INT contentH = rcContent.bottom - rcContent.top;
+	const INT contentW = rcContent.right - rcContent.left;
+	if (contentH <= 0 || contentW <= 0)
+		return 0;
 	const INT heightMax = (std::max)(0, contentH - 128 - XG_AIHELPER_DOCK_SPLITTER_HEIGHT);
 	const INT height = (std::min)(GetDockHeightFor(INT(rcWindow.bottom - rcWindow.top)), heightMax);
 	if (height <= 0)
@@ -2696,10 +2716,13 @@ INT MAIHelper::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	POINT pt;
 	if (!::GetCursorPos(&pt))
 		return 0;
-	// 左右はコンテンツ領域内（またはオーナー枠内）で判定。
+	// 左右はプレビュー対象領域内（またはオーナー枠内）で判定。
 	RECT rcOwnerScreen;
 	::GetWindowRect(m_hwndOwner, &rcOwnerScreen);
 	if (pt.x < rcOwnerScreen.left || pt.x > rcOwnerScreen.right)
+		return 0;
+	// ヒント側の帯にいるときは候補にしない（実際のドック先ではない）。
+	if (pt.x < rcContent.left || pt.x > rcContent.right)
 		return 0;
 
 	INT dpi = 96;
@@ -2902,7 +2925,7 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 		{
 			LPMINMAXINFO lpmmi = (LPMINMAXINFO)lParam;
 			lpmmi->ptMinTrackSize.x = 200;
-			lpmmi->ptMinTrackSize.y = self->m_bDocked ? XG_AIHELPER_DOCK_MIN_HEIGHT : 200;
+			lpmmi->ptMinTrackSize.y = XG_AIHELPER_DOCK_MIN_HEIGHT;
 		}
 		return 0;
 

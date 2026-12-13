@@ -883,54 +883,90 @@ LRESULT CALLBACK MCluesWnd::DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam
 }
 
 // フローティング時の幅から、ドッキング幅を求める。キャンバスが十分な幅を残せる範囲に収める。
+// メインウィンドウのコンテンツ領域（ツールバー下〜ステータス上）を画面座標で返す。
+// OnSize と同じ基準。AIヘルパー上下ドック時も全高を取るため、キャンバスではなくこちらを使う。
+static void GetOwnerContentRectScreen(HWND hwndOwner, RECT& rcScreen) {
+	rcScreen = {};
+	if (!hwndOwner || !::IsWindow(hwndOwner))
+		return;
+	RECT rc;
+	::GetClientRect(hwndOwner, &rc);
+	// IDW_TOOLBAR=1 / IDW_STATUSBAR=2（MMainWnd.h と同じ）
+	if (HWND hTB = ::GetDlgItem(hwndOwner, 1)) {
+		if (::IsWindowVisible(hTB)) {
+			RECT rcTB;
+			::GetWindowRect(hTB, &rcTB);
+			rc.top += (rcTB.bottom - rcTB.top);
+		}
+	}
+	if (HWND hSB = ::GetDlgItem(hwndOwner, 2)) {
+		if (::IsWindowVisible(hSB)) {
+			RECT rcSB;
+			::GetWindowRect(hSB, &rcSB);
+			rc.bottom -= (rcSB.bottom - rcSB.top);
+		}
+	}
+	if (rc.bottom < rc.top)
+		rc.bottom = rc.top;
+	::MapWindowPoints(hwndOwner, nullptr, reinterpret_cast<LPPOINT>(&rc), 2);
+	rcScreen = rc;
+}
+
 INT MCluesWnd::GetDockWidthFor(INT nFloatWidth) const {
-	HWND hwndBase = (m_hwndCanvas && ::IsWindow(m_hwndCanvas)) ? m_hwndCanvas : m_hwndOwner;
-	if (!hwndBase || !::IsWindow(hwndBase))
+	// コンテンツ幅を上限にする（AIヘルパー有無に依存しない）。
+	RECT rcContent = {};
+	if (m_hwndOwner && ::IsWindow(m_hwndOwner))
+		GetOwnerContentRectScreen(m_hwndOwner, rcContent);
+	else if (m_hwndCanvas && ::IsWindow(m_hwndCanvas))
+		::GetWindowRect(m_hwndCanvas, &rcContent);
+	else
 		return (std::max)(XG_CLUES_DOCK_MIN_WIDTH, nFloatWidth);
-	RECT rcBase;
-	::GetWindowRect(hwndBase, &rcBase);
 	const INT maxWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH,
-		INT(rcBase.right - rcBase.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
+		INT(rcContent.right - rcContent.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
 	return (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(maxWidth, nFloatWidth));
 }
 
 INT MCluesWnd::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
-	if (!m_hwndCanvas || !::IsWindow(m_hwndCanvas))
+	if (!m_hwndOwner || !::IsWindow(m_hwndOwner))
 		return 0;
-	RECT rcCanvas;
-	::GetWindowRect(m_hwndCanvas, &rcCanvas);
-	// ドッキング後の幅は、ドラッグ中のフローティング ウィンドウの幅を引き継ぐ。
-	const INT widthMax = (std::max)(0, INT(rcCanvas.right - rcCanvas.left) - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
+
+	// OnSize と同じコンテンツ領域（全高）。キャンバス基準だと AI 上下ドック時に高さが足りない。
+	RECT rcContent;
+	GetOwnerContentRectScreen(m_hwndOwner, rcContent);
+	const INT contentW = INT(rcContent.right - rcContent.left);
+	const INT contentH = INT(rcContent.bottom - rcContent.top);
+	if (contentW <= 0 || contentH <= 0)
+		return 0;
+
+	const INT widthMax = (std::max)(0, contentW - 128 - XG_CLUES_DOCK_SPLITTER_WIDTH);
 	const INT width = (std::min)(GetDockWidthFor(INT(rcWindow.right - rcWindow.left)), widthMax);
 	if (width <= 0)
 		return 0;
 
-	// マウス ポインタの位置で判定する。
 	POINT pt;
 	if (!::GetCursorPos(&pt))
 		return 0;
-	if (pt.y < rcCanvas.top || pt.y > rcCanvas.bottom)
+	// 上下はコンテンツ内（またはオーナー枠内）で判定。
+	RECT rcOwnerScreen;
+	::GetWindowRect(m_hwndOwner, &rcOwnerScreen);
+	if (pt.y < rcOwnerScreen.top || pt.y > rcOwnerScreen.bottom)
 		return 0;
 
-	// 吸着範囲: キャンバスの左右の端から内側へ100px(DPI補正)。
-	// 端より外側でも、オーナーウィンドウの内側ならその側として扱う。
 	INT dpi = 96;
 	if (HDC hdc = ::GetDC(nullptr)) {
 		dpi = ::GetDeviceCaps(hdc, LOGPIXELSX);
 		::ReleaseDC(nullptr, hdc);
 	}
-	const INT canvasWidth = INT(rcCanvas.right - rcCanvas.left);
-	const INT band = (std::min)(::MulDiv(XG_CLUES_DOCK_SNAP_BAND, dpi, 96), canvasWidth / 2);
-	RECT rcOwner = rcCanvas;
-	if (m_hwndOwner && ::IsWindow(m_hwndOwner))
-		::GetWindowRect(m_hwndOwner, &rcOwner);
+	const INT band = (std::min)(::MulDiv(XG_CLUES_DOCK_SNAP_BAND, dpi, 96), contentW / 2);
 
-	rcPreview = rcCanvas;
-	if (pt.x >= rcOwner.left && pt.x <= rcCanvas.left + band) {
+	rcPreview = rcContent;
+	// 左端吸着
+	if (pt.x >= rcOwnerScreen.left && pt.x <= rcContent.left + band) {
 		rcPreview.right = rcPreview.left + width;
 		return -1;
 	}
-	if (pt.x <= rcOwner.right && pt.x >= rcCanvas.right - band) {
+	// 右端吸着
+	if (pt.x <= rcOwnerScreen.right && pt.x >= rcContent.right - band) {
 		rcPreview.left = rcPreview.right - width;
 		return 1;
 	}
