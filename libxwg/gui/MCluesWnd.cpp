@@ -494,7 +494,19 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		UpdateSystemMenu();
 	}
 
-	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+	if (m_hwndOwner && ::IsWindow(m_hwndOwner))
+		::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
+
+	// ドッキング⇔フローティング切替後はクライアント寸法が変わるので、
+	// スクロール領域の配置とスクロール情報を必ず再計算する。
+	// (SetWindowPos 由来の WM_SIZE だけでは、スタイル変更直後に古い寸法で
+	//  処理されることがある)
+	if (m_hwnd && ::IsWindow(m_hwnd)) {
+		RECT rcClient = {};
+		::GetClientRect(m_hwnd, &rcClient);
+		::SendMessageW(m_hwnd, WM_SIZE, SIZE_RESTORED,
+			MAKELPARAM(rcClient.right, rcClient.bottom));
+	}
 	return TRUE;
 }
 
