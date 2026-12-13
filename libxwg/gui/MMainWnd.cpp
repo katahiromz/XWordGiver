@@ -916,6 +916,7 @@ void MMainWnd::UpdateToolBarUI() {
 	::SendMessageW(m_hToolBar, TB_ENABLEBUTTON, ID_PRINTANSWER, m_bSolved);
 	::SendMessageW(m_hToolBar, TB_ENABLEBUTTON, ID_UNDO, CanUndo());
 	::SendMessageW(m_hToolBar, TB_ENABLEBUTTON, ID_REDO, CanRedo());
+	::SendMessageW(m_hToolBar, TB_CHECKBUTTON, ID_OPENAIHELPER, m_ai_helper.GetWindow() ? TRUE : FALSE);
 }
 
 BOOL MMainWnd::CreateToolBar(HWND hwnd) {
@@ -4378,6 +4379,9 @@ void MMainWnd::OnInitMenuPopup(HWND hwnd, HMENU hMenu, UINT item, BOOL fSystemMe
 	// ビューモード。
 	::CheckMenuItem(hMenu, ID_VIEW_SKELETON_VIEW, (m_nViewMode == XG_VIEW_SKELETON) ? MF_CHECKED : MF_UNCHECKED);
 
+	// AIヘルパー。
+	::CheckMenuItem(hMenu, ID_OPENAIHELPER, m_ai_helper.GetWindow() ? MF_CHECKED : MF_UNCHECKED);
+
 	// ナンクロモード。
 	if (!m_bSolved) {
 		::EnableMenuItem(hMenu, ID_NUMCROMODE, MF_GRAYED);
@@ -4983,6 +4987,7 @@ void MMainWnd::OnOpenAIHelper(HWND hwnd) {
 			m_ai_helper.OpenGUI(hwnd);
 		}
 	}
+	UpdateToolBarUI();
 }
 
 //////////////////////////////////////////////////////////////////////
