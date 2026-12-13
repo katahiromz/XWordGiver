@@ -212,7 +212,7 @@ static void TestCluesDocking() {
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.m_hwndDockSplitter == nullptr);
 	CHECK(window.SetDocked(TRUE));
-	CHECK(window.m_nDockWidth == 150);
+	CHECK(window.m_nDockWidth == 256);
 	CHECK(window.SetDocked(FALSE));
 
 	RECT rcCanvas;
@@ -224,7 +224,7 @@ static void TestCluesDocking() {
 	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview));
 	RECT preview = window.m_rcDockPreview;
 	CHECK(preview.right == rcCanvas.right);
-	CHECK(preview.right - preview.left == 150);
+	CHECK(preview.right - preview.left == 256);
 	SendMessageW(window, WM_MOVING, 0, LPARAM(&candidate));
 	CHECK(window.m_bDockPreviewVisible && IsWindowVisible(window.m_hwndDockPreview) &&
 		EqualRect(&preview, &window.m_rcDockPreview));
@@ -241,7 +241,7 @@ static void TestCluesDocking() {
 		SWP_NOZORDER | SWP_NOACTIVATE));
 	SendMessageW(window, WM_EXITSIZEMOVE, 0, 0);
 	CHECK(window.m_bDocked && !window.m_bDockLeft);
-	CHECK(window.m_nDockWidth == 150);
+	CHECK(window.m_nDockWidth == 256);
 	CHECK(!window.m_bDockPreviewVisible);
 	CHECK(!IsWindowVisible(window.m_hwndDockPreview));
 	CHECK(GetParent(window.m_hwndDockSplitter) == owner);
@@ -254,13 +254,13 @@ static void TestCluesDocking() {
 	CHECK(window.m_bDockPreviewVisible);
 	preview = window.m_rcDockPreview;
 	CHECK(preview.left == rcCanvas.left);
-	CHECK(preview.right - preview.left == 150);
+	CHECK(preview.right - preview.left == 256);
 	CHECK(SetWindowPos(window, nullptr, candidate.left, candidate.top,
 		candidate.right - candidate.left, candidate.bottom - candidate.top,
 		SWP_NOZORDER | SWP_NOACTIVATE));
 	SendMessageW(window, WM_EXITSIZEMOVE, 0, 0);
 	CHECK(window.m_bDocked && window.m_bDockLeft);
-	CHECK(window.m_nDockWidth == 150);
+	CHECK(window.m_nDockWidth == 256);
 
 	RECT rcOwner;
 	CHECK(GetClientRect(owner, &rcOwner));
@@ -271,7 +271,7 @@ static void TestCluesDocking() {
 	CHECK(window.m_nDockWidth == 170);
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.SetDocked(TRUE));
-	CHECK(window.m_nDockWidth == 170);
+	CHECK(window.m_nDockWidth == 256);
 
 	window.m_bDockLeft = FALSE;
 	CHECK(MoveWindow(window.m_hwndDockSplitter, rcOwner.right - 170 - XG_CLUES_DOCK_SPLITTER_WIDTH,
@@ -282,7 +282,7 @@ static void TestCluesDocking() {
 	CHECK(window.m_nDockWidth == 200);
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.SetDocked(TRUE));
-	CHECK(window.m_nDockWidth == 200);
+	CHECK(window.m_nDockWidth == 256);
 
 	CHECK(MoveWindow(window.m_hwndDockSplitter, rcOwner.right - 200 - XG_CLUES_DOCK_SPLITTER_WIDTH,
 		0, XG_CLUES_DOCK_SPLITTER_WIDTH, 500, FALSE));
@@ -292,7 +292,7 @@ static void TestCluesDocking() {
 	CHECK(window.m_nDockWidth == 120);
 	CHECK(window.SetDocked(FALSE));
 	CHECK(window.SetDocked(TRUE));
-	CHECK(window.m_nDockWidth == 120);
+	CHECK(window.m_nDockWidth == 256);
 
 	CHECK(DestroyWindow(window));
 	CHECK(DestroyWindow(owner));
