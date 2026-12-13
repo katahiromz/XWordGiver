@@ -1886,6 +1886,47 @@ LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 	return CallWindowProcW(g_fnOldEdt1WndProc, hwnd, uMsg, wParam, lParam);
 }
 
+// lst1 の非クライアント領域の枠線（5px、角は黒で少し丸める）。
+static const INT LST1_BORDER_WIDTH = 5;
+
+static void PaintLst1Border(HWND hwnd) {
+	HDC hdc = ::GetWindowDC(hwnd);
+	if (!hdc)
+		return;
+	RECT rcWin;
+	::GetWindowRect(hwnd, &rcWin);
+	const INT cx = rcWin.right - rcWin.left;
+	const INT cy = rcWin.bottom - rcWin.top;
+	const INT b = LST1_BORDER_WIDTH;
+
+	HBRUSH hbrWhite = (HBRUSH)::GetStockObject(WHITE_BRUSH);
+	const RECT bands[4] = {
+		{ 0, 0, cx, b },            // 上
+		{ 0, cy - b, cx, cy },      // 下
+		{ 0, b, b, cy - b },        // 左
+		{ cx - b, b, cx, cy - b },  // 右
+	};
+	for (const RECT& rc : bands)
+		::FillRect(hdc, &rc, hbrWhite);
+
+	// 四隅の白い部分を黒で少し丸める（階段状に3画素ずつ削る）。
+	const COLORREF black = RGB(0, 0, 0);
+	const POINT corner[] = { {0, 0}, {1, 0}, {0, 1}, {0, 2}, {1, 1}, {2, 0} };
+	for (const POINT& pt : corner) {
+		::SetPixelV(hdc, pt.x,          pt.y,          black); // 左上
+		::SetPixelV(hdc, cx - 1 - pt.x, pt.y,          black); // 右上
+		::SetPixelV(hdc, pt.x,          cy - 1 - pt.y, black); // 左下
+		::SetPixelV(hdc, cx - 1 - pt.x, cy - 1 - pt.y, black); // 右下
+	}
+
+	// 黒で囲む。
+	::SelectObject(hdc, GetStockBrush(NULL_BRUSH));
+	::SelectObject(hdc, GetStockPen(BLACK_PEN));
+	::Rectangle(hdc, 0, 0, cx, cy);
+
+	::ReleaseDC(hwnd, hdc);
+}
+
 // lst1 用サブクラスウィンドウプロシージャ（Ctrl+A / Ctrl+C、Ctrl+ホイールでズーム）
 LRESULT CALLBACK MAIHelper::Lst1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	MAIHelper* self = (MAIHelper*)GetPropW(hwnd, MAIHELPER_PROP_THIS);
@@ -1913,6 +1954,21 @@ LRESULT CALLBACK MAIHelper::Lst1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 			return 0;
 		}
 		break;
+
+	case WM_NCCALCSIZE: // 非クライアント領域に3pxの枠線の分を確保する
+		{
+			// 先に3px縮めてから既定処理へ渡すと、スクロールバーも内側に配置される。
+			RECT* prc = (wParam ? &((NCCALCSIZE_PARAMS*)lParam)->rgrc[0] : (RECT*)lParam);
+			::InflateRect(prc, -LST1_BORDER_WIDTH, -LST1_BORDER_WIDTH);
+		}
+		break;
+
+	case WM_NCPAINT: // 3pxの白い枠線を描き、角を少し黒で丸める
+		{
+			LRESULT lres = CallWindowProcW(g_fnOldLst1WndProc, hwnd, uMsg, wParam, lParam);
+			PaintLst1Border(hwnd);
+			return lres;
+		}
 	}
 	return CallWindowProcW(g_fnOldLst1WndProc, hwnd, uMsg, wParam, lParam);
 }
@@ -2074,6 +2130,12 @@ BOOL MAIHelper::OnInitDialog(HWND hwnd) {
 	HWND hLst1 = GetDlgItem(hwnd, lst1);
 	SetPropW(hLst1, MAIHELPER_PROP_THIS, (HANDLE)this);
 	g_fnOldLst1WndProc = (WNDPROC)SetWindowLongPtrW(hLst1, GWLP_WNDPROC, (LONG_PTR)Lst1Proc);
+
+	// 標準の枠線を外し、Lst1Procの非クライアント処理(白3px枠)に置き換える。
+	::SetWindowLongPtrW(hLst1, GWL_STYLE, ::GetWindowLongPtrW(hLst1, GWL_STYLE) & ~(LONG_PTR)WS_BORDER);
+	::SetWindowLongPtrW(hLst1, GWL_EXSTYLE, ::GetWindowLongPtrW(hLst1, GWL_EXSTYLE) & ~(LONG_PTR)(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_WINDOWEDGE));
+	::SetWindowPos(hLst1, nullptr, 0, 0, 0, 0,
+		SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
 	// Subclassing edt1 (for ↑↓による送信履歴の呼び出し / ドッキング時 Tab)
 	HWND hEdt1 = GetDlgItem(hwnd, edt1);
@@ -2943,6 +3005,16 @@ INT_PTR CALLBACK MAIHelper::DialogProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
 	case WM_APP_AI_LINE:
 		self->OnLineMessage(lParam, wParam);
 		return TRUE;
+
+	case WM_CTLCOLORSTATIC: // lst1（読み取り専用）は黒背景・白文字
+	case WM_CTLCOLOREDIT:
+		if ((HWND)lParam == ::GetDlgItem(hwnd, lst1)) {
+			HDC hdc = (HDC)wParam;
+			::SetTextColor(hdc, RGB(255, 255, 255));
+			::SetBkColor(hdc, RGB(0, 0, 0));
+			return (INT_PTR)::GetStockObject(BLACK_BRUSH);
+		}
+		break;
 
 	case WM_DRAWITEM:
 		if (wParam == XG_AIHELPER_DOCK_FLOAT_ID || wParam == XG_AIHELPER_DOCK_CLOSE_ID) {
