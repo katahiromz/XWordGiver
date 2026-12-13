@@ -1021,7 +1021,7 @@ void MMainWnd::ResetSettings() {
 	m_ai_helper.m_nY = CW_USEDEFAULT;
 	m_ai_helper.m_nCX = CW_USEDEFAULT;
 	m_ai_helper.m_nCY = CW_USEDEFAULT;
-	m_ai_helper.m_bDocked = TRUE;
+	m_ai_helper.m_bDocked = FALSE;
 	m_ai_helper.m_bDockTop = FALSE;
 	m_ai_helper.m_nDockHeight = XG_AIHELPER_DOCK_DEFAULT_HEIGHT;
 	MInputPalette::s_nWindowX = CW_USEDEFAULT;
@@ -3937,6 +3937,7 @@ void MMainWnd::OnCut(HWND hwnd) {
 
 // ID_PANENEXT, ID_PANEPREV
 void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
+	const HWND hwndAI = m_ai_helper.GetWindow();
 	const HWND ahwnd[] = {
 		m_hwnd,
 		m_hCluesWnd,
@@ -3944,30 +3945,38 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		m_hInputPalette,
 		m_hMarksDlg,
 		m_hJumpDialog,
-		m_ai_helper.GetWindow(),
+		hwndAI,
 	};
 	const INT count = (INT)_countof(ahwnd);
 	const BOOL bCluesDocked = (m_hCluesWnd && m_hCluesWnd.m_bDocked);
+	const BOOL bAIDocked = (hwndAI && m_ai_helper.m_bDocked);
+	const HWND hwndFocus = ::GetFocus();
 
 	// 現在のフォアグラウンドウィンドウの位置を探す
 	const HWND hwndFore = ::GetForegroundWindow();
 	INT i = -1;
 	for (INT j = 0; j < count; ++j) {
-		if (ahwnd[j] == hwndFore) {
+		if (ahwnd[j] && ahwnd[j] == hwndFore) {
 			i = j;
 			break;
 		}
 	}
 
-	// ドッキング中のヒントウィンドウは、メインウィンドウの子なので
-	// フォアグラウンドでは区別できない。フォーカスの位置で判断する。
-	if (i == 0 && bCluesDocked && ::IsChild(m_hCluesWnd, ::GetFocus()))
+	// ドッキング中の子ペインはフォアグラウンドではメインと区別できない。
+	// フォーカスの所属で判断する。
+	if ((i == 0 || i < 0) && bCluesDocked && hwndFocus && ::IsChild(m_hCluesWnd, hwndFocus))
 		i = 1;
+	if ((i == 0 || i < 0) && bAIDocked && hwndFocus && ::IsChild(hwndAI, hwndFocus))
+		i = 6; // ahwnd 上の AI ヘルパー位置
+	if (i < 0 && hwndAI && hwndFore == hwndAI)
+		i = 6;
 
 	// リストにないウィンドウがアクティブなら、メインウィンドウに戻す
 	if (i < 0) {
-		if (::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd))
+		if (::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd)) {
 			::SetForegroundWindow(m_hwnd);
+			::SetFocus(m_hwnd);
+		}
 		return;
 	}
 
@@ -3976,19 +3985,29 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 	for (INT k = 1; k < count; ++k) {
 		const INT m = (i + k * step) % count;
 		HWND hTarget = ahwnd[m];
+		if (!hTarget || !::IsWindow(hTarget) || !::IsWindowVisible(hTarget))
+			continue;
 
-		// ドッキング中のヒントウィンドウ: 最初の入力欄にフォーカスする。
+		// ドッキング中のヒントウィンドウ: 端の入力欄にフォーカスする。
 		if (hTarget == m_hCluesWnd && bCluesDocked) {
-			if (!::IsWindowVisible(hTarget))
-				continue;
 			if (hwndFore != m_hwnd)
 				::SetForegroundWindow(m_hwnd);
-			if (m_hCluesWnd.FocusFirstClue())
+			// 順方向は先頭、逆方向は末尾。
+			if (bPrev ? m_hCluesWnd.FocusLastClue() : m_hCluesWnd.FocusFirstClue())
 				break;
 			continue;
 		}
 
-		// メインウィンドウ: ヒントウィンドウ内のフォーカスを戻すため、SetFocusも行う。
+		// ドッキング中の AI ヘルパー: 入力欄など端のコントロールへ。
+		if (hTarget == hwndAI && bAIDocked) {
+			if (hwndFore != m_hwnd)
+				::SetForegroundWindow(m_hwnd);
+			if (m_ai_helper.FocusEdge(bPrev))
+				break;
+			continue;
+		}
+
+		// メインウィンドウ: 子ペインから戻すため SetFocus も行う。
 		if (hTarget == m_hwnd) {
 			if (::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd)) {
 				if (hwndFore != m_hwnd)
@@ -3999,10 +4018,65 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 			continue;
 		}
 
-		if (hTarget && ::IsWindowVisible(hTarget) && ::IsWindowEnabled(hTarget)) {
+		if (::IsWindowEnabled(hTarget)) {
 			::SetForegroundWindow(hTarget);
 			break;
 		}
+	}
+}
+
+// Tab / Shift+Tab 用。ドッキング中のヒント・AIヘルパーとキャンバスだけを巡回する。
+// フローティングのウィンドウには移動しない。
+void MMainWnd::CycleDockedFocus(BOOL bPrev) {
+	struct Pane {
+		enum Kind { Main, Clues, AI } kind;
+	};
+	std::vector<Pane> panes;
+	panes.push_back({ Pane::Main });
+	if (m_hCluesWnd && ::IsWindow(m_hCluesWnd) && ::IsWindowVisible(m_hCluesWnd) && m_hCluesWnd.m_bDocked)
+		panes.push_back({ Pane::Clues });
+	const HWND hwndAI = m_ai_helper.GetWindow();
+	if (hwndAI && ::IsWindow(hwndAI) && ::IsWindowVisible(hwndAI) && m_ai_helper.m_bDocked)
+		panes.push_back({ Pane::AI });
+
+	if (panes.size() <= 1)
+		return; // ドック中の他ペインが無ければ何もしない
+
+	const HWND hwndFocus = ::GetFocus();
+	INT i = 0; // デフォルトはメイン
+	if (m_hCluesWnd && hwndFocus &&
+		(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)) &&
+		m_hCluesWnd.m_bDocked)
+	{
+		for (size_t j = 0; j < panes.size(); ++j)
+			if (panes[j].kind == Pane::Clues) { i = (INT)j; break; }
+	} else if (hwndAI && hwndFocus &&
+		(hwndFocus == hwndAI || ::IsChild(hwndAI, hwndFocus)) &&
+		m_ai_helper.m_bDocked)
+	{
+		for (size_t j = 0; j < panes.size(); ++j)
+			if (panes[j].kind == Pane::AI) { i = (INT)j; break; }
+	}
+
+	const INT n = (INT)panes.size();
+	const INT step = bPrev ? (n - 1) : 1;
+	const INT next = (i + step) % n;
+	const Pane& p = panes[next];
+
+	::SetForegroundWindow(m_hwnd);
+	switch (p.kind) {
+	case Pane::Main:
+		::SetFocus(m_hwnd);
+		break;
+	case Pane::Clues:
+		if (bPrev)
+			m_hCluesWnd.FocusLastClue();
+		else
+			m_hCluesWnd.FocusFirstClue();
+		break;
+	case Pane::AI:
+		m_ai_helper.FocusEdge(bPrev);
+		break;
 	}
 }
 
@@ -4932,6 +5006,9 @@ MMainWnd::WindowProcDx(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 		return OnHighlight1(hwnd, wParam, lParam);
 	case XGWM_HIGHLIGHT2: // ハイライト2。
 		return OnHighlight2(hwnd, wParam, lParam);
+	case XGWM_CYCLE_DOCKED_FOCUS:
+		CycleDockedFocus(wParam != 0);
+		return 0;
 	case XGWM_UNDO_UPDATING: // 「元に戻す」情報の更新開始。
 		return OnUndoUpdate(hwnd, uMsg, wParam, lParam);
 	case XGWM_UNDO_UPDATED: // 「元に戻す」情報の更新完了。
@@ -5021,6 +5098,25 @@ INT MMainWnd::Run() {
 		{
 			OnPaneNext(m_hwnd, ::GetKeyState(VK_SHIFT) < 0);
 			continue;
+		}
+		// キャンバス／メイン上の Tab / Shift+Tab は、ドッキング中のペインだけ巡回する。
+		// フローティングのヒント／AIヘルパーには移動しない。
+		if (msg.message == WM_KEYDOWN && msg.wParam == VK_TAB &&
+			::GetKeyState(VK_CONTROL) >= 0 && ::GetKeyState(VK_MENU) >= 0)
+		{
+			const HWND hwndFocus = ::GetFocus();
+			const HWND hwndAI = m_ai_helper.GetWindow();
+			const BOOL inClues = (m_hCluesWnd && hwndFocus &&
+				(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)));
+			const BOOL inAI = (hwndAI && hwndFocus &&
+				(hwndFocus == hwndAI || ::IsChild(hwndAI, hwndFocus)));
+			// メイン／キャンバスにいるときだけ。ドック中の他ペインが無ければ無視。
+			if (!inClues && !inAI && hwndFocus &&
+				(hwndFocus == m_hwnd || ::IsChild(m_hwnd, hwndFocus)))
+			{
+				CycleDockedFocus(::GetKeyState(VK_SHIFT) < 0);
+				continue;
+			}
 		}
 		// 以下、順番が大事だよ。
 		if (m_hInputPalette && IsDialogMessageW(m_hInputPalette, &msg))

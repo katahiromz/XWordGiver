@@ -181,13 +181,16 @@ public:
 	HWND GetWindow() const { return m_hwnd; }
 	// メインウィンドウへの上下ドッキング。
 	BOOL SetDocked(BOOL bDocked);
-	BOOL m_bDocked = TRUE;
+	// Tab 巡回用: 先頭(bLast=FALSE)または末尾(bLast=TRUE)のコントロールへフォーカス。
+	BOOL FocusEdge(BOOL bLast);
+	BOOL m_bDocked = FALSE;
 	BOOL m_bDockTop = FALSE;          // TRUE=上、FALSE=下
 	INT  m_nDockHeight = 200;         // ドッキング時の高さ
 	HWND m_hwndDockSplitter = nullptr;
 	HWND m_hwndOwner = nullptr;
 #else
 	HWND GetWindow() const { return nullptr; }
+	BOOL FocusEdge(BOOL /*bLast*/) { return FALSE; }
 #endif
 
 private:
@@ -260,6 +263,9 @@ private:
 	BOOL DrawDockPreview(const RECT& rcPreview);
 	void UpdateDockPreview(const RECT& rcWindow);
 	void DestroyDockPreview();
+	void GetTabOrder(std::vector<HWND>& order) const;
+	void MoveTabFocus(HWND hwndCur, BOOL bBack);
+	static LRESULT CALLBACK OkButtonProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 #endif
 };
 

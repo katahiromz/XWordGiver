@@ -1772,6 +1772,21 @@ void MAIHelper::HistoryGoForward(HWND hwndEdit) {
 // edt1 用サブクラスウィンドウプロシージャ（↑↓キーで送信履歴を辿る）
 LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	MAIHelper* self = (MAIHelper*)GetPropW(hwnd, MAIHELPER_PROP_THIS);
+	if (self && self->m_bDocked) {
+		if (uMsg == WM_GETDLGCODE)
+			return CallWindowProcW(g_fnOldEdt1WndProc, hwnd, uMsg, wParam, lParam) | DLGC_WANTTAB;
+		if (uMsg == WM_CHAR && wParam == L'\t')
+			return 0;
+		if (uMsg == WM_KEYDOWN && wParam == VK_TAB) {
+			self->MoveTabFocus(hwnd, ::GetAsyncKeyState(VK_SHIFT) < 0);
+			return 0;
+		}
+		if (uMsg == WM_KEYDOWN && wParam == VK_F6) {
+			::SendMessageW(xg_hMainWnd, WM_COMMAND,
+				(::GetAsyncKeyState(VK_SHIFT) < 0) ? ID_PANEPREV : ID_PANENEXT, 0);
+			return 0;
+		}
+	}
 	if (self && uMsg == WM_MOUSEWHEEL && GetKeyState(VK_CONTROL) < 0) { // Ctrl+ホイールでズーム
 		short zDelta = GET_WHEEL_DELTA_WPARAM(wParam);
 		self->OnZoom((zDelta > 0) ? +1 : -1);
@@ -1971,10 +1986,14 @@ BOOL MAIHelper::OnInitDialog(HWND hwnd) {
 	SetPropW(hLst1, MAIHELPER_PROP_THIS, (HANDLE)this);
 	g_fnOldLst1WndProc = (WNDPROC)SetWindowLongPtrW(hLst1, GWLP_WNDPROC, (LONG_PTR)Lst1Proc);
 
-	// Subclassing edt1 (for ↑↓による送信履歴の呼び出し)
+	// Subclassing edt1 (for ↑↓による送信履歴の呼び出し / ドッキング時 Tab)
 	HWND hEdt1 = GetDlgItem(hwnd, edt1);
 	SetPropW(hEdt1, MAIHELPER_PROP_THIS, (HANDLE)this);
 	g_fnOldEdt1WndProc = (WNDPROC)SetWindowLongPtrW(hEdt1, GWLP_WNDPROC, (LONG_PTR)Edt1Proc);
+
+	// IDOK もドッキング時の Tab 巡回に参加させる。
+	if (HWND hOk = GetDlgItem(hwnd, IDOK))
+		::SetWindowSubclass(hOk, OkButtonProc, 3, DWORD_PTR(this));
 
 	// デフォルトの文字数上限（約64KB）を撤廃し、ログが長く伸びても追記できるようにする
 	SendMessageW(hLst1, EM_SETLIMITTEXT, 0, 0);
@@ -2205,6 +2224,24 @@ LRESULT CALLBACK MAIHelper::DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 {
 	auto self = reinterpret_cast<MAIHelper*>(refData);
 	switch (uMsg) {
+	case WM_GETDLGCODE:
+		// IsDialogMessage が Tab を先に処理しないよう、こちらで受け取る。
+		return ::DefSubclassProc(hwnd, uMsg, wParam, lParam) | DLGC_WANTTAB;
+	case WM_CHAR:
+		if (wParam == L'\t')
+			return 0;
+		break;
+	case WM_KEYDOWN:
+		if (wParam == VK_TAB) {
+			self->MoveTabFocus(hwnd, ::GetAsyncKeyState(VK_SHIFT) < 0);
+			return 0;
+		}
+		if (wParam == VK_F6) {
+			::SendMessageW(xg_hMainWnd, WM_COMMAND,
+				(::GetAsyncKeyState(VK_SHIFT) < 0) ? ID_PANEPREV : ID_PANENEXT, 0);
+			return 0;
+		}
+		break;
 	case WM_MOUSEMOVE:
 		if (self->m_hwndDockHot != hwnd) {
 			self->m_hwndDockHot = hwnd;
@@ -2238,6 +2275,101 @@ LRESULT CALLBACK MAIHelper::DockButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 		break;
 	}
 	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+LRESULT CALLBACK MAIHelper::OkButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
+	LPARAM lParam, UINT_PTR id, DWORD_PTR refData)
+{
+	auto self = reinterpret_cast<MAIHelper*>(refData);
+	switch (uMsg) {
+	case WM_GETDLGCODE:
+		if (self && self->m_bDocked)
+			return ::DefSubclassProc(hwnd, uMsg, wParam, lParam) | DLGC_WANTTAB;
+		break;
+	case WM_CHAR:
+		if (self && self->m_bDocked && wParam == L'\t')
+			return 0;
+		break;
+	case WM_KEYDOWN:
+		if (self && self->m_bDocked && wParam == VK_TAB) {
+			self->MoveTabFocus(hwnd, ::GetAsyncKeyState(VK_SHIFT) < 0);
+			return 0;
+		}
+		if (self && wParam == VK_F6) {
+			::SendMessageW(xg_hMainWnd, WM_COMMAND,
+				(::GetAsyncKeyState(VK_SHIFT) < 0) ? ID_PANEPREV : ID_PANENEXT, 0);
+			return 0;
+		}
+		break;
+	case WM_NCDESTROY:
+		::RemoveWindowSubclass(hwnd, OkButtonProc, id);
+		break;
+	}
+	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
+}
+
+void MAIHelper::GetTabOrder(std::vector<HWND>& order) const {
+	order.clear();
+	auto add = [&order](HWND hwndCtrl) {
+		if (hwndCtrl && ::IsWindow(hwndCtrl) && ::IsWindowVisible(hwndCtrl) &&
+			::IsWindowEnabled(hwndCtrl))
+			order.push_back(hwndCtrl);
+	};
+	if (m_bDocked) {
+		add(m_hwndDockFloatButton);
+		add(m_hwndDockCloseButton);
+	}
+	if (m_hwnd) {
+		add(::GetDlgItem(m_hwnd, edt1));
+		add(::GetDlgItem(m_hwnd, IDOK));
+	}
+}
+
+void MAIHelper::MoveTabFocus(HWND hwndCur, BOOL bBack) {
+	std::vector<HWND> order;
+	GetTabOrder(order);
+	if (order.empty())
+		return;
+
+	const size_t n = order.size();
+	size_t index;
+	auto it = std::find(order.begin(), order.end(), hwndCur);
+	if (it == order.end()) {
+		index = bBack ? (n - 1) : 0;
+	} else {
+		const size_t cur = size_t(it - order.begin());
+		// ドッキング中は端から次／前のドッキングペインへ。
+		// フローティングの他ウィンドウには移動しない。
+		if (m_bDocked &&
+			((!bBack && cur == n - 1) || (bBack && cur == 0)))
+		{
+			::SendMessageW(xg_hMainWnd, XGWM_CYCLE_DOCKED_FOCUS, bBack ? 1 : 0, 0);
+			return;
+		}
+		index = bBack ? ((cur + n - 1) % n) : ((cur + 1) % n);
+	}
+	HWND hwndNext = order[index];
+	if (hwndNext == hwndCur)
+		return;
+	if (hwndNext == ::GetDlgItem(m_hwnd, edt1))
+		::SendMessageW(hwndNext, EM_SETSEL, 0, -1);
+	::SetFocus(hwndNext);
+}
+
+BOOL MAIHelper::FocusEdge(BOOL bLast) {
+	if (!m_hwnd || !::IsWindow(m_hwnd))
+		return FALSE;
+	std::vector<HWND> order;
+	GetTabOrder(order);
+	if (order.empty())
+		return FALSE;
+	HWND hwndTarget = bLast ? order.back() : order.front();
+	if (!::IsWindowVisible(m_hwnd))
+		::ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
+	if (hwndTarget == ::GetDlgItem(m_hwnd, edt1))
+		::SendMessageW(hwndTarget, EM_SETSEL, 0, -1);
+	::SetFocus(hwndTarget);
+	return ::GetFocus() == hwndTarget;
 }
 
 void MAIHelper::DrawDockButton(const DRAWITEMSTRUCT* pdis) {

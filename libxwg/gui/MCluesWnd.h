@@ -9,6 +9,7 @@
 
 #define XGWM_HIGHLIGHT1 (WM_APP + 200)
 #define XGWM_FOCUS_FIRST_CLUE (WM_APP + 201) // 最初(wParam!=0なら最後)のヒント入力欄にフォーカスする。lParam!=0ならヘッダーのボタンも含めたTab順の端。
+#define XGWM_CYCLE_DOCKED_FOCUS (WM_APP + 202) // ドッキング中のペインを巡回。wParam!=0 なら逆方向(Shift+Tab)。
 
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
 constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;

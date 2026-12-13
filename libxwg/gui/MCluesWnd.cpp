@@ -174,13 +174,14 @@ void MCluesWnd::MoveTabFocus(HWND hwndCur, BOOL bBack) {
 		index = bBack ? (n - 1) : 0;
 	} else {
 		const size_t cur = size_t(it - order.begin());
-		// ドッキング中は、端から出るときにメインウィンドウへフォーカスを戻す。
+		// ドッキング中は、端から出るときに次／前のドッキングペインへ（Tab / Shift+Tab）。
+		// フローティングの他ウィンドウには移動しない。
 		if (m_bDocked && m_hwndOwner && ::IsWindow(m_hwndOwner) &&
 			((!bBack && cur == n - 1) || (bBack && cur == 0)))
 		{
 			if (XgIsEditCtrl(hwndCur))
 				::SendMessageW(hwndCur, EM_SETSEL, 0, 0);
-			::SetFocus(m_hwndOwner);
+			::SendMessageW(xg_hMainWnd, XGWM_CYCLE_DOCKED_FOCUS, bBack ? 1 : 0, 0);
 			return;
 		}
 		index = bBack ? ((cur + n - 1) % n) : ((cur + 1) % n);

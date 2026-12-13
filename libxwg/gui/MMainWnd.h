@@ -322,6 +322,8 @@ public:
 	void OnPrint(HWND hwnd, BOOL bAnswer = FALSE);
 	void OnCut(HWND hwnd);
 	void OnPaneNext(HWND hwnd, BOOL bPrev = FALSE);
+	// Tab用: ドッキング中のペインだけを巡回（キャンバス↔ヒント↔AIヘルパー）。
+	void CycleDockedFocus(BOOL bPrev = FALSE);
 	void OnUILangID(HWND hwnd);
 	void OnKillMarks(HWND hwnd);
 	void OnBack(HWND hwnd);
