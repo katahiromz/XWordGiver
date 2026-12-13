@@ -193,6 +193,8 @@ static void TestCluesDocking() {
 	HWND owner = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW,
 		100, 100, 800, 600, nullptr, nullptr, xg_hInstance, nullptr);
 	CHECK(owner != nullptr);
+	ShowWindow(owner, SW_SHOWNOACTIVATE);
+	CHECK(IsWindowVisible(owner));
 	HWND canvas = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
 		0, 0, 700, 500, owner, nullptr, xg_hInstance, nullptr);
 	CHECK(canvas != nullptr);
