@@ -10,6 +10,7 @@ Copyright (c) 2021-2022 スフィンクス (Sphinx)
 Copyright (c) 2021-2022 catworks99
 Copyright (c) 2022 yukokumar
 Copyright (c) 2022 Hiroshima.cw
+Copyright (c) 2026 omochineko2
 
 ----------------------------------------------------------------
 【日本語】 「クロスワード ギバー」使用許諾契約書
