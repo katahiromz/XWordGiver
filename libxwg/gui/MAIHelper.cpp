@@ -2512,9 +2512,8 @@ void MAIHelper::PaintDockHeader(HWND hwnd) {
 		::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
 		rcHeader.left = 8;
 		rcHeader.right -= 60;
-		const WCHAR* title = XgIsUserJapanese() ? L"AI ヘルパー" : L"AI Helper";
-		::DrawTextW(hdc, title, -1, &rcHeader,
-			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+		const WCHAR* title = XgIsUserJapanese() ? L"AI ヘルパー コンソール" : L"AI Helper Console";
+		::DrawTextW(hdc, title, -1, &rcHeader, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 	}
 	::EndPaint(hwnd, &ps);
 }
