@@ -34,6 +34,7 @@ struct MDict {
 	std::unordered_map<MStringW, MStringW> m_word2clue; // 単語からカギへ。
 	std::unordered_map<MStringW, std::unordered_set<MStringW>> m_word2tags; // 単語からタグ情報へ。
 	MStringListW m_word_list; // 単語リスト。
+	MStringListW m_available_tags; // 利用可能なタグ。
 	MStringW m_theme_tags; // テーマ タグ。
 	MStringW m_default_theme_tags; // デフォルトのテーマ タグ。
 	MStringW m_english_name; // 英語名。

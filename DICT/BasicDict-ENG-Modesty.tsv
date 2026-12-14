@@ -1,11 +1,12 @@
 ﻿# FILENAME: BasicDict-ENG-Modesty.tsv
-# NAME-ENG: Basic English Modesty Dictionary, 12th Edition
-# NAME-JPN: 基本辞書データ（英語、謹慎）第十二版
-# COPYRIGHT: (C) 2021-2022 katahiromz, スフィンクス, catworks99, yukokumar, Hiroshima.cw.
+# NAME-ENG: Basic English Modesty Dictionary, 13th Edition
+# NAME-JPN: 基本辞書データ（英語、謹慎）第十三版
+# COPYRIGHT: (C) 2021-2026 katahiromz, スフィンクス, catworks99, yukokumar, Hiroshima.cw.
 # LICENSE: MIT
 # NOTE: ABSOLUTELY NO WARRANTY.
+# AVAILABLE-TAGS: [Accident],[Calendar],[Family],[History],[Legend],[NewYear],[Sea],[Weather],[Aging],[ChildRearing],[Fashion],[Hobbies],[Literature],[Night],[Services],[WinterSeason],[Agriculture],[Colors],[Feelings],[HomeAppliances],[Logic],[Occupation],[Shopping],[Words],[Alcohol],[Communication],[Female],[HumanBody],[Lovely],[OfficeWork],[Sky],[Sports],[America],[Construction],[Festival],[HumanLife],[Machine],[Photography],[Society],[SpringSeason],[Animals],[Cooking],[Financial],[Illness],[Male],[Police],[TheEast],[SummerSeason],[Architecture],[Daytime],[Fishes],[Incident],[Management],[Politics],[TheWest],[Sweets],[Arithmetic],[Disaster],[Foods],[Industry],[Math],[PostalService],[Time],[Tax],[Art],[Earth],[Fruits],[IT],[Medical],[Publishing],[Tools],[Technology],[AutumnSeason],[Economy],[Gambling],[Injury],[Medicine],[RealEstate],[Traffic],[Beauty],[Electricity],[Gardening],[Insects],[Military],[Relationship],[Travel],[Beverage],[EndOfYear],[Geography],[International],[Morning],[Religion],[Universe],[Biology],[Engineering],[Government],[Jewelry],[Movie],[Resources],[Vegetable],[Birds],[English],[Happy],[Jobs],[Music],[SchoolLife],[Vehicle],[Business],[Factory],[Healthy],[Law],[Nature],[Science],[Violence]
 # DEFAULT: 
-# DATE: 2022-08-18
+# DATE: 2026-12-15
 ABBREVIATION	A short form of a word or phrase	[Communication]	[English]	[Industry]	[Publishing]	[Science]	[Words]
 ABDOMEN	The part below your chest	[Biology]	[Healthy]	[Medical]
 ABILITY	Skill to do something	[Business]	[Healthy]	[Jobs]	[Logic]	[Sports]	[Management]

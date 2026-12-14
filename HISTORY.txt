@@ -519,6 +519,8 @@
     - Improved docking layout.
     - AI Helper's appearance has been given a game-inspired makeover.
     - Resolved the focus issues.
+- 20XX-YY-ZZ ver.5.5.1
+    - Added "AVAILABLE-TAGS:" information to some dictionaries.
 
 
 # 開発履歴 (Japanese)
@@ -1385,3 +1387,5 @@
     - ドッキング配置を改良。
     - AIヘルパーの見た目をゲーム風にアレンジ。
     - フォーカス問題を解決。
+- 20XX-YY-ZZ ver.5.5.1
+    - いくつかの辞書に「AVAILABLE-TAGS:」情報を追加。

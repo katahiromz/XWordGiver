@@ -48,6 +48,7 @@ void __fastcall MDict::clear() noexcept {
 	m_word_list_by_len.clear();
 	m_theme_tags.clear();
 	m_default_theme_tags.clear();
+	m_available_tags.clear();
 	m_english_name.clear();
 	m_japanese_name.clear();
 	m_friendly_name.clear();
@@ -232,8 +233,9 @@ void __fastcall MDict::update_theme_words() {
 // コメントを解析する。
 void __fastcall MDict::parse_comments() {
 	for (auto& line : m_comments) {
-		if (m_english_name.size() && m_japanese_name.size() && m_default_theme_tags.size())
+		if (m_english_name.size() && m_japanese_name.size() && m_default_theme_tags.size() && m_available_tags.size())
 			break;
+		// 英語名。
 		if (m_english_name.empty()) {
 			auto ich0 = line.find(L"NAME-ENG:");
 			if (ich0 != line.npos) {
@@ -242,6 +244,7 @@ void __fastcall MDict::parse_comments() {
 				continue;
 			}
 		}
+		// 日本語名。
 		if (m_japanese_name.empty()) {
 			auto ich1 = line.find(L"NAME-JPN:");
 			if (ich1 != line.npos) {
@@ -250,11 +253,25 @@ void __fastcall MDict::parse_comments() {
 				continue;
 			}
 		}
+		// デフォルトのテーマタグ。
 		if (m_default_theme_tags.empty()) {
 			auto ich2 = line.find(L"DEFAULT:");
 			if (ich2 != line.npos) {
 				m_default_theme_tags = line.substr(ich2 + wcslen(L"DEFAULT:"));
 				XgStrTrim(m_default_theme_tags);
+				continue;
+			}
+		}
+		// 利用鳴能なタグ。
+		if (m_available_tags.empty()) {
+			auto ich3 = line.find(L"AVAILABLE-TAGS:");
+			if (ich3 != line.npos) {
+				auto str = line.substr(ich3 + wcslen(L"AVAILABLE-TAGS:"));
+				XgStrTrim(str);
+				XgStrSplit(m_available_tags, str, L",");
+				for (auto& tag : m_available_tags) {
+					XgStrTrim(tag);
+				}
 				continue;
 			}
 		}

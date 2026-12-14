@@ -1281,6 +1281,17 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		}
 	}
 
+	if (m_hMainWnd.m_bAIWatchesTags) {
+		// 利用可能なタグ。
+		if (m_hMainWnd.m_dict.m_available_tags.empty()) {
+			ret += L"利用可能なタグはありません。";
+		} else {
+			ret += L"利用可能なタグは ";
+			ret += XgStrJoin(m_hMainWnd.m_dict.m_available_tags, L",");
+			ret += L" です。";
+		}
+	}
+
 	return ret;
 }
 
@@ -1357,6 +1368,17 @@ MStringW MAIHelper::GetAIStatus_en() {
 		} else {
 			ret += L"Double-frame word candidates: ";
 			ret += XgStrJoin(candidates, MStringW(L", "));
+			ret += L". ";
+		}
+	}
+
+	if (m_hMainWnd.m_bAIWatchesTags) {
+		// 利用可能なタグ。
+		if (m_hMainWnd.m_dict.m_available_tags.empty()) {
+			ret += L"No tags are available. ";
+		} else {
+			ret += L"The available tags are: ";
+			ret += XgStrJoin(m_hMainWnd.m_dict.m_available_tags, L",");
 			ret += L". ";
 		}
 	}
