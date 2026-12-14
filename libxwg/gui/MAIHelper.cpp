@@ -1103,7 +1103,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
 				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
-				L"[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定します(XXXとYYYはカンマ区切りの利用可能なタグ)。"
+				L"テーマタグという機能では、使用する辞書のタグ情報を使って優先タグ(複数可)と除外タグ(複数可)を指定できます。"
+				L"テーマタグについて、[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定できます(XXXとYYYはカンマ区切りの利用可能なタグ)。"
 				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
@@ -1167,7 +1168,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
 				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
-				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags). "
+				L"The \"theme tags\" feature allows you to specify one or more priority tags and one or more exclusion tags, using the tag information from the dictionary being used."
+				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags) for theme tags. "
 				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
@@ -1288,9 +1290,9 @@ MStringW MAIHelper::GetAIStatus_ja() {
 	if (m_hMainWnd.m_bAIWatchesTags) {
 		// 利用可能なタグ。
 		if (m_hMainWnd.m_dict.m_available_tags.empty()) {
-			ret += L"利用可能なタグはありません。";
+			ret += L"現在の辞書には利用可能なタグはありません。";
 		} else {
-			ret += L"利用可能なタグは ";
+			ret += L"現在の辞書で利用可能なタグは ";
 			ret += XgStrJoin(m_hMainWnd.m_dict.m_available_tags, L",");
 			ret += L" です。";
 		}
@@ -1379,11 +1381,11 @@ MStringW MAIHelper::GetAIStatus_en() {
 	if (m_hMainWnd.m_bAIWatchesTags) {
 		// 利用可能なタグ。
 		if (m_hMainWnd.m_dict.m_available_tags.empty()) {
-			ret += L"No tags are available. ";
+			ret += L"No tags are available in current dictionary. ";
 		} else {
 			ret += L"The available tags are: ";
 			ret += XgStrJoin(m_hMainWnd.m_dict.m_available_tags, L",");
-			ret += L". ";
+			ret += L"  in current dictionary. ";
 		}
 	}
 

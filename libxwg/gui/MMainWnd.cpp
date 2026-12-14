@@ -2905,26 +2905,44 @@ static BOOL XgParseAIBoardDimension(const MStringW& text, INT& value) {
 	return TRUE;
 }
 
+// タグ文字列を正規化する。
+static MStringW XgNormalizeTag(const MString& str) {
+	if (str.empty())
+		return str;
+	if (str.front() == L'[' && str.back() == L']')
+		return str;
+	MStringW ret;
+	ret = L'[' + str + L']';
+	return ret;
+}
+
 // テーマタグをセットする。
 BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 	BOOL bFlag = FALSE;
 	MStringW str;
+	BOOL first = TRUE;
 	for (auto& tag : tags) {
+		if (first) {
+			first = FALSE;
+		} else {
+			str += L",";
+		}
 		if (bFlag) {
 			str += L"-";
-			str += tag;
+			str += XgNormalizeTag(tag);
 		} else {
 			if (tag == L"|") {
 				bFlag = TRUE;
 				continue;
 			}
 			str += L"+";
-			str += tag;
+			str += XgNormalizeTag(tag);
 		}
 	}
 	if (!bFlag)
 		return FALSE;
 	m_dict.set_theme_tags(str);
+	UpdateStatusBar();
 	return TRUE;
 }
 
