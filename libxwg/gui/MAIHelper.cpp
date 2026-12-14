@@ -2462,16 +2462,13 @@ LRESULT CALLBACK MAIHelper::OkButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 }
 
 void MAIHelper::GetTabOrder(std::vector<HWND>& order) const {
+	// 内容コントロールのみ（ヘッダーのフロート／閉じるはマウス・メニュー操作用）。
 	order.clear();
 	auto add = [&order](HWND hwndCtrl) {
 		if (hwndCtrl && ::IsWindow(hwndCtrl) && ::IsWindowVisible(hwndCtrl) &&
 			::IsWindowEnabled(hwndCtrl))
 			order.push_back(hwndCtrl);
 	};
-	if (m_bDocked) {
-		add(m_hwndDockFloatButton);
-		add(m_hwndDockCloseButton);
-	}
 	if (m_hwnd) {
 		add(::GetDlgItem(m_hwnd, edt1));
 		add(::GetDlgItem(m_hwnd, IDOK));
@@ -2510,19 +2507,34 @@ void MAIHelper::MoveTabFocus(HWND hwndCur, BOOL bBack) {
 }
 
 BOOL MAIHelper::FocusEdge(BOOL bLast) {
+	// 順方向は入力欄、逆方向は送信。失敗時は候補を順に試しフォーカス消失を防ぐ。
 	if (!m_hwnd || !::IsWindow(m_hwnd))
 		return FALSE;
 	std::vector<HWND> order;
 	GetTabOrder(order);
 	if (order.empty())
 		return FALSE;
-	HWND hwndTarget = bLast ? order.back() : order.front();
 	if (!::IsWindowVisible(m_hwnd))
 		::ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
-	if (hwndTarget == ::GetDlgItem(m_hwnd, edt1))
-		::SendMessageW(hwndTarget, EM_SETSEL, 0, -1);
-	::SetFocus(hwndTarget);
-	return ::GetFocus() == hwndTarget;
+	if (!m_bDocked)
+		::SetForegroundWindow(m_hwnd);
+
+	const size_t n = order.size();
+	for (size_t k = 0; k < n; ++k) {
+		const size_t idx = bLast ? (n - 1 - k) : k;
+		HWND hwndTarget = order[idx];
+		if (!hwndTarget || !::IsWindow(hwndTarget))
+			continue;
+		if (hwndTarget == ::GetDlgItem(m_hwnd, edt1))
+			::SendMessageW(hwndTarget, EM_SETSEL, 0, -1);
+		::SetFocus(hwndTarget);
+		if (::GetFocus() == hwndTarget)
+			return TRUE;
+	}
+	if (!m_bDocked)
+		::SetForegroundWindow(m_hwnd);
+	::SetFocus(m_hwnd);
+	return ::GetFocus() == m_hwnd;
 }
 
 void MAIHelper::DrawDockButton(const DRAWITEMSTRUCT* pdis) {
@@ -2875,6 +2887,11 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 	if (!m_hwnd || !!m_bDocked == !!bDocked)
 		return TRUE;
 
+	// 切替でフォーカスを持つボタンが破棄されることがあるので、覚えておく。
+	const HWND hwndFocusOld = ::GetFocus();
+	const BOOL bHadFocus = (hwndFocusOld &&
+		(hwndFocusOld == m_hwnd || ::IsChild(m_hwnd, hwndFocusOld)));
+
 	DestroyDockPreview();
 	RECT rc;
 	::GetWindowRect(m_hwnd, &rc);
@@ -2935,6 +2952,20 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 	}
 	ApplyLayout(m_hwnd);
 	::InvalidateRect(m_hwnd, nullptr, TRUE);
+
+	// フォーカスが失われていれば戻す。元のコントロールが無ければ入力欄へ。
+	if (bHadFocus && m_hwnd && ::IsWindow(m_hwnd)) {
+		const HWND hwndNow = ::GetFocus();
+		if (!hwndNow || (hwndNow != m_hwnd && !::IsChild(m_hwnd, hwndNow))) {
+			if (hwndFocusOld && ::IsWindow(hwndFocusOld) &&
+				(hwndFocusOld == m_hwnd || ::IsChild(m_hwnd, hwndFocusOld)))
+			{
+				::SetFocus(hwndFocusOld);
+			} else {
+				FocusEdge(FALSE);
+			}
+		}
+	}
 	return TRUE;
 }
 
@@ -3182,16 +3213,22 @@ BOOL MAIHelper::OpenGUI(HWND hwndOwner) {
 }
 
 // AIヘルパーのウィンドウを閉じる。
-void MAIHelper::CloseGUI() {
+void MAIHelper::CloseGUI(BOOL bRestoreFocus) {
 	if (!m_hwnd)
 		return;
 	HWND hwnd = m_hwnd;
 	const BOOL wasDocked = m_bDocked;
 	HWND hwndOwner = m_hwndOwner;
+	const HWND hwndFocus = ::GetFocus();
+	const BOOL bHadFocus = (bRestoreFocus && hwndFocus &&
+		(hwndFocus == hwnd || ::IsChild(hwnd, hwndFocus)));
 	Stop();
 	DestroyWindow(hwnd); // WM_DESTROY → OnDestroy
 	if (wasDocked && hwndOwner && ::IsWindow(hwndOwner))
 		::PostMessageW(hwndOwner, WM_SIZE, 0, 0);
+	// ドッキング中の子が消えるとフォーカスがNULLになるので、オーナーへ戻す。
+	if (bHadFocus && hwndOwner && ::IsWindow(hwndOwner) && !::GetFocus())
+		::SetFocus(hwndOwner);
 }
 
 #endif // !MAIHELPER_NO_GUI

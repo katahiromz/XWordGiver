@@ -826,9 +826,16 @@ BOOL MMainWnd::CreateCluesWnd(HWND hwnd) {
 }
 
 // ヒントウィンドウを破棄する。
-void MMainWnd::DestroyCluesWnd() {
+// bRestoreFocus: ヒントウィンドウ内にフォーカスがあった場合、破棄後にメインへフォーカスを戻す。
+// (ドッキング中の子ウィンドウが消えるとフォーカスがNULLになり、Tabが効かなくなるため)
+void MMainWnd::DestroyCluesWnd(BOOL bRestoreFocus) {
 	if (m_hCluesWnd) {
+		const HWND hwndFocus = ::GetFocus();
+		const BOOL bHadFocus = (bRestoreFocus && hwndFocus &&
+			(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)));
 		::DestroyWindow(m_hCluesWnd);
+		if (bHadFocus && m_hwnd && ::IsWindow(m_hwnd) && !::GetFocus())
+			::SetFocus(m_hwnd);
 	}
 }
 
@@ -2008,9 +2015,9 @@ void MMainWnd::OnDestroy(HWND hwnd) {
 	DestroyStatusBar();
 	DestroyCanvasWnd();
 	DestroyToolBar();
-	DestroyCluesWnd();
+	DestroyCluesWnd(FALSE); // 終了中なのでフォーカスは戻さない。
 	DestroyMarksDlg();
-	m_ai_helper.CloseGUI();
+	m_ai_helper.CloseGUI(FALSE);
 
 	ClearUndoBuffer();
 
@@ -3964,6 +3971,7 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		hwndAI,
 	};
 	const INT count = (INT)_countof(ahwnd);
+	const INT iAI = count - 1; // hwndAI は ahwnd の末尾。要素を増減してもずれない。
 	const BOOL bCluesDocked = (m_hCluesWnd && m_hCluesWnd.m_bDocked);
 	const BOOL bAIDocked = (hwndAI && m_ai_helper.m_bDocked);
 	const HWND hwndFocus = ::GetFocus();
@@ -3980,12 +3988,14 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 
 	// ドッキング中の子ペインはフォアグラウンドではメインと区別できない。
 	// フォーカスの所属で判断する。
-	if ((i == 0 || i < 0) && bCluesDocked && hwndFocus && ::IsChild(m_hCluesWnd, hwndFocus))
+	if ((i == 0 || i < 0) && bCluesDocked && hwndFocus &&
+		(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)))
 		i = 1;
-	if ((i == 0 || i < 0) && bAIDocked && hwndFocus && ::IsChild(hwndAI, hwndFocus))
-		i = 6; // ahwnd 上の AI ヘルパー位置
+	if ((i == 0 || i < 0) && bAIDocked && hwndFocus &&
+		(hwndFocus == hwndAI || ::IsChild(hwndAI, hwndFocus)))
+		i = iAI;
 	if (i < 0 && hwndAI && hwndFore == hwndAI)
-		i = 6;
+		i = iAI;
 
 	// リストにないウィンドウがアクティブなら、メインウィンドウに戻す
 	if (i < 0) {
@@ -3996,7 +4006,6 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		return;
 	}
 
-	// 次: +1、前: -1 (count - 1 を足して剰余を取ることで負数を避ける)
 	const INT step = bPrev ? (count - 1) : 1;
 	for (INT k = 1; k < count; ++k) {
 		const INT m = (i + k * step) % count;
@@ -4004,26 +4013,24 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 		if (!hTarget || !::IsWindow(hTarget) || !::IsWindowVisible(hTarget))
 			continue;
 
-		// ドッキング中のヒントウィンドウ: 端の入力欄にフォーカスする。
-		if (hTarget == m_hCluesWnd && bCluesDocked) {
-			if (hwndFore != m_hwnd)
+		// ヒント: ドック／フロート共通で端の入力欄へ
+		if (hTarget == m_hCluesWnd) {
+			if (bCluesDocked && hwndFore != m_hwnd)
 				::SetForegroundWindow(m_hwnd);
-			// 順方向は先頭、逆方向は末尾。
 			if (bPrev ? m_hCluesWnd.FocusLastClue() : m_hCluesWnd.FocusFirstClue())
 				break;
 			continue;
 		}
 
-		// ドッキング中の AI ヘルパー: 入力欄など端のコントロールへ。
-		if (hTarget == hwndAI && bAIDocked) {
-			if (hwndFore != m_hwnd)
+		// AI: ドック／フロート共通
+		if (hTarget == hwndAI) {
+			if (bAIDocked && hwndFore != m_hwnd)
 				::SetForegroundWindow(m_hwnd);
 			if (m_ai_helper.FocusEdge(bPrev))
 				break;
 			continue;
 		}
 
-		// メインウィンドウ: 子ペインから戻すため SetFocus も行う。
 		if (hTarget == m_hwnd) {
 			if (::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd)) {
 				if (hwndFore != m_hwnd)
@@ -4036,39 +4043,54 @@ void MMainWnd::OnPaneNext(HWND hwnd, BOOL bPrev) {
 
 		if (::IsWindowEnabled(hTarget)) {
 			::SetForegroundWindow(hTarget);
+			::SetFocus(hTarget);
 			break;
 		}
 	}
+	if (!::GetFocus() && ::IsWindowVisible(m_hwnd) && ::IsWindowEnabled(m_hwnd))
+		::SetFocus(m_hwnd);
 }
 
-// Tab / Shift+Tab 用。ドッキング中のヒント・AIヘルパーとキャンバスだけを巡回する。
-// フローティングのウィンドウには移動しない。
+// Tab / Shift+Tab: ドッキング中のヒント・AIとキャンバスを空間順で巡回。
 void MMainWnd::CycleDockedFocus(BOOL bPrev) {
 	struct Pane {
 		enum Kind { Main, Clues, AI } kind;
 	};
 	std::vector<Pane> panes;
-	panes.push_back({ Pane::Main });
-	if (m_hCluesWnd && ::IsWindow(m_hCluesWnd) && ::IsWindowVisible(m_hCluesWnd) && m_hCluesWnd.m_bDocked)
-		panes.push_back({ Pane::Clues });
+
+	const BOOL cluesDocked = (m_hCluesWnd && ::IsWindow(m_hCluesWnd) &&
+		::IsWindowVisible(m_hCluesWnd) && m_hCluesWnd.m_bDocked);
 	const HWND hwndAI = m_ai_helper.GetWindow();
-	if (hwndAI && ::IsWindow(hwndAI) && ::IsWindowVisible(hwndAI) && m_ai_helper.m_bDocked)
+	const BOOL aiDocked = (hwndAI && ::IsWindow(hwndAI) &&
+		::IsWindowVisible(hwndAI) && m_ai_helper.m_bDocked);
+
+	// 空間順: 上AI → 左ヒント → メイン → 右ヒント → 下AI
+	if (aiDocked && m_ai_helper.m_bDockTop)
+		panes.push_back({ Pane::AI });
+	if (cluesDocked && m_hCluesWnd.m_bDockLeft)
+		panes.push_back({ Pane::Clues });
+	panes.push_back({ Pane::Main });
+	if (cluesDocked && !m_hCluesWnd.m_bDockLeft)
+		panes.push_back({ Pane::Clues });
+	if (aiDocked && !m_ai_helper.m_bDockTop)
 		panes.push_back({ Pane::AI });
 
 	if (panes.size() <= 1)
-		return; // ドック中の他ペインが無ければ何もしない
+		return;
 
 	const HWND hwndFocus = ::GetFocus();
-	INT i = 0; // デフォルトはメイン
-	if (m_hCluesWnd && hwndFocus &&
-		(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)) &&
-		m_hCluesWnd.m_bDocked)
+	INT i = 0;
+	for (size_t j = 0; j < panes.size(); ++j) {
+		if (panes[j].kind == Pane::Main)
+			i = (INT)j;
+	}
+	if (cluesDocked && hwndFocus &&
+		(hwndFocus == m_hCluesWnd || ::IsChild(m_hCluesWnd, hwndFocus)))
 	{
 		for (size_t j = 0; j < panes.size(); ++j)
 			if (panes[j].kind == Pane::Clues) { i = (INT)j; break; }
-	} else if (hwndAI && hwndFocus &&
-		(hwndFocus == hwndAI || ::IsChild(hwndAI, hwndFocus)) &&
-		m_ai_helper.m_bDocked)
+	} else if (aiDocked && hwndFocus &&
+		(hwndFocus == hwndAI || ::IsChild(hwndAI, hwndFocus)))
 	{
 		for (size_t j = 0; j < panes.size(); ++j)
 			if (panes[j].kind == Pane::AI) { i = (INT)j; break; }
@@ -4080,20 +4102,21 @@ void MMainWnd::CycleDockedFocus(BOOL bPrev) {
 	const Pane& p = panes[next];
 
 	::SetForegroundWindow(m_hwnd);
+	BOOL focused = FALSE;
 	switch (p.kind) {
 	case Pane::Main:
 		::SetFocus(m_hwnd);
+		focused = (::GetFocus() == m_hwnd);
 		break;
 	case Pane::Clues:
-		if (bPrev)
-			m_hCluesWnd.FocusLastClue();
-		else
-			m_hCluesWnd.FocusFirstClue();
+		focused = bPrev ? m_hCluesWnd.FocusLastClue() : m_hCluesWnd.FocusFirstClue();
 		break;
 	case Pane::AI:
-		m_ai_helper.FocusEdge(bPrev);
+		focused = m_ai_helper.FocusEdge(bPrev);
 		break;
 	}
+	if (!focused && !::GetFocus())
+		::SetFocus(m_hwnd);
 }
 
 // ID_UILANGID

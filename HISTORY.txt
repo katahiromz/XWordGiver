@@ -517,7 +517,8 @@
     - Enabled multi-line pasting for AI ​​Helper.
     - Improved the control layout for AI Helper.
     - Improved docking layout.
-    - AI H​helper's appearance has been given a game-inspired makeover.
+    - AI Helper's appearance has been given a game-inspired makeover.
+    - Resolved the focus issues.
 
 
 # 開発履歴 (Japanese)
@@ -1383,3 +1384,4 @@
     - AIヘルパーのコントロール配置を改良。
     - ドッキング配置を改良。
     - AIヘルパーの見た目をゲーム風にアレンジ。
+    - フォーカス問題を解決。

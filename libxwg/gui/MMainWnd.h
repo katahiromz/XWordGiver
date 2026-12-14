@@ -223,7 +223,7 @@ public:
 	MCluesWnd m_hCluesWnd;
 
 	BOOL CreateCluesWnd(HWND hwnd);
-	void DestroyCluesWnd();
+	void DestroyCluesWnd(BOOL bRestoreFocus = TRUE);
 	void ClearAllClues();
 	void ClearThisClue(INT nNumber, BOOL bVert);
 

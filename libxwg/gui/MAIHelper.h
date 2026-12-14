@@ -177,7 +177,8 @@ public:
 	BOOL GetUseGUI() const { return m_bUseGUI; }
 #ifndef MAIHELPER_NO_GUI
 	BOOL OpenGUI(HWND hwndOwner);   // 開く(既に開いていれば前面に出す)
-	void CloseGUI();
+	// bRestoreFocus: AIヘルパー内にフォーカスがあった場合、閉じた後にオーナーへフォーカスを戻す。
+	void CloseGUI(BOOL bRestoreFocus = TRUE);
 	HWND GetWindow() const { return m_hwnd; }
 	// メインウィンドウへの上下ドッキング。
 	BOOL SetDocked(BOOL bDocked);
@@ -282,4 +283,3 @@ constexpr INT XG_AIHELPER_DOCK_CLOSE_ID = 6102;
 constexpr UINT XG_AIHELPER_SC_DOCK_TOP = 0x0F30;
 constexpr UINT XG_AIHELPER_SC_DOCK_BOTTOM = 0x0F40;
 #endif
-

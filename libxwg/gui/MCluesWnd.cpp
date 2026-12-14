@@ -210,7 +210,14 @@ void MCluesWnd::MoveTabFocus(HWND hwndCur, BOOL bBack) {
 			m_svHintsScrollView.Scroll(SB_VERT, SB_BOTTOM, 0);
 		::SendMessageW(hwndNext, EM_SETSEL, 0, -1);
 	}
+	// フローティング時は先にアクティブ化しないと SetFocus が失敗することがある。
+	if (!m_bDocked && m_hwnd && ::GetForegroundWindow() != m_hwnd)
+		::SetForegroundWindow(m_hwnd);
 	::SetFocus(hwndNext);
+	if (::GetFocus() != hwndNext && m_hwnd) {
+		::SetForegroundWindow(m_hwnd);
+		::SetFocus(hwndNext);
+	}
 }
 
 // ドッキング時のヘッダーのボタン用サブクラス プロシージャ。
@@ -435,6 +442,11 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 	if (!m_hwnd || !!m_bDocked == !!bDocked)
 		return TRUE;
 
+	// 切替でフォーカスを持つボタンが破棄されることがあるので、覚えておく。
+	const HWND hwndFocusOld = ::GetFocus();
+	const BOOL bHadFocus = (hwndFocusOld &&
+		(hwndFocusOld == m_hwnd || ::IsChild(m_hwnd, hwndFocusOld)));
+
 	DestroyDockPreview();
 	RECT rc;
 	::GetWindowRect(m_hwnd, &rc);
@@ -506,6 +518,25 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		::GetClientRect(m_hwnd, &rcClient);
 		::SendMessageW(m_hwnd, WM_SIZE, SIZE_RESTORED,
 			MAKELPARAM(rcClient.right, rcClient.bottom));
+	}
+
+	// フォーカスが失われていれば戻す。元のコントロールが無ければ最初の入力欄へ。
+	// フローティングへ切り替えた直後は NOACTIVATE のため、先に前面化が必要。
+	if (bHadFocus && m_hwnd && ::IsWindow(m_hwnd)) {
+		const HWND hwndNow = ::GetFocus();
+		if (!hwndNow || (hwndNow != m_hwnd && !::IsChild(m_hwnd, hwndNow))) {
+			if (!m_bDocked)
+				::SetForegroundWindow(m_hwnd);
+			if (hwndFocusOld && ::IsWindow(hwndFocusOld) &&
+				(hwndFocusOld == m_hwnd || ::IsChild(m_hwnd, hwndFocusOld)))
+			{
+				::SetFocus(hwndFocusOld);
+				if (::GetFocus() != hwndFocusOld)
+					FocusClueEdge(FALSE);
+			} else {
+				FocusClueEdge(FALSE);
+			}
+		}
 	}
 	return TRUE;
 }
@@ -602,6 +633,7 @@ void MCluesWnd::SetHintsData() noexcept {
 // Tabキーで巡回するコントロールを、画面上の並び順で列挙する。
 // ヘッダーのボタン(ドッキング時のみ) → 入力欄(日本語UIならタテ→ヨコ、それ以外はヨコ→タテ)。
 void MCluesWnd::GetTabOrder(std::vector<HWND>& order) const {
+	// ヒント入力欄のみ（ヘッダーボタンはマウス・メニュー操作用）。
 	order.clear();
 	auto add = [&order](HWND hwndCtrl) {
 		if (hwndCtrl && ::IsWindow(hwndCtrl) && ::IsWindowVisible(hwndCtrl) &&
@@ -610,10 +642,6 @@ void MCluesWnd::GetTabOrder(std::vector<HWND>& order) const {
 			order.push_back(hwndCtrl);
 		}
 	};
-	if (m_bDocked) {
-		add(m_hwndDockFloatButton);
-		add(m_hwndDockCloseButton);
-	}
 	const auto& first = XgIsUserJapanese() ? m_ahwndVertEdits : m_ahwndHorzEdits;
 	const auto& second = XgIsUserJapanese() ? m_ahwndHorzEdits : m_ahwndVertEdits;
 	for (HWND hwndEdit : first)
@@ -651,7 +679,7 @@ BOOL MCluesWnd::FocusClueEdge(BOOL bLast, BOOL bIncludeButtons) noexcept {
 	// 配置がまだなら先に済ませる(EnsureCtrlVisibleが正しい位置を使えるように)。
 	::SendMessageW(m_hwnd, WM_SIZE, 0, 0);
 
-	// フローティング時は、先にウィンドウをアクティブにする。
+	// フローティング時は、先にウィンドウをアクティブにする（しないと SetFocus が失敗する）。
 	if (!m_bDocked)
 		::SetForegroundWindow(m_hwnd);
 
@@ -660,7 +688,28 @@ BOOL MCluesWnd::FocusClueEdge(BOOL bLast, BOOL bIncludeButtons) noexcept {
 	if (XgIsEditCtrl(hwndFirst))
 		::SendMessageW(hwndFirst, EM_SETSEL, 0, -1);
 	::SetFocus(hwndFirst);
-	return ::GetFocus() == hwndFirst;
+	if (::GetFocus() == hwndFirst)
+		return TRUE;
+	// 再試行（他プロセスが前面を奪った場合など）
+	if (!m_bDocked)
+		::SetForegroundWindow(m_hwnd);
+	::SetFocus(hwndFirst);
+	if (::GetFocus() == hwndFirst)
+		return TRUE;
+	// 失敗時は他の候補、最後にウィンドウ自体へ（フォーカス消失を避ける）
+	for (HWND hwndCtrl : order) {
+		if (hwndCtrl == hwndFirst)
+			continue;
+		if (!bIncludeButtons && !XgIsEditCtrl(hwndCtrl))
+			continue;
+		if (XgIsEditCtrl(hwndCtrl))
+			::SendMessageW(hwndCtrl, EM_SETSEL, 0, -1);
+		::SetFocus(hwndCtrl);
+		if (::GetFocus() == hwndCtrl)
+			return TRUE;
+	}
+	::SetFocus(m_hwnd);
+	return ::GetFocus() == m_hwnd;
 }
 
 // ヒントデータを更新する。
@@ -1047,6 +1096,11 @@ void MCluesWnd::DestroyDockPreview() {
 	auto pParent = data->m_pParent;
 
 	switch (uMsg) {
+	case WM_GETDLGCODE:
+		// メッセージループのIsDialogMessageがTabを先に処理してしまわないよう、
+		// Tabはこの入力欄自身が受け取る(WM_KEYDOWNでMoveTabFocusを呼ぶ)。
+		return ::CallWindowProc(data->m_fnOldWndProc, hwnd, uMsg, wParam, lParam) | DLGC_WANTTAB;
+
 	case WM_CHAR:
 		if (wParam == L'\t') { // Tabが押された？
 			return 0; // 無視する。
@@ -1301,7 +1355,9 @@ BOOL MCluesWnd::CreateScrollPane(HWND hwnd) {
 			return FALSE;
 	}
 
-	m_hwndScroll = ::CreateWindowExW(0, XG_CLUES_SCROLL_PANE_CLASS, nullptr,
+	// WS_EX_CONTROLPARENT: IsDialogMessage / Tab 巡回がスクロール内の EDIT まで到達するため必須。
+	// （フローティング時に Tab でフォーカスが移らない原因になる）
+	m_hwndScroll = ::CreateWindowExW(WS_EX_CONTROLPARENT, XG_CLUES_SCROLL_PANE_CLASS, nullptr,
 		WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_VSCROLL,
 		0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
 	return m_hwndScroll != nullptr;
@@ -1378,7 +1434,11 @@ void MCluesWnd::OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify) noex
 		return;
 	}
 	if (id == XG_CLUES_DOCK_CLOSE_ID) {
+		// ドッキング中だと、フォーカスを持つボタンごと消えてフォーカスがNULLになる。
+		const HWND hwndOwner = m_hwndOwner;
 		::DestroyWindow(hwnd);
+		if (hwndOwner && ::IsWindow(hwndOwner) && !::GetFocus())
+			::SetFocus(hwndOwner);
 		return;
 	}
 	if (id == ID_JUMPNUMBER) {
@@ -1427,7 +1487,8 @@ void MCluesWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) n
 
 	case VK_TAB:
 		// Shift+Tabなら最後の入力欄、Tabなら最初の入力欄へ。
-		FocusClueEdge(::GetAsyncKeyState(VK_SHIFT) < 0, m_bDocked);
+		// フローティング時も入力欄へ確実にフォーカスする。
+		FocusClueEdge(::GetAsyncKeyState(VK_SHIFT) < 0, FALSE);
 		break;
 
 	case VK_F6:
