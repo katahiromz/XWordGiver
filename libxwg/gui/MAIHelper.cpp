@@ -1103,6 +1103,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
 				L"WLは、漢字を含んではいけません。"
 				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
+				L"[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定します(XXXとYYYはカンマ区切りの利用可能なタグ)。"
+				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
@@ -1165,6 +1167,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
 				L"WL must not contains Kanji. "
 				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
+				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags). "
+				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "

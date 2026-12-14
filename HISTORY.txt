@@ -521,7 +521,7 @@
     - Resolved the focus issues.
 - 20XX-YY-ZZ ver.5.5.1
     - Added "AVAILABLE-TAGS:" information to some dictionaries.
-
+    - Theme tags can now be specified using the AI ​​helper.
 
 # 開発履歴 (Japanese)
 
@@ -1389,3 +1389,4 @@
     - フォーカス問題を解決。
 - 20XX-YY-ZZ ver.5.5.1
     - いくつかの辞書に「AVAILABLE-TAGS:」情報を追加。
+    - テーマタグをAIヘルパーで指定可能に。

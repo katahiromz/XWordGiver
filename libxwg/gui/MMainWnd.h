@@ -277,6 +277,7 @@ public:
 	BOOL SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text);
 	BOOL GenerateByAI(INT nNumber, const MStringW& text);
 	BOOL SetMarkWordByAI(const MStringW& word);
+	BOOL SetThemeTagsByAI(const MStringListW& tags);
 
 	//////////////////
 	// Message handlers

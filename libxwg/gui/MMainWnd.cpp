@@ -2905,6 +2905,29 @@ static BOOL XgParseAIBoardDimension(const MStringW& text, INT& value) {
 	return TRUE;
 }
 
+// テーマタグをセットする。
+BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
+	BOOL bFlag = FALSE;
+	MStringW str;
+	for (auto& tag : tags) {
+		if (bFlag) {
+			str += L"-";
+			str += tag;
+		} else {
+			if (tag == L"|") {
+				bFlag = TRUE;
+				continue;
+			}
+			str += L"+";
+			str += tag;
+		}
+	}
+	if (!bFlag)
+		return FALSE;
+	m_dict.set_theme_tags(str);
+	return TRUE;
+}
+
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringListW strs;
 	XgStrSplit(strs, text, L",");
@@ -2959,6 +2982,8 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 			return SetMarkWordByAI(strs[0]);
 		}
 		break;
+	case 6: // テーマタグを指定する。
+		return SetThemeTagsByAI(strs);
 	}
 
 	return FALSE;
