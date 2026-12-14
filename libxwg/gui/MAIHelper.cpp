@@ -1909,20 +1909,21 @@ static void PaintLst1Border(HWND hwnd) {
 	for (const RECT& rc : bands)
 		::FillRect(hdc, &rc, hbrWhite);
 
-	// 四隅の白い部分を黒で少し丸める（階段状に3画素ずつ削る）。
+	// 黒で囲む。
+	::SelectObject(hdc, GetStockBrush(NULL_BRUSH));
+	::SelectObject(hdc, GetStockPen(BLACK_PEN));
+	::Rectangle(hdc, 0, 0, cx, cy);
+	::Rectangle(hdc, 1, 1, cx - 1, cy - 1);
+
+	// 四隅の白い部分を黒で少し丸める。
 	const COLORREF black = RGB(0, 0, 0);
-	const POINT corner[] = { {0, 0}, {1, 0}, {0, 1}, {0, 2}, {1, 1}, {2, 0} };
+	const POINT corner[] = { {2, 2}, {3, 2}, {2, 3}, {2, 4}, {3, 3}, {4, 2} };
 	for (const POINT& pt : corner) {
 		::SetPixelV(hdc, pt.x,          pt.y,          black); // 左上
 		::SetPixelV(hdc, cx - 1 - pt.x, pt.y,          black); // 右上
 		::SetPixelV(hdc, pt.x,          cy - 1 - pt.y, black); // 左下
 		::SetPixelV(hdc, cx - 1 - pt.x, cy - 1 - pt.y, black); // 右下
 	}
-
-	// 黒で囲む。
-	::SelectObject(hdc, GetStockBrush(NULL_BRUSH));
-	::SelectObject(hdc, GetStockPen(BLACK_PEN));
-	::Rectangle(hdc, 0, 0, cx, cy);
 
 	::ReleaseDC(hwnd, hdc);
 }
@@ -2069,7 +2070,7 @@ void MAIHelper::ApplyLayout(HWND hwnd) {
 	struct ITEM { int id, x, y, cx, cy; };
 	const ITEM items[] = {
 		{ stc1, X(5),  yTop + Y(5),  cxFairy, cyFairy },
-		{ lst1, X(35), yTop + Y(7),  cxLst - X(35), cyLst },
+		{ lst1, X(35), yTop + Y(5),  cxLst - X(35), cyLst },
 		{ stc2, X(5),  yRow,         X(50), Y(10) },  // ラベルは入力行と同じ y
 		{ edt1, xEdt,  yRow,         cxEdt, Y(14) },
 		{ IDOK, xOK,   yRow,         X(60), Y(14) },
