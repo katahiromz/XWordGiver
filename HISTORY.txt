@@ -512,7 +512,7 @@
     - "AI Helper Console" can now also be docked at the top or bottom.
     - Added the ability to select a dictionary in "Marking" dialog.
     - Ensured that AI helper output is not truncated.
-- 20XX-YY-ZZ ver.5.5.0
+- 2026-12-14 ver.5.5.0
     - Made the "AI Helper" display command a toggle.
     - Enabled multi-line pasting for AI ​​Helper.
     - Improved the control layout for AI Helper.
@@ -1378,7 +1378,7 @@
     - 「AI ヘルパー コンソール」も上下にドッキング可能に。
     - 「二重マス単語の候補と配置」において辞書を選べるようにした。
     - AI ヘルパー出力が途切れないようにした。
-- 20XX-YY-ZZ ver.5.5.0
+- 2026-12-14 ver.5.5.0
     - 「AIヘルパー」表示コマンドを切り替え式に。
     - AIヘルパーを複数行貼り付け可能に。
     - AIヘルパーのコントロール配置を改良。
