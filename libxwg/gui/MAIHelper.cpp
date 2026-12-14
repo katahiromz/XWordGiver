@@ -1917,7 +1917,7 @@ static void PaintLst1Border(HWND hwnd) {
 
 	// 四隅の白い部分を黒で少し丸める。
 	const COLORREF black = RGB(0, 0, 0);
-	const POINT corner[] = { {2, 2}, {3, 2}, {2, 3}, {2, 4}, {3, 3}, {4, 2} };
+	const POINT corner[] = { {2, 2}, {3, 2}, {2, 3} };
 	for (const POINT& pt : corner) {
 		::SetPixelV(hdc, pt.x,          pt.y,          black); // 左上
 		::SetPixelV(hdc, cx - 1 - pt.x, pt.y,          black); // 右上
