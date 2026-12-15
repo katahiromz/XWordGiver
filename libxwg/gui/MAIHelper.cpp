@@ -1106,7 +1106,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"WLは、漢字を含んではいけません。"
 				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
 				L"テーマタグという機能では、使用する辞書のタグ情報を使って優先タグ(複数可)と除外タグ(複数可)を指定できます。"
-				L"テーマタグについて、[[G6:XXX|YYY]]で、優先タグXXXと除外タグYYYを指定できます(XXXとYYYはカンマ区切りの利用可能なタグ)。"
+				L"テーマタグについて、[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定できます(XXXとYYYはカンマ区切りの利用可能なタグ)。"
 				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
 				L"テーマ付き作成はアプリのパイプラインで進みます。ステータスにパイプライン状態が出ているときは、その状態に必要なコマンドだけを出し、重い生成系は1応答に1つまでにしてください。"
 				L"開始はユーザーの「〇〇らしい〜」依頼、または[[P:START:テーマ]]です。中止は「やめて」または[[P:CANCEL]]です。"
@@ -1179,7 +1179,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"WL must not contains Kanji. "
 				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
 				L"The \"theme tags\" feature allows you to specify one or more priority tags and one or more exclusion tags, using the tag information from the dictionary being used."
-				L"Use `[[G6:XXX|YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags) for theme tags. "
+				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags) for theme tags. "
 				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
 				L"Theme-based creation is driven by an app pipeline. When the status shows a pipeline state, output only the commands needed for that state, with at most one heavy generate command per reply. "
 				L"Start via the user's themed request or [[P:START:theme]]. Cancel with \"cancel\" or [[P:CANCEL]]. "
@@ -2373,7 +2373,22 @@ void MAIHelper::KickNextPipelineStep() {
 	const BOOL jp = XgIsUserJapanese();
 	MStringW prompt;
 	switch (m_pipeline.state) {
-	case ThemePipelineState::ThemeSet:
+	case ThemePipelineState::ThemeSet: {
+		// タグ情報のない辞書では G6 が意味を持たないのでスキップして盤面生成へ
+		const BOOL noTags =
+			m_hMainWnd.m_dict.m_tag_histgram.empty() &&
+			m_hMainWnd.m_dict.m_available_tags.empty();
+		if (noTags) {
+			if (jp)
+				AddLine(L"[システム] 辞書にタグがないため、タグ設定をスキップします。"
+				        L"テーマはカギ生成で反映します。");
+			else
+				AddLine(L"[System] Dictionary has no tags; skipping tag setup. "
+				        L"Theme will be reflected in clue generation.");
+			m_pipeline.state = ThemePipelineState::Generate;
+			KickNextPipelineStep();
+			return;
+		}
 		prompt = jp
 			? (L"テーマ「" + m_pipeline.theme +
 			   L"」に合う優先タグと除外タグを、利用可能タグから選んで "
@@ -2383,6 +2398,7 @@ void MAIHelper::KickNextPipelineStep() {
 			   L"\", choose priority and exclusion tags from available tags and output only "
 			   L"[[G6:priority,...|,exclusion,...]]. Put unrelated season/domain tags in exclusion.");
 		break;
+	}
 	case ThemePipelineState::Generate: {
 		// テーマ作成は常に新規生成（G1）。完成済み盤面への G2 補完は何もしないため使わない。
 		INT cols = m_pipeline.wantCols;
