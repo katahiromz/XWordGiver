@@ -40,6 +40,7 @@ static void TestLanguage(MMainWnd& mainWnd, LANGID language, BOOL japanese) {
 	mainWnd.m_bAIWatchesBoard = FALSE;
 	mainWnd.m_bAIWatchesClues = FALSE;
 	mainWnd.m_bAIWatchesMarking = TRUE;
+	mainWnd.m_bAIWatchesTags = FALSE;
 	display.m_vMarks.clear();
 	display.m_bSolved = FALSE;
 	auto status = helper.GetAIStatus();
