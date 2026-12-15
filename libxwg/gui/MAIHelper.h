@@ -51,6 +51,7 @@ enum class ThemePipelineState : INT {
 	ClueRegen,   // カギ再生成待ち
 	MarkSelect,  // 二重マス単語選択待ち
 	Verify,      // テーマ適合確認
+	NumCro,      // ナンクロ化（完成盤を数字クロスに）
 	Done,
 	Failed
 };
@@ -62,6 +63,7 @@ struct ThemePipeline {
 	INT      generateRetries = 0;
 	INT      maxGenerateRetries = 2;
 	BOOL     allowNoMark = TRUE;     // 二重マス候補が無くても完了を許す
+	BOOL     wantNumCro = FALSE;     // 完成後にナンクロ化する
 	BOOL     userCancelled = FALSE;
 	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
 };

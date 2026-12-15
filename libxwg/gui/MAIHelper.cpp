@@ -1523,11 +1523,11 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 			const BOOL ok = m_hMainWnd.GenerateByAI(nNumber, text);
 			if (ok)
 				bChanged = true;
-			if (nNumber == 5 || nNumber == 6)
+			// G5/G6/G7 は同期的に結果が分かる。G1〜G4 は完了コールバック側で通知。
+			if (nNumber == 5 || nNumber == 6 || nNumber == 7)
 				OnPipelineCommandResult(ok, nNumber);
 			else if (ok && (nNumber == 0))
 				OnPipelineCommandResult(TRUE, nNumber);
-			// nNumber 1,2,3,4 はアルゴリズム完了コールバック側で通知
 			continue;
 		}
 
@@ -1789,6 +1789,7 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN（カギ再生成）"; break;
 		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT（二重マス選択）"; break;
 		case ThemePipelineState::Verify:     s += L"VERIFY（適合確認）"; break;
+		case ThemePipelineState::NumCro:     s += L"NUMCRO（ナンクロ化）"; break;
 		case ThemePipelineState::Done:       s += L"DONE"; break;
 		case ThemePipelineState::Failed:     s += L"FAILED"; break;
 		default: s += L"?"; break;
@@ -1807,6 +1808,7 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN"; break;
 		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT"; break;
 		case ThemePipelineState::Verify:     s += L"VERIFY"; break;
+		case ThemePipelineState::NumCro:     s += L"NUMCRO"; break;
 		case ThemePipelineState::Done:       s += L"DONE"; break;
 		case ThemePipelineState::Failed:     s += L"FAILED"; break;
 		default: s += L"?"; break;
@@ -1913,13 +1915,34 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme) {
 		return FALSE;
 
 	m_pipeline = ThemePipeline{};
+	// 「ナンクロ」「NumCro」を希望した場合は最終段で G7 を実行する。
+	if (th.find(L"ナンクロ") != MStringW::npos ||
+		th.find(L"numcro") != MStringW::npos ||
+		th.find(L"NumCro") != MStringW::npos ||
+		th.find(L"NUMCRO") != MStringW::npos)
+	{
+		m_pipeline.wantNumCro = TRUE;
+		XgStrReplace(th, L"ナンクロ", L"");
+		XgStrReplace(th, L"numcro", L"");
+		XgStrReplace(th, L"NumCro", L"");
+		XgStrReplace(th, L"NUMCRO", L"");
+		XgStrTrim(th);
+		if (th.empty())
+			th = XgIsUserJapanese() ? L"一般" : L"general";
+	}
 	m_pipeline.theme = th;
 	m_pipeline.state = ThemePipelineState::ThemeSet;
 
 	if (XgIsUserJapanese()) {
-		AddLine(L"[システム] テーマ「" + th + L"」のパイプラインを開始します。");
+		MStringW msg = L"[システム] テーマ「" + th + L"」のパイプラインを開始します。";
+		if (m_pipeline.wantNumCro)
+			msg += L"（完成後にナンクロ化します）";
+		AddLine(msg);
 	} else {
-		AddLine(L"[System] Starting theme pipeline for \"" + th + L"\".");
+		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
+		if (m_pipeline.wantNumCro)
+			msg += L" (will convert to NumCro when finished)";
+		AddLine(msg);
 	}
 	KickNextPipelineStep();
 	return TRUE;
@@ -1994,10 +2017,17 @@ void MAIHelper::KickNextPipelineStep() {
 		prompt = GetPromptString(PROMPT_TYPE_JUDGE_THEME, MStringW());
 		if (jp)
 			prompt += L" テーマ「" + m_pipeline.theme +
-			          L"」として十分なら「完了」と述べ、不十分なら具体的な修正を1つ提案してください。";
+			          L"」として十分なら「完了」と述べ、不十分なら具体的な修正を1つ提案してください。"
+			          L"修正コマンドが不要で完了と判断できる場合は、他のコマンドを出さず「完了」とだけ答えてください。";
 		else
 			prompt += L" For theme \"" + m_pipeline.theme +
-			          L"\", if sufficient say \"done\"; otherwise propose one concrete fix.";
+			          L"\", if sufficient say \"done\"; otherwise propose one concrete fix."
+			          L" If done, output no commands—just say \"done\".";
+		break;
+	case ThemePipelineState::NumCro:
+		prompt = jp
+			? L"完成したクロスワードをナンクロにしてください。システムコマンド [[G7:1]] だけを出力してください。"
+			: L"Convert the completed crossword into a NumCro puzzle. Output only the system command [[G7:1]].";
 		break;
 	default:
 		return;
@@ -2071,28 +2101,59 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 		break;
 
 	case ThemePipelineState::MarkSelect:
-		if (success && gNumber == 5) {
-			m_pipeline.state = ThemePipelineState::Verify;
-			KickNextPipelineStep();
-		} else if (!success && gNumber == 5 && m_pipeline.allowNoMark) {
-			m_pipeline.state = ThemePipelineState::Verify;
-			if (XgIsUserJapanese())
-				AddLine(L"[システム] 二重マスはスキップして確認に進みます。");
-			else
-				AddLine(L"[System] Skipping double-frame; proceeding to verify.");
+		if ((success && gNumber == 5) || (!success && gNumber == 5 && m_pipeline.allowNoMark)) {
+			if (!success && gNumber == 5) {
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] 二重マスはスキップします。");
+				else
+					AddLine(L"[System] Skipping double-frame selection.");
+			}
+			// ナンクロ希望なら確認を飛ばして直接 NUMCRO へ
+			if (m_pipeline.wantNumCro) {
+				m_pipeline.state = ThemePipelineState::NumCro;
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] ナンクロ化に進みます。");
+				else
+					AddLine(L"[System] Proceeding to NumCro conversion.");
+			} else {
+				m_pipeline.state = ThemePipelineState::Verify;
+			}
 			KickNextPipelineStep();
 		}
 		break;
 
 	case ThemePipelineState::Verify:
-		// 完了はユーザー／AI の「完了」判定に委ね、ここでは成功通知があれば Done にする
-		if (success) {
+		// 適合確認後: ナンクロ希望なら NUMCRO へ。否则完了。
+		// （成功フラグは呼び出し側。AIが「完了」と答えた後にユーザーが続行する場合もある）
+		if (success || gNumber == 0) {
+			if (m_pipeline.wantNumCro) {
+				m_pipeline.state = ThemePipelineState::NumCro;
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] 確認完了。ナンクロ化に進みます。");
+				else
+					AddLine(L"[System] Verified. Proceeding to NumCro conversion.");
+				KickNextPipelineStep();
+			} else {
+				m_pipeline.state = ThemePipelineState::Done;
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] テーマパイプラインが完了しました。");
+				else
+					AddLine(L"[System] Theme pipeline finished.");
+				m_pipeline.state = ThemePipelineState::Idle;
+			}
+		}
+		break;
+
+	case ThemePipelineState::NumCro:
+		if (success && gNumber == 7) {
 			m_pipeline.state = ThemePipelineState::Done;
 			if (XgIsUserJapanese())
-				AddLine(L"[システム] テーマパイプラインが完了しました。");
+				AddLine(L"[システム] ナンクロ化しました。パイプライン完了です。");
 			else
-				AddLine(L"[System] Theme pipeline finished.");
+				AddLine(L"[System] Converted to NumCro. Pipeline finished.");
 			m_pipeline.state = ThemePipelineState::Idle;
+		} else if (!success && gNumber == 7) {
+			FailPipeline(L"ナンクロ化に失敗しました。", L"Failed to enable NumCro mode.");
 		}
 		break;
 

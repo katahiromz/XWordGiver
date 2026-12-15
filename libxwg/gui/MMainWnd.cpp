@@ -2992,6 +2992,10 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringW str = text;
 
 	// AIはときどき文法を間違えるので、修正フォロー。
+	while (XgStrReplace(str, L",|", L"|"))
+		;
+	while (XgStrReplace(str, L"|,", L"|"))
+		;
 	XgStrReplace(str, L"|", L",|,");
 	XgStrReplace(str, L",,|,,", L",|,");
 	while (str.size() && str.front() == ',')
