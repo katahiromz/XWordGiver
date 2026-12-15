@@ -1637,9 +1637,10 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 				(str.find(L"セーブ") != MStringW::npos) ||
 				(str.find(L"save") != MStringW::npos) ||
 				(str.find(L"Save") != MStringW::npos);
+			const INT repeatCount = TryParseRepeatCount(str);
 			AddLine(L"> " + str);
-			// wantSave は KickNext より前に立てる（同期完了時に落ちないよう）
-			StartThemePipeline(theme, cols, rows, wantSave);
+			// フラグは KickNext より前に立てる（同期完了時に落ちないよう）
+			StartThemePipeline(theme, cols, rows, wantSave, repeatCount);
 			return;
 		}
 	}
@@ -2119,14 +2120,91 @@ BOOL MAIHelper::TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRo
 	return FALSE;
 }
 
-BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows, BOOL wantSave) {
+INT MAIHelper::TryParseRepeatCount(const MStringW& text) {
+	if (text.empty())
+		return 1;
+	// 「3つ」「5問」「10回」「3件」など（半角数字）
+	const size_t n = text.size();
+	for (size_t i = 0; i < n; ++i) {
+		if (text[i] < L'0' || text[i] > L'9')
+			continue;
+		// 直前が x/× や数字ならサイズ指定の一部の可能性 → スキップ用に前後を見る
+		INT val = 0;
+		size_t j = i;
+		while (j < n && text[j] >= L'0' && text[j] <= L'9') {
+			val = val * 10 + (text[j] - L'0');
+			if (val > 20)
+				break;
+			++j;
+		}
+		if (val < 2 || val > 20) {
+			i = j;
+			continue;
+		}
+		// 直後の単位
+		while (j < n && (text[j] == L' ' || text[j] == L'　'))
+			++j;
+		if (j < n) {
+			const wchar_t u = text[j];
+			if (u == L'つ' || u == L'問' || u == L'回' || u == L'件' ||
+				u == L'個' || u == L'枚')
+				return val;
+			// "times" / "puzzles"
+			if (j + 4 <= n && text.substr(j, 5) == L"times")
+				return val;
+		}
+		// 「3つ作成」のように単位が離れている場合: 文中に繰り返し語があれば採用
+		if (text.find(L"繰り返し") != MStringW::npos ||
+			text.find(L"連続") != MStringW::npos ||
+			text.find(L"複数") != MStringW::npos)
+			return val;
+	}
+	// 全角数字「３つ」
+	static const PCWSTR zdigits = L"０１２３４５６７８９";
+	for (size_t i = 0; i < n; ++i) {
+		const wchar_t* zd = wcschr(zdigits, text[i]);
+		if (!zd)
+			continue;
+		INT val = 0;
+		size_t j = i;
+		while (j < n) {
+			const wchar_t* z = wcschr(zdigits, text[j]);
+			if (!z)
+				break;
+			val = val * 10 + INT(z - zdigits);
+			if (val > 20)
+				break;
+			++j;
+		}
+		if (val >= 2 && val <= 20 && j < n) {
+			const wchar_t u = text[j];
+			if (u == L'つ' || u == L'問' || u == L'回' || u == L'件' ||
+				u == L'個' || u == L'枚')
+				return val;
+		}
+	}
+	return 1;
+}
+
+BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows,
+                                   BOOL wantSave, INT repeatCount) {
 	MStringW th = theme;
 	XgStrTrim(th);
 	if (th.empty())
 		return FALSE;
 
+	if (repeatCount < 1)
+		repeatCount = 1;
+	if (repeatCount > 20)
+		repeatCount = 20;
+
 	m_pipeline = ThemePipeline{};
 	m_pipeline.wantSave = wantSave;
+	m_pipeline.repeatTotal = repeatCount;
+	m_pipeline.repeatIndex = 0;
+	// 2問以上なら、次盤面で破棄される前に必ず保存する
+	if (repeatCount > 1)
+		m_pipeline.wantSave = TRUE;
 	// 「ナンクロ」「NumCro」を希望した場合は最終段で G7 を実行する。
 	if (th.find(L"ナンクロ") != MStringW::npos ||
 		th.find(L"numcro") != MStringW::npos ||
@@ -2161,20 +2239,24 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 
 	if (XgIsUserJapanese()) {
 		MStringW msg = L"[システム] テーマ「" + th + L"」のパイプラインを開始します。";
+		if (m_pipeline.repeatTotal > 1)
+			msg += L"（" + to_mstrW(m_pipeline.repeatTotal) + L"問・各回保存）";
 		if (m_pipeline.wantCols > 0)
 			msg += L"（" + to_mstrW(m_pipeline.wantCols) + L"×" + to_mstrW(m_pipeline.wantRows) + L"）";
 		if (m_pipeline.wantNumCro)
 			msg += L"（完成後にナンクロ化します）";
-		if (m_pipeline.wantSave)
+		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
 			msg += L"（完成後に連番保存します）";
 		AddLine(msg);
 	} else {
 		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
+		if (m_pipeline.repeatTotal > 1)
+			msg += L" (" + to_mstrW(m_pipeline.repeatTotal) + L" puzzles, save each)";
 		if (m_pipeline.wantCols > 0)
 			msg += L" (" + to_mstrW(m_pipeline.wantCols) + L"x" + to_mstrW(m_pipeline.wantRows) + L")";
 		if (m_pipeline.wantNumCro)
 			msg += L" (will convert to NumCro when finished)";
-		if (m_pipeline.wantSave)
+		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
 			msg += L" (will number-save when finished)";
 		AddLine(msg);
 	}
@@ -2187,22 +2269,76 @@ void MAIHelper::CompletePipeline() {
 		m_pipeline.state = ThemePipelineState::Idle;
 		return;
 	}
-	if (m_pipeline.wantSave) {
-		if (XgIsUserJapanese())
-			AddLine(L"[システム] 連番保存します…");
-		else
-			AddLine(L"[System] Number-saving…");
-		// パターン保存ではなく通常の問題保存。エラー表示は抑えない（bNoError=FALSE）
+
+	const INT doneIndex = m_pipeline.repeatIndex + 1; // 1-based
+	const INT total = (std::max)(1, m_pipeline.repeatTotal);
+	const BOOL more = (doneIndex < total);
+
+	// 明示保存、または次の生成で盤面を破棄する前は必ず保存する
+	const BOOL doSave = m_pipeline.wantSave || more;
+	if (doSave) {
+		if (XgIsUserJapanese()) {
+			MStringW msg = L"[システム] ";
+			if (total > 1)
+				msg += to_mstrW(doneIndex) + L"/" + to_mstrW(total) + L" 問目を連番保存します…";
+			else
+				msg += L"連番保存します…";
+			AddLine(msg);
+		} else {
+			MStringW msg = L"[System] Number-saving";
+			if (total > 1)
+				msg += L" (" + to_mstrW(doneIndex) + L"/" + to_mstrW(total) + L")";
+			msg += L"…";
+			AddLine(msg);
+		}
 		const BOOL ok = m_hMainWnd.NumberingSave(m_hMainWnd.m_hwnd, FALSE, FALSE);
 		if (XgIsUserJapanese())
 			AddLine(ok ? L"[システム] 保存しました。" : L"[システム] 保存に失敗しました。");
 		else
 			AddLine(ok ? L"[System] Saved." : L"[System] Save failed.");
 	}
-	if (XgIsUserJapanese())
-		AddLine(L"[システム] テーマパイプラインが完了しました。");
-	else
-		AddLine(L"[System] Theme pipeline finished.");
+
+	if (more && !m_pipeline.userCancelled) {
+		// 同じ設定で次の1問へ（破棄前の保存は上で実施済み）
+		const MStringW th = m_pipeline.theme;
+		const INT cols = m_pipeline.wantCols;
+		const INT rows = m_pipeline.wantRows;
+		const BOOL save = m_pipeline.wantSave;
+		const BOOL numcro = m_pipeline.wantNumCro;
+		const INT tot = m_pipeline.repeatTotal;
+		const INT nextIdx = m_pipeline.repeatIndex + 1;
+
+		m_pipeline = ThemePipeline{};
+		m_pipeline.theme = th;
+		m_pipeline.wantCols = cols;
+		m_pipeline.wantRows = rows;
+		m_pipeline.wantSave = TRUE; // 繰り返し中は常に保存（次の破棄前のため）
+		m_pipeline.wantNumCro = numcro;
+		m_pipeline.repeatTotal = tot;
+		m_pipeline.repeatIndex = nextIdx;
+		m_pipeline.state = ThemePipelineState::ThemeSet;
+
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] 次の問題（" + to_mstrW(nextIdx + 1) + L"/" +
+			        to_mstrW(tot) + L"）を作成します…");
+		else
+			AddLine(L"[System] Creating next puzzle (" + to_mstrW(nextIdx + 1) + L"/" +
+			        to_mstrW(tot) + L")…");
+		KickNextPipelineStep();
+		return;
+	}
+
+	if (XgIsUserJapanese()) {
+		if (total > 1)
+			AddLine(L"[システム] 繰り返し完了（" + to_mstrW(total) + L" 問）。");
+		else
+			AddLine(L"[システム] テーマパイプラインが完了しました。");
+	} else {
+		if (total > 1)
+			AddLine(L"[System] Repeat complete (" + to_mstrW(total) + L" puzzles).");
+		else
+			AddLine(L"[System] Theme pipeline finished.");
+	}
 	m_pipeline.state = ThemePipelineState::Idle;
 }
 
@@ -2247,31 +2383,33 @@ void MAIHelper::KickNextPipelineStep() {
 			   L"\", choose priority and exclusion tags from available tags and output only "
 			   L"[[G6:priority,...|,exclusion,...]]. Put unrelated season/domain tags in exclusion.");
 		break;
-	case ThemePipelineState::Generate:
-		// サイズ指定があるときは AI に任せず直接 G1 を実行する
-		if (m_pipeline.wantCols >= XG_MIN_SIZE && m_pipeline.wantCols <= XG_MAX_SIZE &&
-			m_pipeline.wantRows >= XG_MIN_SIZE && m_pipeline.wantRows <= XG_MAX_SIZE)
+	case ThemePipelineState::Generate: {
+		// テーマ作成は常に新規生成（G1）。完成済み盤面への G2 補完は何もしないため使わない。
+		INT cols = m_pipeline.wantCols;
+		INT rows = m_pipeline.wantRows;
+		if (cols < XG_MIN_SIZE || cols > XG_MAX_SIZE ||
+			rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
 		{
-			const MStringW dim = to_mstrW(m_pipeline.wantCols) + L"," + to_mstrW(m_pipeline.wantRows);
-			if (XgIsUserJapanese())
-				AddLine(L"[システム] 指定サイズ " + to_mstrW(m_pipeline.wantCols) + L"×" +
-				        to_mstrW(m_pipeline.wantRows) + L" で盤面を生成します…");
-			else
-				AddLine(L"[System] Generating board at " + dim + L"…");
-			const BOOL ok = m_hMainWnd.GenerateByAI(1, dim);
-			// 生成は非同期のことがある。成功開始なら MMainWnd 側からも通知される。
-			// ここでは開始失敗だけ即通知。成功時は Generate 完了コールバックに任せる。
-			if (!ok)
-				OnPipelineCommandResult(FALSE, 1);
-			return;
+			cols = m_hMainWnd.m_board.Columns();
+			rows = m_hMainWnd.m_board.Rows();
 		}
-		prompt = jp
-			? (L"テーマ「" + m_pipeline.theme +
-			   L"」を反映した盤面を用意してください。"
-			   L"[[G1:列,行]]（新規生成）または [[G2:-]]（現盤面の補完）を1つだけ出力してください。")
-			: (L"Prepare a board for theme \"" + m_pipeline.theme +
-			   L"\". Output exactly one of [[G1:cols,rows]] or [[G2:-]].");
-		break;
+		if (cols < XG_MIN_SIZE || cols > XG_MAX_SIZE ||
+			rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
+		{
+			cols = 10;
+			rows = 10;
+		}
+		const MStringW dim = to_mstrW(cols) + L"," + to_mstrW(rows);
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] " + to_mstrW(cols) + L"×" + to_mstrW(rows) +
+			        L" で新規盤面を生成します…");
+		else
+			AddLine(L"[System] Generating new board at " + dim + L"…");
+		const BOOL ok = m_hMainWnd.GenerateByAI(1, dim);
+		if (!ok)
+			OnPipelineCommandResult(FALSE, 1);
+		return;
+	}
 	case ThemePipelineState::ClueRegen: {
 		prompt = GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW());
 		if (jp)

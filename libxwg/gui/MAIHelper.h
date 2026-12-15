@@ -64,11 +64,13 @@ struct ThemePipeline {
 	INT      maxGenerateRetries = 2;
 	BOOL     allowNoMark = TRUE;     // 二重マス候補が無くても完了を許す
 	BOOL     wantNumCro = FALSE;     // 完成後にナンクロ化する
-	BOOL     wantSave = FALSE;       // 完成後に連番保存する
+	BOOL     wantSave = FALSE;       // 完成後に連番保存する（明示、または繰り返し時）
 	BOOL     userCancelled = FALSE;
 	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
 	INT      wantCols = 0;           // 指定サイズ（0=未指定）
 	INT      wantRows = 0;
+	INT      repeatTotal = 1;        // 何問作るか（1=1回のみ）
+	INT      repeatIndex = 0;        // 現在何問目か（0始まり）
 };
 
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。
@@ -204,7 +206,9 @@ public:
 	// テーマ付き作成を開始する（例: theme = L"冬"）。既に動作中なら再開始する。
 	// wantCols/wantRows がともに有効範囲なら G1 でそのサイズを使う（0=未指定）。
 	// wantSave が TRUE なら完成後に NumberingSave する。
-	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0, BOOL wantSave = FALSE);
+	// repeatCount>1 なら同じ設定で繰り返し（各回の破棄前に必ず保存）。
+	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0,
+	                        BOOL wantSave = FALSE, INT repeatCount = 1);
 	// ユーザー中止。
 	void CancelThemePipeline();
 	// パイプラインが Idle / Done / Failed 以外なら TRUE。
@@ -258,6 +262,8 @@ private:
 	static BOOL IsCancelRequest(const MStringW& userText);
 	// 「10x10」「10×10」「サイズ 12*12」などから列・行を取る。成功時 TRUE。
 	static BOOL TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRows);
+	// 「3つ」「5問」「3回」などから繰り返し回数を取る（1〜20）。取れなければ 1。
+	static INT TryParseRepeatCount(const MStringW& text);
 
 	BOOL                      m_bUseGUI = TRUE;
 	std::shared_ptr<Session>  m_session;
