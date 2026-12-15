@@ -3063,7 +3063,7 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 			return SetNumCroModeByAI(strs[0]);
 		}
 		break;
-	case 8: // 連番保存(G8)。
+	case 8: // ファイルを連番保存(G8)。
 		if (strs.size() == 1 && strs[0] == L"-") {
 			NumberingSave(m_hwnd, FALSE, TRUE);
 			return TRUE;
