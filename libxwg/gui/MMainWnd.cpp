@@ -2972,9 +2972,10 @@ BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringW str = text;
+
+	// AIはときどき文法を間違えるので、修正フォロー。
 	XgStrReplace(str, L"|", L",|,");
 	XgStrReplace(str, L",,|,,", L",|,");
-
 	while (str.size() && str.front() == ',')
 		str.erase(0, 1);
 	while (str.size() && str.back() == ',')
