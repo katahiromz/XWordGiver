@@ -460,24 +460,32 @@ void MMainWnd::Generate(HWND hwnd, INT nColumns, INT nRows, INT nRules, BOOL bCh
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick, 1);
+		if (m_ai_helper.IsPipelineActive())
+		    m_ai_helper.OnPipelineCommandResult(TRUE, 1);  // G1 相当
 	} else {
 		if (dialog1.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg) {
 				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog1.m_nStartTick);
 			}
+			if (m_ai_helper.IsPipelineActive())
+		        m_ai_helper.CancelThemePipeline();
 		} else if (dialog1.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 1);
 		} else {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowError(dialog1.m_hr, strError);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 1);
 		}
 	}
 }
@@ -532,23 +540,31 @@ void MMainWnd::Solve(HWND hwnd, BOOL bNoGUI) {
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
+		if (m_ai_helper.IsPipelineActive())
+		    m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2 相当
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
 				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog.m_nStartTick);
+			if (m_ai_helper.IsPipelineActive())
+				m_ai_helper.CancelThemePipeline();
 		} else if (dialog.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		} else {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowError(dialog.m_hr, strError);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		}
 	}
 }
@@ -598,23 +614,31 @@ void MMainWnd::SolveNoAddBlack(HWND hwnd, BOOL bNoGUI) {
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
+		if (m_ai_helper.IsPipelineActive())
+		    m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2 相当
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
 				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog.m_nStartTick);
+			if (m_ai_helper.IsPipelineActive())
+				m_ai_helper.CancelThemePipeline();
 		} else if (dialog.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		} else {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowError(dialog.m_hr, strError);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		}
 	}
 }
@@ -2947,8 +2971,17 @@ BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 }
 
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
+	MStringW str = text;
+	XgStrReplace(str, L"|", L",|,");
+	XgStrReplace(str, L",,|,,", L",|,");
+
+	while (str.size() && str.front() == ',')
+		str.erase(0, 1);
+	while (str.size() && str.back() == ',')
+		str.erase(str.size() - 1, 1);
+
 	MStringListW strs;
-	XgStrSplit(strs, text, L",");
+	XgStrSplit(strs, str, L",");
 
 	switch (nNumber) {
 	case 0: // 新規作成。
@@ -3346,12 +3379,16 @@ void MMainWnd::GenerateFromWordList(const MStringListW& word_list, BOOL bUseAllW
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick, 1);
+		if (m_ai_helper.IsPipelineActive())
+		    m_ai_helper.OnPipelineCommandResult(TRUE, 4); // G4 相当
 	}
 	else {
 		if (dialog1.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
 			if (!bNoGUI && !m_bNoCanceledMsg)
 				ShowResult(IDS_CANCELLED, XgGetTickCount64() - dialog1.m_nStartTick);
+			if (m_ai_helper.IsPipelineActive())
+				m_ai_helper.CancelThemePipeline();
 		}
 		else if (dialog1.m_hr == S_FALSE) {
 			ErrorTaskbarProgress();
@@ -3359,6 +3396,8 @@ void MMainWnd::GenerateFromWordList(const MStringListW& word_list, BOOL bUseAllW
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog1.m_nStartTick);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 4);
 		}
 		else {
 			ErrorTaskbarProgress();
@@ -3366,6 +3405,8 @@ void MMainWnd::GenerateFromWordList(const MStringListW& word_list, BOOL bUseAllW
 			if (!bNoGUI)
 				ShowError(dialog1.m_hr, strError);
 			EndTaskbarProgress();
+			if (m_ai_helper.IsPipelineActive())
+			    m_ai_helper.OnPipelineCommandResult(FALSE, 4);
 		}
 	}
 }

@@ -43,6 +43,29 @@ enum PROMPT_TYPE {
 	PROMPT_TYPE_MAX,
 };
 
+// テーマ付きクロスワード作成パイプラインの状態（アプリ側ステートマシン）。
+enum class ThemePipelineState : INT {
+	Idle = 0,
+	ThemeSet,    // テーマタグ設定待ち
+	Generate,    // 盤面生成／補完待ち
+	ClueRegen,   // カギ再生成待ち
+	MarkSelect,  // 二重マス単語選択待ち
+	Verify,      // テーマ適合確認
+	Done,
+	Failed
+};
+
+// パイプライン実行コンテキスト。
+struct ThemePipeline {
+	ThemePipelineState state = ThemePipelineState::Idle;
+	MStringW theme;                  // ユーザーが希望したテーマ（「冬」「猫」など）
+	INT      generateRetries = 0;
+	INT      maxGenerateRetries = 2;
+	BOOL     allowNoMark = TRUE;     // 二重マス候補が無くても完了を許す
+	BOOL     userCancelled = FALSE;
+	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
+};
+
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。
 // (LPARAMはnewしたPWSTR。WPARAMが1なら質問のエコー行で、AIの出力ではないので
 // コマンド解析の対象にしない。受け取った側で OnLineMessage に両方を渡すこと)
@@ -171,6 +194,25 @@ public:
 	void CustomPrompt(INT type, const MStringW& clue_name);
 
 	//////////////////////////////////////////////////////////////////////
+	// テーマパイプライン（任意テーマの多段階生成）
+
+	// テーマ付き作成を開始する（例: theme = L"冬"）。既に動作中なら再開始する。
+	BOOL StartThemePipeline(const MStringW& theme);
+	// ユーザー中止。
+	void CancelThemePipeline();
+	// パイプラインが Idle / Done / Failed 以外なら TRUE。
+	BOOL IsPipelineActive() const;
+	// コマンド適用結果を通知する。
+	// gNumber: GenerateByAI の番号 (0..6)。カギコマンドなら -1。
+	// clueCount: カギをまとめて適用した件数（gNumber==-1 のとき有効）。
+	// 生成完了は MMainWnd 側の成功パスからも呼ぶこと。
+	void OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount = 0);
+	// GetAIStatus 用の1行（状態が Idle なら空）。
+	MStringW GetPipelineStatusText() const;
+
+	ThemePipeline m_pipeline;
+
+	//////////////////////////////////////////////////////////////////////
 	// GUI(任意)
 
 	void SetUseGUI(BOOL bUse) { m_bUseGUI = bUse; }
@@ -200,6 +242,12 @@ private:
 	MStringW GetAIStatus_en();
 	void ScheduleFlush();
 	static void CALLBACK FlushTimerProc(HWND, UINT, UINT_PTR, DWORD);
+
+	// テーマパイプライン内部
+	void KickNextPipelineStep();
+	void FailPipeline(const MStringW& reasonJa, const MStringW& reasonEn);
+	static BOOL TryExtractThemeRequest(const MStringW& userText, MStringW& outTheme);
+	static BOOL IsCancelRequest(const MStringW& userText);
 
 	BOOL                      m_bUseGUI = TRUE;
 	std::shared_ptr<Session>  m_session;

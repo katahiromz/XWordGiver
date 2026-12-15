@@ -522,6 +522,7 @@
 - 20XX-YY-ZZ ver.5.5.1
     - Added "AVAILABLE-TAGS:" information to some dictionaries.
     - Theme tags can now be specified using the AI ​​helper.
+    - Implemented pipeline processing for AI Helper, enabling the creation of themed crosswords with a single prompt (e.g., "Create a winter-themed crossword.").
 
 # 開発履歴 (Japanese)
 
@@ -1390,3 +1391,4 @@
 - 20XX-YY-ZZ ver.5.5.1
     - いくつかの辞書に「AVAILABLE-TAGS:」情報を追加。
     - テーマタグをAIヘルパーで指定可能に。
+    - AIヘルパーにパイプライン処理を導入。テーマに沿ったクロスワードの作成がプロンプト１つで可能に（「冬らしいクロスワードを作って。」）。

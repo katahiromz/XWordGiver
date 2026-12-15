@@ -907,7 +907,9 @@ void MAIHelper::OnLineMessage(LPARAM lParam, WPARAM wParam) {
 	AddLine(line);
 	if (wParam)
 		return; // 質問のエコー行はAIの出力ではないので、コマンド解析の対象にしない
+	// 行末改行を復元（DeliverLine で \n が落ちている）。複数 [[An]] を正しく区切る。
 	m_outputBuffer += line;
+	m_outputBuffer += L'\n';
 	ScheduleFlush(); // デバウンス：最後の行から300ms後にまとめてコマンドを実行する
 }
 
@@ -1106,6 +1108,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"テーマタグという機能では、使用する辞書のタグ情報を使って優先タグ(複数可)と除外タグ(複数可)を指定できます。"
 				L"テーマタグについて、[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定できます(XXXとYYYはカンマ区切りの利用可能なタグ)。"
 				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
+				L"テーマ付き作成はアプリのパイプラインで進みます。ステータスにパイプライン状態が出ているときは、その状態に必要なコマンドだけを出し、重い生成系は1応答に1つまでにしてください。"
+				L"開始はユーザーの「〇〇らしい〜」依頼、または[[P:START:テーマ]]です。中止は「やめて」または[[P:CANCEL]]です。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
@@ -1116,13 +1120,17 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 			L"$(CLUE)のカギ文章を生成して、システムにコマンドを出力してください。"
 			L"カギ文章内部でカギ単語を使うことはできません。",
 			/* PROMPT_TYPE_GENERATE_CLUES_ALL */
-			L"すべてのカギを再生成してください。"
+			L"ステータスに載っているすべてのカギ（An / Dm）について、それぞれ新しいカギ文章を作り、"
+			L"1つ残らずシステムコマンド [[An:新文章]] および [[Dm:新文章]] として出力してください。"
+			L"一部だけ・例示だけ・1つだけは不可です。解説文は不要で、コマンドを列挙してください。"
 			L"カギ文章内部でカギ単語を使うことはできません。",
 			/* PROMPT_TYPE_EXPLAIN_CLUE */
 			L"カギ $(CLUE) について分かりやすい解説をお願いします。ただし、カギ文章は変更しないでください。",
 			/* PROMPT_TYPE_CHECK_QUALITY_OF_ALL_CLUES */
-			L"すべてのカギの品質をチェックしてください。"
-			L"カギ文章内部でカギ単語を使うことはできません。",
+			L"ステータスに載っているすべてのカギの品質をチェックし、修正が必要なものには "
+			L"[[An:修正後]] / [[Dm:修正後]] を出力してください。"
+			L"複数直す場合は、対象すべてについてコマンドを出してください（1つだけは不可）。"
+			L"問題ないカギはコマンド不要です。カギ文章内部でカギ単語を使うことはできません。",
 			/* PROMPT_TYPE_JUDGE_SEASON */
 			L"このクロスワードの季節を「冬～春」「春」「春～夏」「夏」「夏～秋」"
 			L"「秋」「秋～冬」「冬」「無季」「季節がばらばら」のいずれかに分類してください。"
@@ -1171,6 +1179,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"The \"theme tags\" feature allows you to specify one or more priority tags and one or more exclusion tags, using the tag information from the dictionary being used."
 				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags) for theme tags. "
 				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
+				L"Theme-based creation is driven by an app pipeline. When the status shows a pipeline state, output only the commands needed for that state, with at most one heavy generate command per reply. "
+				L"Start via the user's themed request or [[P:START:theme]]. Cancel with \"cancel\" or [[P:CANCEL]]. "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "
@@ -1181,13 +1191,16 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 			L"$(CLUE)'s clue text should be generated, and the command should be output to the system. "
 			L"The clue word cannot be used inside the clue text. ",
 			/* PROMPT_TYPE_GENERATE_CLUES_ALL */
-			L"Please re-generate all the clues. "
+			L"For every clue listed in the status (all An and Dm), create a new clue text and output "
+			L"system commands [[An:new text]] and [[Dm:new text]] for each one without omission. "
+			L"Do not output only one example or a partial set. No commentary—list the commands. "
 			L"The clue word cannot be used inside the clue text. ",
 			/* PROMPT_TYPE_EXPLAIN_CLUE */
 			L"Please provide an easy-to-understand explanation of the clue $(CLUE). However, do not alter the clue text itself. ",
 			/* PROMPT_TYPE_CHECK_QUALITY_OF_ALL_CLUES */
-			L"Please check the quality of all clues. "
-			L"The clue word cannot be used inside the clue text. ",
+			L"Check the quality of all clues in the status. For every clue that needs a fix, output "
+			L"[[An:revised]] / [[Dm:revised]]. If several need fixes, output commands for all of them (not just one). "
+			L"Clues that are fine need no command. The clue word cannot be used inside the clue text. ",
 			/* PROMPT_TYPE_JUDGE_SEASON */
 			L"Please classify the season of this crossword into one of the following categories: 'Winter–Spring,' 'Spring,' "
 			L"'Spring–Summer,' 'Summer,' 'Summer–Autumn,' 'Autumn,' 'Autumn–Winter,' 'Winter,' 'Seasonless,' or 'Mixed seasons.' "
@@ -1298,6 +1311,7 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		}
 	}
 
+	ret += GetPipelineStatusText();
 	return ret;
 }
 
@@ -1389,6 +1403,7 @@ MStringW MAIHelper::GetAIStatus_en() {
 		}
 	}
 
+	ret += GetPipelineStatusText();
 	return ret;
 }
 
@@ -1452,7 +1467,9 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 	XgStrReplace(line, L"〕〕", L"]]");
 
 	bool bChanged = false;
-	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, 0, 0);
+	INT clueApplied = 0;
+	// カギはまとめて1回の Undo に載せる（SetHintText 内のネスト Undo を避ける）。
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_CLUES, 0);
 
 	MStringW key, text;
 	while (FindNextAICommand(line, pos, key, text)) {
@@ -1498,8 +1515,17 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 			continue;
 
 		if (bGenerate) {
-			if (m_hMainWnd.GenerateByAI(nNumber, text))
+			// G1/G2/G4 は非同期完了のことがある。完了時は MMainWnd 側でも
+			// OnPipelineCommandResult(TRUE, nNumber) を呼ぶこと。
+			// G5/G6 は同期的に結果が分かる。
+			const BOOL ok = m_hMainWnd.GenerateByAI(nNumber, text);
+			if (ok)
 				bChanged = true;
+			if (nNumber == 5 || nNumber == 6)
+				OnPipelineCommandResult(ok, nNumber);
+			else if (ok && (nNumber == 0))
+				OnPipelineCommandResult(TRUE, nNumber);
+			// nNumber 1,2,3,4 はアルゴリズム完了コールバック側で通知
 			continue;
 		}
 
@@ -1510,13 +1536,30 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 			continue;
 		}
 
-		// カギ文章を書き換える（GUIと内部データの両方に反映される）。
-		if (m_hMainWnd.SetHintText(nNumber, bDown, text.c_str()))
+		// カギ文章を書き換える（Undo / GUI 更新はループ外で一括。ネストしない）。
+		if (!m_hMainWnd.m_bSolved)
+			continue;
+		auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
+		for (size_t i = 0; i < info_vec.size(); ++i) {
+			if (info_vec[i].m_number != nNumber)
+				continue;
+			m_hMainWnd.m_word2clue[info_vec[i].m_word] = text;
 			bChanged = true;
+			++clueApplied;
+			break;
+		}
 	}
 
+	// カギ GUI を一度だけ更新。
+	if (clueApplied > 0 && m_hMainWnd.m_hCluesWnd)
+		m_hMainWnd.m_hCluesWnd.SetHintsData();
+
 	// 変更があった場合のみUndo登録する。
-	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, !bChanged, 0);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_CLUES, !bChanged);
+
+	// パイプライン: このフラッシュで入ったカギをまとめて通知（途中で次ステップに進まない）。
+	if (clueApplied > 0)
+		OnPipelineCommandResult(TRUE, -1, clueApplied);
 }
 
 
@@ -1560,10 +1603,27 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 
 	NormalizeCommandBrackets(str);
 
+	// パイプライン中止
+	if (bAllowCommands && IsCancelRequest(str)) {
+		AddLine(L"> " + str);
+		CancelThemePipeline();
+		return;
+	}
+
+	// [[P:START:テーマ]] または自然文からのテーマ依頼でパイプライン開始
+	if (bAllowCommands && !IsPipelineActive()) {
+		MStringW theme;
+		if (TryExtractThemeRequest(str, theme)) {
+			AddLine(L"> " + str);
+			StartThemePipeline(theme);
+			return;
+		}
+	}
+
 	// 入力に「[[key:text]]」形式のシステムコマンドが含まれているかを判定する
 	// （実際の解析・適用と同じFindNextAICommandを使うことで、判定と実処理の
 	// ロジックがずれないようにする）。
-	bool bIsCommand;
+	bool bIsCommand = false;
 	if (bAllowCommands) {   // プロンプトのときはコマンド判定をしない
 		size_t posScan = 0;
 		MStringW key, text2;
@@ -1699,6 +1759,347 @@ void MAIHelper::CustomPrompt(INT type, const MStringW& clue_name) {
 }
 
 // ===========================================================================
+// テーマパイプライン（任意テーマの多段階生成）
+// ===========================================================================
+
+BOOL MAIHelper::IsPipelineActive() const {
+	switch (m_pipeline.state) {
+	case ThemePipelineState::Idle:
+	case ThemePipelineState::Done:
+	case ThemePipelineState::Failed:
+		return FALSE;
+	default:
+		return TRUE;
+	}
+}
+
+MStringW MAIHelper::GetPipelineStatusText() const {
+	if (m_pipeline.state == ThemePipelineState::Idle)
+		return MStringW();
+
+	const BOOL jp = XgIsUserJapanese();
+	MStringW s;
+	if (jp) {
+		s = L"現在のパイプライン状態: ";
+		switch (m_pipeline.state) {
+		case ThemePipelineState::ThemeSet:   s += L"THEME_SET（タグ設定）"; break;
+		case ThemePipelineState::Generate:   s += L"GENERATE（盤面生成）"; break;
+		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN（カギ再生成）"; break;
+		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT（二重マス選択）"; break;
+		case ThemePipelineState::Verify:     s += L"VERIFY（適合確認）"; break;
+		case ThemePipelineState::Done:       s += L"DONE"; break;
+		case ThemePipelineState::Failed:     s += L"FAILED"; break;
+		default: s += L"?"; break;
+		}
+		if (!m_pipeline.theme.empty()) {
+			s += L"（テーマ「";
+			s += m_pipeline.theme;
+			s += L"」）";
+		}
+		s += L"。この状態に適したシステムコマンドだけを出力してください。重い生成系は1応答に1つまで。";
+	} else {
+		s = L"Pipeline state: ";
+		switch (m_pipeline.state) {
+		case ThemePipelineState::ThemeSet:   s += L"THEME_SET"; break;
+		case ThemePipelineState::Generate:   s += L"GENERATE"; break;
+		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN"; break;
+		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT"; break;
+		case ThemePipelineState::Verify:     s += L"VERIFY"; break;
+		case ThemePipelineState::Done:       s += L"DONE"; break;
+		case ThemePipelineState::Failed:     s += L"FAILED"; break;
+		default: s += L"?"; break;
+		}
+		if (!m_pipeline.theme.empty()) {
+			s += L" (theme \"";
+			s += m_pipeline.theme;
+			s += L"\")";
+		}
+		s += L". Output only the system command(s) appropriate for this state. At most one heavy generate command per reply.";
+	}
+	return s;
+}
+
+BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTheme) {
+	outTheme.clear();
+	// 簡易: 「〇〇らしい」「テーマを〇〇」「theme: 〇〇」などからテーマ語を拾う。
+	// より正確にするなら AI に1回抽出させてもよい。
+	MStringW t = userText;
+	XgStrTrim(t);
+	if (t.empty())
+		return FALSE;
+
+	// [[P:START:テーマ]] 形式
+	{
+		size_t pos = 0;
+		MStringW key, text;
+		size_t scan = 0;
+		// 手動で P:START を探す
+		const MStringW marker = L"[[P:START:";
+		size_t open = t.find(marker);
+		if (open != MStringW::npos) {
+			size_t close = t.find(L"]]", open);
+			if (close != MStringW::npos && close > open + marker.size()) {
+				outTheme = t.substr(open + marker.size(), close - (open + marker.size()));
+				XgStrTrim(outTheme);
+				return !outTheme.empty();
+			}
+		}
+	}
+
+	// 「〜らしいクロスワード」「〜らしい問題を作りたい」
+	const MStringW markers[] = {
+		L"らしいクロスワード", L"らしい問題", L"らしい盤面",
+		L"っぽいクロスワード", L"っぽい問題",
+		L"テーマを", L"テーマは", L"theme:", L"Theme:"
+	};
+	for (const auto& m : markers) {
+		size_t p = t.find(m);
+		if (p == MStringW::npos)
+			continue;
+		if (m.find(L"らしい") != MStringW::npos || m.find(L"っぽい") != MStringW::npos) {
+			// 直前の語をテーマとする（最大16文字程度）
+			size_t start = (p > 16) ? p - 16 : 0;
+			MStringW head = t.substr(start, p - start);
+			// 空白・句読点の直後から
+			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
+			if (cut != MStringW::npos)
+				head = head.substr(cut + 1);
+			XgStrTrim(head);
+			if (!head.empty() && head.size() <= 24) {
+				outTheme = head;
+				return TRUE;
+			}
+		} else {
+			MStringW rest = t.substr(p + m.size());
+			XgStrTrim(rest);
+			// 最初の単語／句
+			size_t end = rest.find_first_of(L" \t　、。！？\n\rにでをがはの");
+			if (end != MStringW::npos)
+				rest = rest.substr(0, end);
+			XgStrTrim(rest);
+			if (!rest.empty() && rest.size() <= 24) {
+				outTheme = rest;
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+BOOL MAIHelper::IsCancelRequest(const MStringW& userText) {
+	MStringW t = userText;
+	XgStrTrim(t);
+	if (t.empty())
+		return FALSE;
+	if (t.find(L"[[P:CANCEL]]") != MStringW::npos || t.find(L"[[P:STOP]]") != MStringW::npos)
+		return TRUE;
+	static const PCWSTR kWords[] = {
+		L"やめて", L"中止", L"キャンセル", L"中断", L"やめろ",
+		L"cancel", L"Cancel", L"stop pipeline", L"Stop pipeline"
+	};
+	for (auto w : kWords) {
+		if (t.find(w) != MStringW::npos)
+			return TRUE;
+	}
+	return FALSE;
+}
+
+BOOL MAIHelper::StartThemePipeline(const MStringW& theme) {
+	MStringW th = theme;
+	XgStrTrim(th);
+	if (th.empty())
+		return FALSE;
+
+	m_pipeline = ThemePipeline{};
+	m_pipeline.theme = th;
+	m_pipeline.state = ThemePipelineState::ThemeSet;
+
+	if (XgIsUserJapanese()) {
+		AddLine(L"[システム] テーマ「" + th + L"」のパイプラインを開始します。");
+	} else {
+		AddLine(L"[System] Starting theme pipeline for \"" + th + L"\".");
+	}
+	KickNextPipelineStep();
+	return TRUE;
+}
+
+void MAIHelper::CancelThemePipeline() {
+	if (m_pipeline.state == ThemePipelineState::Idle)
+		return;
+	m_pipeline.userCancelled = TRUE;
+	m_pipeline.state = ThemePipelineState::Idle;
+	AddLine(XgIsUserJapanese() ? L"[システム] パイプラインを中止しました。"
+	                           : L"[System] Pipeline cancelled.");
+}
+
+void MAIHelper::FailPipeline(const MStringW& reasonJa, const MStringW& reasonEn) {
+	m_pipeline.state = ThemePipelineState::Failed;
+	const BOOL jp = XgIsUserJapanese();
+	AddLine(jp ? (L"[システム] " + reasonJa) : (L"[System] " + reasonEn));
+	MStringW ask = jp
+		? (L"パイプラインが失敗しました（" + reasonJa +
+		   L"）。リトライ・タグ緩和・中止のどれにするか、短く提案してください。")
+		: (L"Pipeline failed (" + reasonEn +
+		   L"). Briefly suggest retry, relax tags, or cancel.");
+	m_pipeline.state = ThemePipelineState::Idle;
+	AskQuestion(ask.c_str(), FALSE);
+}
+
+void MAIHelper::KickNextPipelineStep() {
+	if (!IsPipelineActive() && m_pipeline.state != ThemePipelineState::ThemeSet)
+		return;
+	if (!EnsureReady())
+		return;
+
+	const BOOL jp = XgIsUserJapanese();
+	MStringW prompt;
+	switch (m_pipeline.state) {
+	case ThemePipelineState::ThemeSet:
+		prompt = jp
+			? (L"テーマ「" + m_pipeline.theme +
+			   L"」に合う優先タグと除外タグを、利用可能タグから選んで "
+			   L"[[G6:優先タグ,...|,除外タグ,...]] だけを出力してください。"
+			   L"関係ない季節・分野のタグは除外に入れてください。")
+			: (L"For theme \"" + m_pipeline.theme +
+			   L"\", choose priority and exclusion tags from available tags and output only "
+			   L"[[G6:priority,...|,exclusion,...]]. Put unrelated season/domain tags in exclusion.");
+		break;
+	case ThemePipelineState::Generate:
+		prompt = jp
+			? (L"テーマ「" + m_pipeline.theme +
+			   L"」を反映した盤面を用意してください。"
+			   L"[[G1:列,行]]（新規生成）または [[G2:-]]（現盤面の補完）を1つだけ出力してください。")
+			: (L"Prepare a board for theme \"" + m_pipeline.theme +
+			   L"\". Output exactly one of [[G1:cols,rows]] or [[G2:-]].");
+		break;
+	case ThemePipelineState::ClueRegen:
+		prompt = GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW());
+		if (jp)
+			prompt = L"テーマ「" + m_pipeline.theme + L"」に沿って。" + prompt;
+		else
+			prompt = L"Aligned with theme \"" + m_pipeline.theme + L"\". " + prompt;
+		m_pipeline.clueCommandsApplied = 0;
+		break;
+	case ThemePipelineState::MarkSelect:
+		prompt = jp
+			? (L"二重マス単語の候補から、テーマ「" + m_pipeline.theme +
+			   L"」に合うものを1つ選び [[G5:語]] を出力してください。"
+			   L"候補が無ければ「候補なし」とだけ述べてください。")
+			: (L"From double-frame candidates, pick one matching theme \"" + m_pipeline.theme +
+			   L"\" and output [[G5:word]]. If none, say so only.");
+		break;
+	case ThemePipelineState::Verify:
+		prompt = GetPromptString(PROMPT_TYPE_JUDGE_THEME, MStringW());
+		if (jp)
+			prompt += L" テーマ「" + m_pipeline.theme +
+			          L"」として十分なら「完了」と述べ、不十分なら具体的な修正を1つ提案してください。";
+		else
+			prompt += L" For theme \"" + m_pipeline.theme +
+			          L"\", if sufficient say \"done\"; otherwise propose one concrete fix.";
+		break;
+	default:
+		return;
+	}
+	AskQuestion(prompt.c_str(), FALSE);
+}
+
+void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount) {
+	if (m_pipeline.userCancelled)
+		return;
+	if (m_pipeline.state == ThemePipelineState::Idle ||
+		m_pipeline.state == ThemePipelineState::Done)
+		return;
+
+	switch (m_pipeline.state) {
+	case ThemePipelineState::ThemeSet:
+		if (success && gNumber == 6) {
+			m_pipeline.state = ThemePipelineState::Generate;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] テーマタグを設定しました。盤面生成に進みます。");
+			else
+				AddLine(L"[System] Theme tags set. Proceeding to board generation.");
+			KickNextPipelineStep();
+		} else if (!success && gNumber == 6) {
+			FailPipeline(L"テーマタグの設定に失敗しました。",
+			             L"Failed to set theme tags.");
+		}
+		break;
+
+	case ThemePipelineState::Generate:
+		if (success && (gNumber == 1 || gNumber == 2 || gNumber == 3 || gNumber == 4)) {
+			m_pipeline.generateRetries = 0;
+			m_pipeline.state = ThemePipelineState::ClueRegen;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] 盤面の準備ができました。カギをテーマに合わせて再生成します。");
+			else
+				AddLine(L"[System] Board ready. Regenerating clues for the theme.");
+			KickNextPipelineStep();
+		} else if (gNumber == 1 || gNumber == 2 || gNumber == 3 || gNumber == 4 || gNumber == 0) {
+			++m_pipeline.generateRetries;
+			if (m_pipeline.generateRetries > m_pipeline.maxGenerateRetries) {
+				FailPipeline(L"盤面生成に繰り返し失敗しました。",
+				             L"Board generation failed repeatedly.");
+			} else {
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] 生成に失敗しました。別の方法を再提案します。");
+				else
+					AddLine(L"[System] Generation failed. Asking for another approach.");
+				KickNextPipelineStep();
+			}
+		}
+		break;
+
+	case ThemePipelineState::ClueRegen:
+		if (success && gNumber == -1) {
+			const INT n = (clueCount > 0) ? clueCount : 1;
+			m_pipeline.clueCommandsApplied += n;
+			// ヨコ+タテの総数に達したら次へ。未達でも1回の応答で複数入っていれば次へ進めてよい。
+			const INT totalClues = INT(m_hMainWnd.m_vHorzInfo.size() + m_hMainWnd.m_vVertInfo.size());
+			const BOOL enough = (totalClues > 0 && m_pipeline.clueCommandsApplied >= totalClues)
+				|| (clueCount >= 3); // 1回のフラッシュでまとめて来た場合
+			if (enough) {
+				m_pipeline.state = ThemePipelineState::MarkSelect;
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] カギの更新を反映しました。二重マス単語の選択に進みます。");
+				else
+					AddLine(L"[System] Clue updates applied. Proceeding to double-frame selection.");
+				KickNextPipelineStep();
+			}
+		}
+		break;
+
+	case ThemePipelineState::MarkSelect:
+		if (success && gNumber == 5) {
+			m_pipeline.state = ThemePipelineState::Verify;
+			KickNextPipelineStep();
+		} else if (!success && gNumber == 5 && m_pipeline.allowNoMark) {
+			m_pipeline.state = ThemePipelineState::Verify;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] 二重マスはスキップして確認に進みます。");
+			else
+				AddLine(L"[System] Skipping double-frame; proceeding to verify.");
+			KickNextPipelineStep();
+		}
+		break;
+
+	case ThemePipelineState::Verify:
+		// 完了はユーザー／AI の「完了」判定に委ね、ここでは成功通知があれば Done にする
+		if (success) {
+			m_pipeline.state = ThemePipelineState::Done;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] テーマパイプラインが完了しました。");
+			else
+				AddLine(L"[System] Theme pipeline finished.");
+			m_pipeline.state = ThemePipelineState::Idle;
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+// ===========================================================================
 // GUI (任意)。MAIHELPER_NO_GUI を定義するとこの部分は丸ごと除外される。
 // ===========================================================================
 #ifndef MAIHELPER_NO_GUI
@@ -1778,6 +2179,24 @@ static bool IsImeComposing(HWND hwnd) {
 	LONG cbLen = ImmGetCompositionStringW(hIMC, GCS_COMPSTR, nullptr, 0);
 	ImmReleaseContext(hwnd, hIMC);
 	return cbLen > 0;
+}
+
+// 編集コントロールのフォントを IME 未確定文字列にも反映する。
+// WM_SETFONT だけでは変換中の文字が別フォント（大きく見える等）になることがある。
+static void SyncEditImeFont(HWND hwndEdit, HFONT hFont) {
+	if (!hwndEdit || !hFont)
+		return;
+	HIMC hIMC = ImmGetContext(hwndEdit);
+	if (!hIMC)
+		return;
+	LOGFONTW lf = {};
+	if (GetObjectW(hFont, sizeof(lf), &lf) == sizeof(lf)) {
+		// 日本語入力向け。ANSI 固定だと未確定表示が崩れることがある。
+		if (lf.lfCharSet == ANSI_CHARSET)
+			lf.lfCharSet = DEFAULT_CHARSET;
+		ImmSetCompositionFontW(hIMC, &lf);
+	}
+	ImmReleaseContext(hwndEdit, hIMC);
 }
 
 // LOGFONTのlfHeightからポイント数を求める（範囲内に丸める）
@@ -1893,6 +2312,12 @@ LRESULT CALLBACK MAIHelper::Edt1Proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 				self->HistoryGoForward(hwnd);
 			return 0;
 		}
+	}
+	// フォーカス取得時・変換開始時に未確定文字列のフォントを入力欄に合わせる
+	if (self && self->m_hFont &&
+		(uMsg == WM_SETFOCUS || uMsg == WM_IME_STARTCOMPOSITION))
+	{
+		SyncEditImeFont(hwnd, self->m_hFont);
 	}
 	// 複数行テキストの貼り付けを許可し、改行(\r/\n)は削除して1行にまとめる。
 	// 単一行EDITでもクリップボード全文を挿入できるようにする。
@@ -2033,6 +2458,8 @@ void MAIHelper::OnZoom(int nDelta) {
 		if (HWND hCtl = GetDlgItem(m_hwnd, id))
 			SendMessageW(hCtl, WM_SETFONT, (WPARAM)hNewFont, FALSE);
 	}
+	if (HWND hEdt = GetDlgItem(m_hwnd, edt1))
+		SyncEditImeFont(hEdt, hNewFont);
 
 	HFONT hFontOld = m_hFont;
 	m_hFont = hNewFont;
@@ -2134,6 +2561,9 @@ void MAIHelper::InitControls(HWND hwnd) {
 		if (HWND hCtl = GetDlgItem(hwnd, id))
 			SendMessageW(hCtl, WM_SETFONT, (WPARAM)m_hFont, FALSE);
 	}
+	// 入力欄の IME 未確定文字列を同じフォントに揃える
+	if (HWND hEdt = GetDlgItem(hwnd, edt1))
+		SyncEditImeFont(hEdt, m_hFont);
 
 	// クライアント領域が283x93DU(現在のフォント基準)になるよう、ウィンドウ全体をリサイズする
 	LONG baseUnitX, baseUnitY;
