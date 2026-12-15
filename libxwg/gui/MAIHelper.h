@@ -66,6 +66,8 @@ struct ThemePipeline {
 	BOOL     wantNumCro = FALSE;     // 完成後にナンクロ化する
 	BOOL     userCancelled = FALSE;
 	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
+	INT      wantCols = 0;           // 指定サイズ（0=未指定）
+	INT      wantRows = 0;
 };
 
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。
@@ -199,7 +201,8 @@ public:
 	// テーマパイプライン（任意テーマの多段階生成）
 
 	// テーマ付き作成を開始する（例: theme = L"冬"）。既に動作中なら再開始する。
-	BOOL StartThemePipeline(const MStringW& theme);
+	// wantCols/wantRows がともに有効範囲なら G1 でそのサイズを使う（0=未指定）。
+	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0);
 	// ユーザー中止。
 	void CancelThemePipeline();
 	// パイプラインが Idle / Done / Failed 以外なら TRUE。
@@ -250,6 +253,8 @@ private:
 	void FailPipeline(const MStringW& reasonJa, const MStringW& reasonEn);
 	static BOOL TryExtractThemeRequest(const MStringW& userText, MStringW& outTheme);
 	static BOOL IsCancelRequest(const MStringW& userText);
+	// 「10x10」「10×10」「サイズ 12*12」などから列・行を取る。成功時 TRUE。
+	static BOOL TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRows);
 
 	BOOL                      m_bUseGUI = TRUE;
 	std::shared_ptr<Session>  m_session;

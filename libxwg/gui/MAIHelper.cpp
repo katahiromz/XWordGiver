@@ -1625,8 +1625,13 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 				(theme.find(L"ナンクロ") != MStringW::npos);
 			if (wantNum && theme.find(L"ナンクロ") == MStringW::npos)
 				theme += L" ナンクロ";
+			// サイズ指定（「10x10」「10×10」「サイズ10x10」など）を原文から拾う
+			INT cols = 0, rows = 0;
+			TryParseBoardSize(str, cols, rows);
+			if (cols <= 0 || rows <= 0)
+				TryParseBoardSize(theme, cols, rows);
 			AddLine(L"> " + str);
-			StartThemePipeline(theme);
+			StartThemePipeline(theme, cols, rows);
 			return;
 		}
 	}
@@ -1965,7 +1970,60 @@ BOOL MAIHelper::IsCancelRequest(const MStringW& userText) {
 	return FALSE;
 }
 
-BOOL MAIHelper::StartThemePipeline(const MStringW& theme) {
+BOOL MAIHelper::TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRows) {
+	outCols = outRows = 0;
+	if (text.empty())
+		return FALSE;
+
+	// 数字 区切り 数字（x × * ｘ Ｘ X 、, など）
+	const size_t n = text.size();
+	for (size_t i = 0; i < n; ++i) {
+		if (text[i] < L'0' || text[i] > L'9')
+			continue;
+		INT cols = 0;
+		size_t j = i;
+		while (j < n && text[j] >= L'0' && text[j] <= L'9') {
+			cols = cols * 10 + (text[j] - L'0');
+			if (cols > XG_MAX_SIZE)
+				break;
+			++j;
+		}
+		if (j >= n || cols < XG_MIN_SIZE || cols > XG_MAX_SIZE)
+			continue;
+		// 区切り
+		while (j < n && (text[j] == L' ' || text[j] == L'　'))
+			++j;
+		if (j >= n)
+			continue;
+		const wchar_t sep = text[j];
+		const BOOL isSep =
+			(sep == L'x' || sep == L'X' || sep == L'×' || sep == L'ｘ' || sep == L'Ｘ' ||
+			 sep == L'*' || sep == L'∗' || sep == L',' || sep == L'、' ||
+			 sep == L'x'); // already covered
+		if (!isSep)
+			continue;
+		++j;
+		while (j < n && (text[j] == L' ' || text[j] == L'　'))
+			++j;
+		if (j >= n || text[j] < L'0' || text[j] > L'9')
+			continue;
+		INT rows = 0;
+		while (j < n && text[j] >= L'0' && text[j] <= L'9') {
+			rows = rows * 10 + (text[j] - L'0');
+			if (rows > XG_MAX_SIZE)
+				break;
+			++j;
+		}
+		if (rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
+			continue;
+		outCols = cols;
+		outRows = rows;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows) {
 	MStringW th = theme;
 	XgStrTrim(th);
 	if (th.empty())
@@ -1987,16 +2045,34 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme) {
 		if (th.empty())
 			th = XgIsUserJapanese() ? L"一般" : L"general";
 	}
+
+	// テーマ文字列内のサイズ指定も吸収してテーマ語から除去
+	INT c2 = 0, r2 = 0;
+	if (TryParseBoardSize(th, c2, r2)) {
+		if (wantCols <= 0) wantCols = c2;
+		if (wantRows <= 0) wantRows = r2;
+	}
+	if (wantCols >= XG_MIN_SIZE && wantCols <= XG_MAX_SIZE &&
+		wantRows >= XG_MIN_SIZE && wantRows <= XG_MAX_SIZE)
+	{
+		m_pipeline.wantCols = wantCols;
+		m_pipeline.wantRows = wantRows;
+	}
+
 	m_pipeline.theme = th;
 	m_pipeline.state = ThemePipelineState::ThemeSet;
 
 	if (XgIsUserJapanese()) {
 		MStringW msg = L"[システム] テーマ「" + th + L"」のパイプラインを開始します。";
+		if (m_pipeline.wantCols > 0)
+			msg += L"（" + to_mstrW(m_pipeline.wantCols) + L"×" + to_mstrW(m_pipeline.wantRows) + L"）";
 		if (m_pipeline.wantNumCro)
 			msg += L"（完成後にナンクロ化します）";
 		AddLine(msg);
 	} else {
 		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
+		if (m_pipeline.wantCols > 0)
+			msg += L" (" + to_mstrW(m_pipeline.wantCols) + L"x" + to_mstrW(m_pipeline.wantRows) + L")";
 		if (m_pipeline.wantNumCro)
 			msg += L" (will convert to NumCro when finished)";
 		AddLine(msg);
@@ -2047,6 +2123,23 @@ void MAIHelper::KickNextPipelineStep() {
 			   L"[[G6:priority,...|,exclusion,...]]. Put unrelated season/domain tags in exclusion.");
 		break;
 	case ThemePipelineState::Generate:
+		// サイズ指定があるときは AI に任せず直接 G1 を実行する
+		if (m_pipeline.wantCols >= XG_MIN_SIZE && m_pipeline.wantCols <= XG_MAX_SIZE &&
+			m_pipeline.wantRows >= XG_MIN_SIZE && m_pipeline.wantRows <= XG_MAX_SIZE)
+		{
+			const MStringW dim = to_mstrW(m_pipeline.wantCols) + L"," + to_mstrW(m_pipeline.wantRows);
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] 指定サイズ " + to_mstrW(m_pipeline.wantCols) + L"×" +
+				        to_mstrW(m_pipeline.wantRows) + L" で盤面を生成します…");
+			else
+				AddLine(L"[System] Generating board at " + dim + L"…");
+			const BOOL ok = m_hMainWnd.GenerateByAI(1, dim);
+			// 生成は非同期のことがある。成功開始なら MMainWnd 側からも通知される。
+			// ここでは開始失敗だけ即通知。成功時は Generate 完了コールバックに任せる。
+			if (!ok)
+				OnPipelineCommandResult(FALSE, 1);
+			return;
+		}
 		prompt = jp
 			? (L"テーマ「" + m_pipeline.theme +
 			   L"」を反映した盤面を用意してください。"
