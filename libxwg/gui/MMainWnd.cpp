@@ -2970,6 +2970,24 @@ BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 	return TRUE;
 }
 
+// ナンクロモードを切り替える。
+BOOL MMainWnd::SetNumCroModeByAI(const MStringW& text) {
+	if (text != L"0" && text != L"1") {
+		return FALSE;
+	}
+	auto mode = _wtoi(text.c_str());
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_VIEW, 0);
+	m_display.m_bNumCroMode = !!mode;
+	if (m_display.m_bNumCroMode) {
+		XgMakeItNumCro(m_display);
+	}
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_VIEW, 0);
+	InvalidateImage();
+	UpdateStatusBar();
+	UpdateTitleBarText();
+	return TRUE;
+}
+
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringW str = text;
 
@@ -3036,6 +3054,11 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 		break;
 	case 6: // テーマタグを指定する。
 		return SetThemeTagsByAI(strs);
+	case 7: // ナンクロモードを切り替えるする。
+		if (strs.size() == 1) {
+			return SetNumCroModeByAI(strs[0]);
+		}
+		break;
 	}
 
 	return FALSE;

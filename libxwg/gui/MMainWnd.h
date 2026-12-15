@@ -278,6 +278,7 @@ public:
 	BOOL GenerateByAI(INT nNumber, const MStringW& text);
 	BOOL SetMarkWordByAI(const MStringW& word);
 	BOOL SetThemeTagsByAI(const MStringListW& tags);
+	BOOL SetNumCroModeByAI(const MStringW& text);
 
 	//////////////////
 	// Message handlers
