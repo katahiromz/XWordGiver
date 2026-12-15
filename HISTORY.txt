@@ -524,6 +524,7 @@
     - Theme tags can now be specified using the AI ​​helper.
     - Implemented pipeline processing for AI Helper, enabling the creation of themed crosswords with a single prompt (e.g., "Create a winter-themed crossword.").
     - AI Helper now enables control in NumCro mode.
+    - AI Helper now supports saving files with sequential numbering.
 
 # 開発履歴 (Japanese)
 
@@ -1395,3 +1396,4 @@
     - AIヘルパーにパイプライン処理を導入。テーマに沿ったクロスワードの作成がプロンプト１つで可能に（「冬らしいクロスワードを作って。サイズ10x10。」）。
     - AIヘルパーでナンクロモードの操作が可能に。
     - テーマに沿ったナンクロの作成がプロンプト１つで可能に（「冬らしいナンクロ作って。」）。
+    - AIヘルパーで連番保存が可能に。

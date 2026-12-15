@@ -3058,9 +3058,15 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 		break;
 	case 6: // テーマタグを指定する。
 		return SetThemeTagsByAI(strs);
-	case 7: // ナンクロモードを切り替えるする。
+	case 7: // ナンクロモードを切り替える。
 		if (strs.size() == 1) {
 			return SetNumCroModeByAI(strs[0]);
+		}
+		break;
+	case 8: // 連番保存。
+		if (strs.size() == 1 && strs[0] == L"-") {
+			NumberingSave(m_hwnd, FALSE, TRUE);
+			return TRUE;
 		}
 		break;
 	}
