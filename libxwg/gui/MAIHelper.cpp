@@ -1632,8 +1632,14 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 			TryParseBoardSize(str, cols, rows);
 			if (cols <= 0 || rows <= 0)
 				TryParseBoardSize(theme, cols, rows);
+			const BOOL wantSave =
+				(str.find(L"保存") != MStringW::npos) ||
+				(str.find(L"セーブ") != MStringW::npos) ||
+				(str.find(L"save") != MStringW::npos) ||
+				(str.find(L"Save") != MStringW::npos);
 			AddLine(L"> " + str);
-			StartThemePipeline(theme, cols, rows);
+			// wantSave は KickNext より前に立てる（同期完了時に落ちないよう）
+			StartThemePipeline(theme, cols, rows, wantSave);
 			return;
 		}
 	}
@@ -1866,11 +1872,70 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 		}
 	}
 
-	// 「〜らしいクロスワード／ナンクロ」「テーマつきナンクロ」など
+	auto trimParticles = [](MStringW head) {
+		XgStrTrim(head);
+		while (!head.empty()) {
+			const wchar_t c = head.back();
+			if (c == L'の' || c == L'な' || c == L'を' || c == L'が' ||
+				c == L'は' || c == L'に' || c == L'で' || c == L'と' ||
+				c == L'　' || c == L' ' || c == L'、' || c == L'。')
+				head.pop_back();
+			else
+				break;
+		}
+		XgStrTrim(head);
+		return head;
+	};
+	auto hasCreateIntent = [&t]() -> BOOL {
+		return (t.find(L"作") != MStringW::npos) ||
+			(t.find(L"生成") != MStringW::npos) ||
+			(t.find(L"作成") != MStringW::npos) ||
+			(t.find(L"ください") != MStringW::npos) ||
+			(t.find(L"して") != MStringW::npos) ||
+			(t.find(L"お願い") != MStringW::npos) ||
+			(t.find(L"欲しい") != MStringW::npos) ||
+			(t.find(L"ほしい") != MStringW::npos);
+	};
+	auto appendNumCroIfNeeded = [&t](MStringW theme) {
+		if (t.find(L"ナンクロ") != MStringW::npos ||
+			t.find(L"NumCro") != MStringW::npos ||
+			t.find(L"numcro") != MStringW::npos)
+		{
+			if (theme.find(L"ナンクロ") == MStringW::npos)
+				theme += L" ナンクロ";
+		}
+		return theme;
+	};
+
+	// 「冬をテーマにした〜」「〜をテーマに」
+	{
+		const MStringW themeMarkers[] = {
+			L"をテーマにした", L"をテーマとする", L"をテーマとした",
+			L"をテーマに", L"がテーマの", L"がテーマ"
+		};
+		for (const auto& m : themeMarkers) {
+			size_t p = t.find(m);
+			if (p == MStringW::npos || p == 0)
+				continue;
+			size_t start = (p > 16) ? p - 16 : 0;
+			MStringW head = t.substr(start, p - start);
+			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
+			if (cut != MStringW::npos)
+				head = head.substr(cut + 1);
+			head = trimParticles(head);
+			if (!head.empty() && head.size() <= 24) {
+				outTheme = appendNumCroIfNeeded(head);
+				return TRUE;
+			}
+		}
+	}
+
+	// 「〜らしいクロスワード／ナンクロ」「テーマつき」など
 	const MStringW markers[] = {
 		L"らしいクロスワード", L"らしいナンクロ", L"らしい問題", L"らしい盤面",
 		L"っぽいクロスワード", L"っぽいナンクロ", L"っぽい問題",
-		L"のナンクロ", L"なナンクロ",
+		L"のナンクロ", L"なナンクロ", L"のクロスワード", L"なクロスワード",
+		L"の問題", L"な問題",
 		L"テーマつき", L"テーマ付き", L"テーマの",
 		L"テーマを", L"テーマは", L"theme:", L"Theme:"
 	};
@@ -1879,20 +1944,20 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 		if (p == MStringW::npos)
 			continue;
 		if (m.find(L"らしい") != MStringW::npos || m.find(L"っぽい") != MStringW::npos ||
-			m == L"のナンクロ" || m == L"なナンクロ")
+			m == L"のナンクロ" || m == L"なナンクロ" ||
+			m == L"のクロスワード" || m == L"なクロスワード" ||
+			m == L"の問題" || m == L"な問題")
 		{
-			// 直前の語をテーマとする（最大16文字程度）
 			size_t start = (p > 16) ? p - 16 : 0;
 			MStringW head = t.substr(start, p - start);
 			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
 			if (cut != MStringW::npos)
 				head = head.substr(cut + 1);
-			XgStrTrim(head);
+			head = trimParticles(head);
 			if (!head.empty() && head.size() <= 24) {
 				outTheme = head;
-				// ナンクロ系マーカーならテーマに付記（StartThemePipeline で検出）
-				if (m.find(L"ナンクロ") != MStringW::npos)
-					outTheme += L" ナンクロ";
+				if (m.find(L"ナンクロ") != MStringW::npos || t.find(L"ナンクロ") != MStringW::npos)
+					outTheme = appendNumCroIfNeeded(outTheme);
 				return TRUE;
 			}
 		} else {
@@ -1901,31 +1966,20 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 			size_t end = rest.find_first_of(L" \t　、。！？\n\rにでをがはの");
 			if (end != MStringW::npos)
 				rest = rest.substr(0, end);
-			XgStrTrim(rest);
+			rest = trimParticles(rest);
 			if (!rest.empty() && rest.size() <= 24) {
-				outTheme = rest;
-				if (t.find(L"ナンクロ") != MStringW::npos)
-					outTheme += L" ナンクロ";
+				outTheme = appendNumCroIfNeeded(rest);
 				return TRUE;
 			}
 		}
 	}
 
-	// 「ナンクロを作って」「ナンクロが欲しい」など、テーマ語が弱い場合
+	// 「ナンクロを作って」
 	if (t.find(L"ナンクロ") != MStringW::npos ||
 		t.find(L"NumCro") != MStringW::npos ||
 		t.find(L"numcro") != MStringW::npos)
 	{
-		// 「作りたい」「作成」「生成」など作成意図があるときだけ
-		const BOOL intent =
-			(t.find(L"作") != MStringW::npos) ||
-			(t.find(L"生成") != MStringW::npos) ||
-			(t.find(L"作成") != MStringW::npos) ||
-			(t.find(L"ください") != MStringW::npos) ||
-			(t.find(L"して") != MStringW::npos) ||
-			(t.find(L"お願い") != MStringW::npos);
-		if (intent) {
-			// 先頭〜「ナンクロ」直前をテーマ候補に（空なら一般）
+		if (hasCreateIntent()) {
 			size_t p = t.find(L"ナンクロ");
 			if (p == MStringW::npos) {
 				p = t.find(L"NumCro");
@@ -1933,24 +1987,64 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 					p = t.find(L"numcro");
 			}
 			MStringW head = (p != MStringW::npos) ? t.substr(0, p) : MStringW();
-			XgStrTrim(head);
-			// 末尾の助詞・記号を削る
-			while (!head.empty()) {
-				const wchar_t c = head.back();
-				if (c == L'の' || c == L'な' || c == L'を' || c == L'が' ||
-					c == L'は' || c == L'に' || c == L'で' || c == L'と' ||
-					c == L'　' || c == L' ' || c == L'、')
-					head.pop_back();
-				else
-					break;
-			}
-			XgStrTrim(head);
+			head = trimParticles(head);
 			if (head.size() > 24)
 				head = head.substr(head.size() - 16);
 			outTheme = head.empty() ? L"一般 ナンクロ" : (head + L" ナンクロ");
 			return TRUE;
 		}
 	}
+
+	// 「クロスワードを作って」「問題を生成して」「適当なクロスワード」など
+	const BOOL mentionsPuzzle =
+		(t.find(L"クロスワード") != MStringW::npos) ||
+		(t.find(L"クロス") != MStringW::npos) ||
+		(t.find(L"盤面") != MStringW::npos) ||
+		(t.find(L"問題") != MStringW::npos) ||
+		(t.find(L"crossword") != MStringW::npos) ||
+		(t.find(L"Crossword") != MStringW::npos);
+	if (mentionsPuzzle && hasCreateIntent()) {
+		MStringW head;
+		// 「適当な」「自由な」「ランダムな」→ 一般
+		if (t.find(L"適当") != MStringW::npos ||
+			t.find(L"自由") != MStringW::npos ||
+			t.find(L"ランダム") != MStringW::npos ||
+			t.find(L"任意") != MStringW::npos ||
+			t.find(L"なんでも") != MStringW::npos ||
+			t.find(L"何でも") != MStringW::npos)
+		{
+			outTheme = L"一般";
+			return TRUE;
+		}
+		// 「〜なクロスワード」「〜のクロスワード」直前語
+		size_t p = t.find(L"クロスワード");
+		if (p == MStringW::npos)
+			p = t.find(L"クロス");
+		if (p == MStringW::npos)
+			p = t.find(L"問題");
+		if (p == MStringW::npos)
+			p = t.find(L"盤面");
+		if (p != MStringW::npos && p > 0) {
+			size_t start = (p > 16) ? p - 16 : 0;
+			head = t.substr(start, p - start);
+			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
+			if (cut != MStringW::npos)
+				head = head.substr(cut + 1);
+			head = trimParticles(head);
+		}
+		if (!head.empty() && head.size() <= 24 &&
+			head != L"な" && head != L"の" && head != L"を" &&
+			head.find(L"保存") == MStringW::npos &&
+			head.find(L"作成") == MStringW::npos)
+		{
+			outTheme = head;
+			return TRUE;
+		}
+		// テーマ語が取れなくても作成依頼なら一般で開始
+		outTheme = L"一般";
+		return TRUE;
+	}
+
 	return FALSE;
 }
 
@@ -2025,13 +2119,14 @@ BOOL MAIHelper::TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRo
 	return FALSE;
 }
 
-BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows) {
+BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows, BOOL wantSave) {
 	MStringW th = theme;
 	XgStrTrim(th);
 	if (th.empty())
 		return FALSE;
 
 	m_pipeline = ThemePipeline{};
+	m_pipeline.wantSave = wantSave;
 	// 「ナンクロ」「NumCro」を希望した場合は最終段で G7 を実行する。
 	if (th.find(L"ナンクロ") != MStringW::npos ||
 		th.find(L"numcro") != MStringW::npos ||
@@ -2070,6 +2165,8 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 			msg += L"（" + to_mstrW(m_pipeline.wantCols) + L"×" + to_mstrW(m_pipeline.wantRows) + L"）";
 		if (m_pipeline.wantNumCro)
 			msg += L"（完成後にナンクロ化します）";
+		if (m_pipeline.wantSave)
+			msg += L"（完成後に連番保存します）";
 		AddLine(msg);
 	} else {
 		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
@@ -2077,10 +2174,36 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 			msg += L" (" + to_mstrW(m_pipeline.wantCols) + L"x" + to_mstrW(m_pipeline.wantRows) + L")";
 		if (m_pipeline.wantNumCro)
 			msg += L" (will convert to NumCro when finished)";
+		if (m_pipeline.wantSave)
+			msg += L" (will number-save when finished)";
 		AddLine(msg);
 	}
 	KickNextPipelineStep();
 	return TRUE;
+}
+
+void MAIHelper::CompletePipeline() {
+	if (m_pipeline.userCancelled) {
+		m_pipeline.state = ThemePipelineState::Idle;
+		return;
+	}
+	if (m_pipeline.wantSave) {
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] 連番保存します…");
+		else
+			AddLine(L"[System] Number-saving…");
+		// パターン保存ではなく通常の問題保存。エラー表示は抑えない（bNoError=FALSE）
+		const BOOL ok = m_hMainWnd.NumberingSave(m_hMainWnd.m_hwnd, FALSE, FALSE);
+		if (XgIsUserJapanese())
+			AddLine(ok ? L"[システム] 保存しました。" : L"[システム] 保存に失敗しました。");
+		else
+			AddLine(ok ? L"[System] Saved." : L"[System] Save failed.");
+	}
+	if (XgIsUserJapanese())
+		AddLine(L"[システム] テーマパイプラインが完了しました。");
+	else
+		AddLine(L"[System] Theme pipeline finished.");
+	m_pipeline.state = ThemePipelineState::Idle;
 }
 
 void MAIHelper::CancelThemePipeline() {
@@ -2344,29 +2467,18 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 				else
 					AddLine(L"[System] Skipping double-frame selection.");
 			}
-			// ナンクロ経路では二重マスが最後。通常経路は適合確認へ。
-			if (m_pipeline.wantNumCro) {
-				m_pipeline.state = ThemePipelineState::Done;
-				if (XgIsUserJapanese())
-					AddLine(L"[システム] 二重マスを設定しました。パイプライン完了です。");
-				else
-					AddLine(L"[System] Double-frame set. Pipeline finished.");
-				m_pipeline.state = ThemePipelineState::Idle;
-			} else {
-				m_pipeline.state = ThemePipelineState::Verify;
-				KickNextPipelineStep();
-			}
+			// 二重マスの後は完了（Verify で AI 待ちして保存が落ちないようにする）
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] 二重マス処理が終わりました。");
+			else
+				AddLine(L"[System] Double-frame step finished.");
+			CompletePipeline();
 		}
 		break;
 
 	case ThemePipelineState::Verify:
 		if (success || gNumber == 0) {
-			m_pipeline.state = ThemePipelineState::Done;
-			if (XgIsUserJapanese())
-				AddLine(L"[システム] テーマパイプラインが完了しました。");
-			else
-				AddLine(L"[System] Theme pipeline finished.");
-			m_pipeline.state = ThemePipelineState::Idle;
+			CompletePipeline();
 		}
 		break;
 

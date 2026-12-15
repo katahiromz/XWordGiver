@@ -64,6 +64,7 @@ struct ThemePipeline {
 	INT      maxGenerateRetries = 2;
 	BOOL     allowNoMark = TRUE;     // 二重マス候補が無くても完了を許す
 	BOOL     wantNumCro = FALSE;     // 完成後にナンクロ化する
+	BOOL     wantSave = FALSE;       // 完成後に連番保存する
 	BOOL     userCancelled = FALSE;
 	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
 	INT      wantCols = 0;           // 指定サイズ（0=未指定）
@@ -202,7 +203,8 @@ public:
 
 	// テーマ付き作成を開始する（例: theme = L"冬"）。既に動作中なら再開始する。
 	// wantCols/wantRows がともに有効範囲なら G1 でそのサイズを使う（0=未指定）。
-	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0);
+	// wantSave が TRUE なら完成後に NumberingSave する。
+	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0, BOOL wantSave = FALSE);
 	// ユーザー中止。
 	void CancelThemePipeline();
 	// パイプラインが Idle / Done / Failed 以外なら TRUE。
@@ -251,6 +253,7 @@ private:
 	// テーマパイプライン内部
 	void KickNextPipelineStep();
 	void FailPipeline(const MStringW& reasonJa, const MStringW& reasonEn);
+	void CompletePipeline(); // Done → 必要なら連番保存 → Idle
 	static BOOL TryExtractThemeRequest(const MStringW& userText, MStringW& outTheme);
 	static BOOL IsCancelRequest(const MStringW& userText);
 	// 「10x10」「10×10」「サイズ 12*12」などから列・行を取る。成功時 TRUE。
