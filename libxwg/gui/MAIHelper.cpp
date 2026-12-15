@@ -1616,6 +1616,15 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	if (bAllowCommands && !IsPipelineActive()) {
 		MStringW theme;
 		if (TryExtractThemeRequest(str, theme)) {
+			// 抽出テーマに無くても、原文に「ナンクロ」があれば wantNumCro を立てる
+			const BOOL wantNum =
+				(str.find(L"ナンクロ") != MStringW::npos) ||
+				(str.find(L"numcro") != MStringW::npos) ||
+				(str.find(L"NumCro") != MStringW::npos) ||
+				(str.find(L"NUMCRO") != MStringW::npos) ||
+				(theme.find(L"ナンクロ") != MStringW::npos);
+			if (wantNum && theme.find(L"ナンクロ") == MStringW::npos)
+				theme += L" ナンクロ";
 			AddLine(L"> " + str);
 			StartThemePipeline(theme);
 			return;
@@ -1850,41 +1859,89 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 		}
 	}
 
-	// 「〜らしいクロスワード」「〜らしい問題を作りたい」
+	// 「〜らしいクロスワード／ナンクロ」「テーマつきナンクロ」など
 	const MStringW markers[] = {
-		L"らしいクロスワード", L"らしい問題", L"らしい盤面",
-		L"っぽいクロスワード", L"っぽい問題",
+		L"らしいクロスワード", L"らしいナンクロ", L"らしい問題", L"らしい盤面",
+		L"っぽいクロスワード", L"っぽいナンクロ", L"っぽい問題",
+		L"のナンクロ", L"なナンクロ",
+		L"テーマつき", L"テーマ付き", L"テーマの",
 		L"テーマを", L"テーマは", L"theme:", L"Theme:"
 	};
 	for (const auto& m : markers) {
 		size_t p = t.find(m);
 		if (p == MStringW::npos)
 			continue;
-		if (m.find(L"らしい") != MStringW::npos || m.find(L"っぽい") != MStringW::npos) {
+		if (m.find(L"らしい") != MStringW::npos || m.find(L"っぽい") != MStringW::npos ||
+			m == L"のナンクロ" || m == L"なナンクロ")
+		{
 			// 直前の語をテーマとする（最大16文字程度）
 			size_t start = (p > 16) ? p - 16 : 0;
 			MStringW head = t.substr(start, p - start);
-			// 空白・句読点の直後から
 			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
 			if (cut != MStringW::npos)
 				head = head.substr(cut + 1);
 			XgStrTrim(head);
 			if (!head.empty() && head.size() <= 24) {
 				outTheme = head;
+				// ナンクロ系マーカーならテーマに付記（StartThemePipeline で検出）
+				if (m.find(L"ナンクロ") != MStringW::npos)
+					outTheme += L" ナンクロ";
 				return TRUE;
 			}
 		} else {
 			MStringW rest = t.substr(p + m.size());
 			XgStrTrim(rest);
-			// 最初の単語／句
 			size_t end = rest.find_first_of(L" \t　、。！？\n\rにでをがはの");
 			if (end != MStringW::npos)
 				rest = rest.substr(0, end);
 			XgStrTrim(rest);
 			if (!rest.empty() && rest.size() <= 24) {
 				outTheme = rest;
+				if (t.find(L"ナンクロ") != MStringW::npos)
+					outTheme += L" ナンクロ";
 				return TRUE;
 			}
+		}
+	}
+
+	// 「ナンクロを作って」「ナンクロが欲しい」など、テーマ語が弱い場合
+	if (t.find(L"ナンクロ") != MStringW::npos ||
+		t.find(L"NumCro") != MStringW::npos ||
+		t.find(L"numcro") != MStringW::npos)
+	{
+		// 「作りたい」「作成」「生成」など作成意図があるときだけ
+		const BOOL intent =
+			(t.find(L"作") != MStringW::npos) ||
+			(t.find(L"生成") != MStringW::npos) ||
+			(t.find(L"作成") != MStringW::npos) ||
+			(t.find(L"ください") != MStringW::npos) ||
+			(t.find(L"して") != MStringW::npos) ||
+			(t.find(L"お願い") != MStringW::npos);
+		if (intent) {
+			// 先頭〜「ナンクロ」直前をテーマ候補に（空なら一般）
+			size_t p = t.find(L"ナンクロ");
+			if (p == MStringW::npos) {
+				p = t.find(L"NumCro");
+				if (p == MStringW::npos)
+					p = t.find(L"numcro");
+			}
+			MStringW head = (p != MStringW::npos) ? t.substr(0, p) : MStringW();
+			XgStrTrim(head);
+			// 末尾の助詞・記号を削る
+			while (!head.empty()) {
+				const wchar_t c = head.back();
+				if (c == L'の' || c == L'な' || c == L'を' || c == L'が' ||
+					c == L'は' || c == L'に' || c == L'で' || c == L'と' ||
+					c == L'　' || c == L' ' || c == L'、')
+					head.pop_back();
+				else
+					break;
+			}
+			XgStrTrim(head);
+			if (head.size() > 24)
+				head = head.substr(head.size() - 16);
+			outTheme = head.empty() ? L"一般 ナンクロ" : (head + L" ナンクロ");
+			return TRUE;
 		}
 	}
 	return FALSE;
@@ -1997,22 +2054,83 @@ void MAIHelper::KickNextPipelineStep() {
 			: (L"Prepare a board for theme \"" + m_pipeline.theme +
 			   L"\". Output exactly one of [[G1:cols,rows]] or [[G2:-]].");
 		break;
-	case ThemePipelineState::ClueRegen:
+	case ThemePipelineState::ClueRegen: {
 		prompt = GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW());
 		if (jp)
 			prompt = L"テーマ「" + m_pipeline.theme + L"」に沿って。" + prompt;
 		else
 			prompt = L"Aligned with theme \"" + m_pipeline.theme + L"\". " + prompt;
-		m_pipeline.clueCommandsApplied = 0;
+		const INT totalClues = INT(m_hMainWnd.m_vHorzInfo.size() + m_hMainWnd.m_vVertInfo.size());
+		if (m_pipeline.clueCommandsApplied > 0 && totalClues > m_pipeline.clueCommandsApplied) {
+			if (jp) {
+				prompt = L"まだ未更新のカギが残っています（反映済 "
+					+ to_mstrW(m_pipeline.clueCommandsApplied) + L" / 全 "
+					+ to_mstrW(totalClues) + L"）。"
+					L"残りのカギについて、すべて [[An:…]] / [[Dm:…]] を出力してください。"
+					L"既に出した番号は繰り返さなくて構いません。";
+			} else {
+				prompt = L"Some clues are still missing ("
+					+ to_mstrW(m_pipeline.clueCommandsApplied) + L" / "
+					+ to_mstrW(totalClues) + L"). "
+					L"Output [[An:…]] / [[Dm:…]] for all remaining clues. "
+					L"You may skip numbers already updated.";
+			}
+		}
 		break;
-	case ThemePipelineState::MarkSelect:
-		prompt = jp
-			? (L"二重マス単語の候補から、テーマ「" + m_pipeline.theme +
-			   L"」に合うものを1つ選び [[G5:語]] を出力してください。"
-			   L"候補が無ければ「候補なし」とだけ述べてください。")
-			: (L"From double-frame candidates, pick one matching theme \"" + m_pipeline.theme +
-			   L"\" and output [[G5:word]]. If none, say so only.");
-		break;
+	}
+	case ThemePipelineState::MarkSelect: {
+		// AI 待ちで止まらないよう、候補からアプリ側で選んで G5 を適用する。
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] テーマに合う二重マス単語を自動選択します…");
+		else
+			AddLine(L"[System] Auto-selecting a theme-matching double-frame word…");
+
+		std::vector<MStringW> candidates;
+		XgGetMarkedCandidates(m_display, candidates, m_hMainWnd.m_dict);
+
+		MStringW chosen;
+		const MStringW& theme = m_pipeline.theme;
+		// 1) テーマ文字列を含む候補を優先
+		for (const auto& c : candidates) {
+			if (!theme.empty() && c.find(theme) != MStringW::npos) {
+				chosen = c;
+				break;
+			}
+		}
+		// 2) 優先タグ語に含まれる候補
+		if (chosen.empty()) {
+			for (const auto& c : candidates) {
+				if (m_hMainWnd.m_dict.m_priority_words.count(c)) {
+					chosen = c;
+					break;
+				}
+			}
+		}
+		// 3) 長さ2以上の先頭候補
+		if (chosen.empty()) {
+			for (const auto& c : candidates) {
+				if (c.size() >= 2) {
+					chosen = c;
+					break;
+				}
+			}
+		}
+		if (chosen.empty() && !candidates.empty())
+			chosen = candidates.front();
+
+		if (!chosen.empty()) {
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] 二重マス単語「" + chosen + L"」を設定します。");
+			else
+				AddLine(L"[System] Setting double-frame word \"" + chosen + L"\".");
+			const BOOL ok = m_hMainWnd.GenerateByAI(5, chosen);
+			// ParseAndApply 経由ではないのでここで結果通知
+			OnPipelineCommandResult(ok, 5);
+		} else {
+			OnPipelineCommandResult(FALSE, 5); // allowNoMark で完了
+		}
+		return;
+	}
 	case ThemePipelineState::Verify:
 		prompt = GetPromptString(PROMPT_TYPE_JUDGE_THEME, MStringW());
 		if (jp)
@@ -2025,10 +2143,16 @@ void MAIHelper::KickNextPipelineStep() {
 			          L" If done, output no commands—just say \"done\".";
 		break;
 	case ThemePipelineState::NumCro:
-		prompt = jp
-			? L"完成したクロスワードをナンクロにしてください。システムコマンド [[G7:1]] だけを出力してください。"
-			: L"Convert the completed crossword into a NumCro puzzle. Output only the system command [[G7:1]].";
-		break;
+		// AI 待ちにせずアプリ側で直接ナンクロ化（途中停止を防ぐ）
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] ナンクロ化を実行します…");
+		else
+			AddLine(L"[System] Enabling NumCro mode…");
+		{
+			const BOOL ok = m_hMainWnd.GenerateByAI(7, L"1");
+			OnPipelineCommandResult(ok, 7);
+		}
+		return;
 	default:
 		return;
 	}
@@ -2061,6 +2185,7 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 		if (success && (gNumber == 1 || gNumber == 2 || gNumber == 3 || gNumber == 4)) {
 			m_pipeline.generateRetries = 0;
 			m_pipeline.state = ThemePipelineState::ClueRegen;
+			m_pipeline.clueCommandsApplied = 0; // 初回のみリセット
 			if (XgIsUserJapanese())
 				AddLine(L"[システム] 盤面の準備ができました。カギをテーマに合わせて再生成します。");
 			else
@@ -2085,16 +2210,32 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 		if (success && gNumber == -1) {
 			const INT n = (clueCount > 0) ? clueCount : 1;
 			m_pipeline.clueCommandsApplied += n;
-			// ヨコ+タテの総数に達したら次へ。未達でも1回の応答で複数入っていれば次へ進めてよい。
 			const INT totalClues = INT(m_hMainWnd.m_vHorzInfo.size() + m_hMainWnd.m_vVertInfo.size());
+			// 全件、または1応答で十分な数が来たら次へ。足りなければ残りを再依頼。
 			const BOOL enough = (totalClues > 0 && m_pipeline.clueCommandsApplied >= totalClues)
-				|| (clueCount >= 3); // 1回のフラッシュでまとめて来た場合
-			if (enough) {
-				m_pipeline.state = ThemePipelineState::MarkSelect;
+				|| (m_pipeline.clueCommandsApplied >= 3 && clueCount >= 3 && totalClues <= 0);
+			if (enough || (totalClues > 0 && m_pipeline.clueCommandsApplied >= (std::max)(3, totalClues * 2 / 3))) {
+				// 2/3 以上入っていれば先へ進む（完全一致を待ち続けて停止しない）
+				if (m_pipeline.wantNumCro) {
+					m_pipeline.state = ThemePipelineState::NumCro;
+					if (XgIsUserJapanese())
+						AddLine(L"[システム] カギを反映しました。ナンクロ化に進みます。");
+					else
+						AddLine(L"[System] Clues applied. Proceeding to NumCro conversion.");
+				} else {
+					m_pipeline.state = ThemePipelineState::MarkSelect;
+					if (XgIsUserJapanese())
+						AddLine(L"[システム] カギの更新を反映しました。二重マス単語の選択に進みます。");
+					else
+						AddLine(L"[System] Clue updates applied. Proceeding to double-frame selection.");
+				}
+				KickNextPipelineStep();
+			} else {
+				// 未達: 同じ状態のまま再プロンプト（カウンタは維持）
 				if (XgIsUserJapanese())
-					AddLine(L"[システム] カギの更新を反映しました。二重マス単語の選択に進みます。");
+					AddLine(L"[システム] カギが一部だけ更新されました。残りを依頼します…");
 				else
-					AddLine(L"[System] Clue updates applied. Proceeding to double-frame selection.");
+					AddLine(L"[System] Only some clues updated. Requesting the rest…");
 				KickNextPipelineStep();
 			}
 		}
@@ -2108,50 +2249,41 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 				else
 					AddLine(L"[System] Skipping double-frame selection.");
 			}
-			// ナンクロ希望なら確認を飛ばして直接 NUMCRO へ
+			// ナンクロ経路では二重マスが最後。通常経路は適合確認へ。
 			if (m_pipeline.wantNumCro) {
-				m_pipeline.state = ThemePipelineState::NumCro;
+				m_pipeline.state = ThemePipelineState::Done;
 				if (XgIsUserJapanese())
-					AddLine(L"[システム] ナンクロ化に進みます。");
+					AddLine(L"[システム] 二重マスを設定しました。パイプライン完了です。");
 				else
-					AddLine(L"[System] Proceeding to NumCro conversion.");
+					AddLine(L"[System] Double-frame set. Pipeline finished.");
+				m_pipeline.state = ThemePipelineState::Idle;
 			} else {
 				m_pipeline.state = ThemePipelineState::Verify;
+				KickNextPipelineStep();
 			}
-			KickNextPipelineStep();
 		}
 		break;
 
 	case ThemePipelineState::Verify:
-		// 適合確認後: ナンクロ希望なら NUMCRO へ。否则完了。
-		// （成功フラグは呼び出し側。AIが「完了」と答えた後にユーザーが続行する場合もある）
 		if (success || gNumber == 0) {
-			if (m_pipeline.wantNumCro) {
-				m_pipeline.state = ThemePipelineState::NumCro;
-				if (XgIsUserJapanese())
-					AddLine(L"[システム] 確認完了。ナンクロ化に進みます。");
-				else
-					AddLine(L"[System] Verified. Proceeding to NumCro conversion.");
-				KickNextPipelineStep();
-			} else {
-				m_pipeline.state = ThemePipelineState::Done;
-				if (XgIsUserJapanese())
-					AddLine(L"[システム] テーマパイプラインが完了しました。");
-				else
-					AddLine(L"[System] Theme pipeline finished.");
-				m_pipeline.state = ThemePipelineState::Idle;
-			}
+			m_pipeline.state = ThemePipelineState::Done;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] テーマパイプラインが完了しました。");
+			else
+				AddLine(L"[System] Theme pipeline finished.");
+			m_pipeline.state = ThemePipelineState::Idle;
 		}
 		break;
 
 	case ThemePipelineState::NumCro:
 		if (success && gNumber == 7) {
-			m_pipeline.state = ThemePipelineState::Done;
+			// ナンクロ化のあと、テーマに沿った二重マスを設定する
+			m_pipeline.state = ThemePipelineState::MarkSelect;
 			if (XgIsUserJapanese())
-				AddLine(L"[システム] ナンクロ化しました。パイプライン完了です。");
+				AddLine(L"[システム] ナンクロ化しました。テーマに合う二重マス単語を選びます。");
 			else
-				AddLine(L"[System] Converted to NumCro. Pipeline finished.");
-			m_pipeline.state = ThemePipelineState::Idle;
+				AddLine(L"[System] Converted to NumCro. Selecting a theme-matching double-frame word.");
+			KickNextPipelineStep();
 		} else if (!success && gNumber == 7) {
 			FailPipeline(L"ナンクロ化に失敗しました。", L"Failed to enable NumCro mode.");
 		}
