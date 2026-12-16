@@ -12,7 +12,7 @@
 #define XGWM_CYCLE_DOCKED_FOCUS (WM_APP + 202) // ドッキング中のペインを巡回。wParam!=0 なら逆方向(Shift+Tab)。
 
 constexpr INT XG_CLUES_DOCK_SPLITTER_WIDTH = 6;
-constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 120;
+constexpr INT XG_CLUES_DOCK_MIN_WIDTH = 180;
 constexpr INT XG_CLUES_DOCK_DEFAULT_WIDTH = 220;
 // ドッキング候補が出る、キャンバスの左右の端からのマウス ポインタ範囲(96DPI時のピクセル数)。
 constexpr INT XG_CLUES_DOCK_SNAP_BAND = 100;
@@ -29,6 +29,8 @@ public:
 	MScrollView			m_svHintsScrollView;
 	// ヒントウィンドウのUIフォント。
 	HFONT				m_hCluesFont = nullptr;
+	// カギのタイトル（タテ／ヨコなど）用の太字フォント。所有権あり。
+	HFONT				m_hCaptionFont = nullptr;
 	INT					m_nWheelDelta = 0;
 
 	// ヒントのコントロールを載せるスクロール領域(ヘッダーの下)。所有権あり。
@@ -166,17 +168,8 @@ protected:
 	void OnContextMenu(HWND hwnd, HWND hwndContext, UINT xPos, UINT yPos) noexcept;
 	HBRUSH OnCtlColor(HWND hwnd, HDC hdc, HWND hwndChild, int type) noexcept;
 	void OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/);
-
-	// WM_VSCROLL
-	void OnVScroll(HWND /*hwnd*/, HWND /*hwndCtl*/, UINT code, int pos) noexcept {
-		m_svHintsScrollView.Scroll(SB_VERT, code, pos);
-	}
-
-	// WM_GETMINMAXINFO
-	void OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo) noexcept {
-		lpMinMaxInfo->ptMinTrackSize.x = m_bDocked ? XG_CLUES_DOCK_MIN_WIDTH : 256;
-		lpMinMaxInfo->ptMinTrackSize.y = 128;
-	}
+	void OnVScroll(HWND /*hwnd*/, HWND /*hwndCtl*/, UINT code, int pos) noexcept;
+	void OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo) noexcept;
 
 	static LRESULT CALLBACK XgHintEditWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 

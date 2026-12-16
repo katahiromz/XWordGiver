@@ -820,9 +820,9 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 	{
 		HDC hdc = ::CreateCompatibleDC(nullptr);
 		WCHAR label[64];
-		StringCchPrintfW(label, _countof(label), XgLoadString(IDS_DOWNNUMBER).c_str(), 100);
+		StringCchPrintfW(label, _countof(label), XgIsUserJapanese() ? L" タテ%d " : L" D%d ", 100);
 		MStringW strLabel = label;
-		::SelectObject(hdc, ::GetStockObject(SYSTEM_FIXED_FONT));
+		::SelectObject(hdc, m_hCaptionFont ? m_hCaptionFont : ::GetStockObject(SYSTEM_FIXED_FONT));
 		::GetTextExtentPoint32W(hdc, strLabel.data(), INT(strLabel.size()), &size1);
 		::SelectObject(hdc, m_hCluesFont);
 		::GetTextExtentPoint32W(hdc, strLabel.data(), INT(strLabel.size()), &size2);
@@ -1263,19 +1263,19 @@ BOOL MCluesWnd::CreateControls(HWND hwnd) {
 
 	// タテのカギのタイトル。
 	DWORD style = WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_NOTIFY | SS_CENTER | SS_CENTERIMAGE;
-	hwndCtrl = ::CreateWindowW(TEXT("STATIC"), XgLoadString(IDS_DOWN).c_str(), style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
+	hwndCtrl = ::CreateWindowW(TEXT("STATIC"), XgIsUserJapanese() ? L"【 タテのカギ 】" : L"** DOWN **", style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
 	if (hwndCtrl == nullptr)
 		return FALSE;
 	m_hwndVertCaptionStatic = hwndCtrl;
-	::SendMessageW(hwndCtrl, WM_SETFONT, WPARAM(::GetStockObject(SYSTEM_FIXED_FONT)), TRUE);
+	::SendMessageW(hwndCtrl, WM_SETFONT, WPARAM(m_hCaptionFont ? m_hCaptionFont : ::GetStockObject(SYSTEM_FIXED_FONT)), TRUE);
 
 	// ヨコのカギのタイトル。
 	style = WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_NOTIFY | SS_CENTER | SS_CENTERIMAGE;
-	hwndCtrl = ::CreateWindowW(TEXT("STATIC"), XgLoadString(IDS_ACROSS).c_str(), style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
+	hwndCtrl = ::CreateWindowW(TEXT("STATIC"), XgIsUserJapanese() ? L"【 ヨコのカギ 】" : L"** ACROSS **", style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
 	if (hwndCtrl == nullptr)
 		return FALSE;
 	m_hwndHorzCaptionStatic = hwndCtrl;
-	::SendMessageW(hwndCtrl, WM_SETFONT, WPARAM(::GetStockObject(SYSTEM_FIXED_FONT)), TRUE);
+	::SendMessageW(hwndCtrl, WM_SETFONT, WPARAM(m_hCaptionFont ? m_hCaptionFont : ::GetStockObject(SYSTEM_FIXED_FONT)), TRUE);
 
 	MClueEditData *data;
 	WCHAR sz[256];
@@ -1283,7 +1283,7 @@ BOOL MCluesWnd::CreateControls(HWND hwnd) {
 	// タテのカギについて。
 	for (const auto& hint : m_vVertInfo) {
 		// 左側のラベルを作成。
-		StringCchPrintfW(sz, _countof(sz), XgLoadString(IDS_DOWNNUMBER).c_str(), hint.m_number);
+		StringCchPrintfW(sz, _countof(sz), XgIsUserJapanese() ? L" タテ%d " : L" D%d ", hint.m_number);
 		style = WS_CHILD | WS_VISIBLE | SS_RIGHT | SS_NOPREFIX | SS_NOTIFY | SS_CENTERIMAGE;
 		hwndCtrl = ::CreateWindowW(TEXT("STATIC"), sz, style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
 		assert(hwndCtrl);
@@ -1311,7 +1311,7 @@ BOOL MCluesWnd::CreateControls(HWND hwnd) {
 	// ヨコのカギについて。
 	for (const auto& hint : m_vHorzInfo) {
 		// 左側のラベルを作成。
-		StringCchPrintfW(sz, _countof(sz), XgLoadString(IDS_ACROSSNUMBER).c_str(), hint.m_number);
+		StringCchPrintfW(sz, _countof(sz), XgIsUserJapanese() ? L" ヨコ%d " : L" A%d ", hint.m_number);
 		style = WS_CHILD | WS_VISIBLE | SS_RIGHT | SS_NOPREFIX | SS_NOTIFY | SS_CENTERIMAGE;
 		hwndCtrl = ::CreateWindowW(TEXT("STATIC"), sz, style, 0, 0, 0, 0, hwnd, nullptr, xg_hInstance, nullptr);
 		assert(hwndCtrl);
@@ -1382,6 +1382,18 @@ BOOL MCluesWnd::OnCreate(HWND hwnd, LPCREATESTRUCT /*lpCreateStruct*/) {
 	if (m_hCluesFont == nullptr)
 		m_hCluesFont = HFONT(::GetStockObject(DEFAULT_GUI_FONT));
 
+	// カギのタイトル用に SYSTEM_FIXED_FONT を太字にしたフォントを用意する。
+	if (m_hCaptionFont)
+		::DeleteObject(m_hCaptionFont);
+	{
+		LOGFONTW lf = {};
+		::GetObjectW(::GetStockObject(SYSTEM_FIXED_FONT), sizeof(lf), &lf);
+		lf.lfWeight = FW_BOLD;
+		m_hCaptionFont = ::CreateFontIndirectW(&lf);
+		if (m_hCaptionFont == nullptr)
+			m_hCaptionFont = HFONT(::GetStockObject(SYSTEM_FIXED_FONT));
+	}
+
 	if (m_bDocked && !CreateDockControls(hwnd))
 		return FALSE;
 	if (!CreateControls(m_hwndScroll))
@@ -1417,6 +1429,10 @@ void MCluesWnd::OnDestroy(HWND hwnd) {
 
 	::DeleteObject(m_hCluesFont);
 	m_hCluesFont = nullptr;
+	if (m_hCaptionFont) {
+		::DeleteObject(m_hCaptionFont);
+		m_hCaptionFont = nullptr;
+	}
 
 	if (m_bDocked && m_hwndOwner)
 		::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
@@ -1501,6 +1517,17 @@ void MCluesWnd::OnKey(HWND hwnd, UINT vk, BOOL fDown, int cRepeat, UINT flags) n
 	default:
 		break;
 	}
+}
+
+// WM_VSCROLL
+void MCluesWnd::OnVScroll(HWND /*hwnd*/, HWND /*hwndCtl*/, UINT code, int pos) noexcept {
+	m_svHintsScrollView.Scroll(SB_VERT, code, pos);
+}
+
+// WM_GETMINMAXINFO
+void MCluesWnd::OnGetMinMaxInfo(HWND hwnd, LPMINMAXINFO lpMinMaxInfo) noexcept {
+	lpMinMaxInfo->ptMinTrackSize.x = XG_CLUES_DOCK_MIN_WIDTH;
+	lpMinMaxInfo->ptMinTrackSize.y = 128;
 }
 
 // ズーム。
