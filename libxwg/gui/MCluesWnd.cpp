@@ -15,6 +15,14 @@ static constexpr LPCWSTR XG_CLUES_DOCK_PREVIEW_CLASS = L"XgCluesDockPreview";
 static constexpr UINT XG_CLUES_SC_DOCK_LEFT = 0x0F10;
 static constexpr UINT XG_CLUES_SC_DOCK_RIGHT = 0x0F20;
 
+// 指定スタイルでの「外寸幅 - 客領域幅」を返す。
+// ドッキング⇔フローティングの切替で、見た目の幅(客領域幅)を保つために使う。
+static INT XgGetFrameExtraWidth(DWORD style, DWORD exStyle) {
+	RECT rc = { 0, 0, 100, 100 };
+	::AdjustWindowRectEx(&rc, style, FALSE, exStyle);
+	return INT(rc.right - rc.left) - 100;
+}
+
 // ヘッダーのボタン・メニューの文字列。
 enum XG_DOCK_TEXT {
 	XG_DOCK_TEXT_RESTORE, XG_DOCK_TEXT_CLOSE,
@@ -450,16 +458,21 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 	DestroyDockPreview();
 	RECT rc;
 	::GetWindowRect(m_hwnd, &rc);
+	// 切替前の客領域幅。切替後も同じ客領域幅になるように引き継ぐ。
+	RECT rcClientOld = {};
+	::GetClientRect(m_hwnd, &rcClientOld);
+	const INT nClientW = INT(rcClientOld.right - rcClientOld.left);
 	const LONG_PTR oldStyle = ::GetWindowLongPtrW(m_hwnd, GWL_STYLE);
 
 	if (bDocked) {
-		// フローティング時の位置・サイズを保存し、幅をドッキング幅として引き継ぐ
-		// （ドッキング時の高さはオーナー側のレイアウトで決まる）。
+		// フローティング時の位置・サイズを保存し、客領域幅を保ったまま
+		// ドッキング幅にする（ドッキング時の高さはオーナー側のレイアウトで決まる）。
 		m_nWindowX = rc.left;
 		m_nWindowY = rc.top;
 		m_nWindowCX = (std::max)(INT(rc.right - rc.left), XG_CLUES_DOCK_MIN_WIDTH);
 		m_nWindowCY = (std::max)(INT(rc.bottom - rc.top), 128);
-		m_nDockWidth = GetDockWidthFor(m_nWindowCX);
+		m_nDockWidth = GetDockWidthFor(
+			nClientW + XgGetFrameExtraWidth(WS_CHILD | WS_BORDER, 0));
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
 			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME)) |
@@ -476,10 +489,13 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		::SetWindowPos(m_hwnd, nullptr, 0, 0, m_nDockWidth, 250,
 			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 	} else {
-		// ドッキング中に変更した幅を保存し、フローティング時は直前の
-		// フローティングサイズ（ドッキング時に保存済み）を復元する。
+		// ドッキング中に変更した幅を保存し、フローティング時は客領域幅を
+		// 保ったまま幅を決める（高さは直前のフローティングの値を復元する）。
 		m_nDockWidth = GetDockWidthFor(INT(rc.right - rc.left));
-		m_nWindowCX = (std::max)(m_nWindowCX, XG_CLUES_DOCK_MIN_WIDTH);
+		m_nWindowCX = (std::max)(XG_CLUES_DOCK_MIN_WIDTH,
+			nClientW + XgGetFrameExtraWidth(
+				WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
+				WS_EX_TOOLWINDOW));
 		m_nWindowCY = (std::max)(m_nWindowCY, 128);
 		DestroyDockControls();
 		m_bDocked = FALSE;
