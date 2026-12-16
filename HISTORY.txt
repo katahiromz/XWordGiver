@@ -528,6 +528,7 @@
     - Added the ability to save to a file at the end of the pipeline.
     - AI Helper now enables repetitive tasks.
 - 20XX-YY-ZZ ver.5.5.2
+    - Ensured that the layout of the "Clues" window does not break even when the key text changes by AI Helper.
 
 # 開発履歴 (Japanese)
 
@@ -1403,3 +1404,4 @@
     - パイプラインの最後にファイルに保存できるようにした（「ナンクロ作って保存して。」）。
     - AIヘルパーで繰り返し処理が可能に（「ナンクロ２個作って」）。
 - 20XX-YY-ZZ ver.5.5.2
+    - AIヘルパーによりカギ文章が変わったときでも「ヒント」ウィンドウのレイアウトが崩れないようにした。

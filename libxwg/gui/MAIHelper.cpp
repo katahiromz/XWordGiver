@@ -1555,8 +1555,12 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 	}
 
 	// カギ GUI を一度だけ更新。
-	if (clueApplied > 0 && m_hMainWnd.m_hCluesWnd)
+	if (clueApplied > 0 && m_hMainWnd.m_hCluesWnd) {
 		m_hMainWnd.m_hCluesWnd.SetHintsData();
+		// 複数行ヒントなどでレイアウトが変わることがあるので再配置する。
+    	// （PROMPT_TYPE_GENERATE_CLUE / GENERATE_CLUES_ALL の結果反映時など）
+    	::PostMessageW(m_hMainWnd.m_hCluesWnd, WM_SIZE, 0, 0);
+	}
 
 	// 変更があった場合のみUndo登録する。
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_CLUES, !bChanged);
