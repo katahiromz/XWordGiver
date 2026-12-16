@@ -530,6 +530,7 @@
 - 20XX-YY-ZZ ver.5.5.2
     - Ensured that the layout of "Clues" window does not break even when the key text changes by AI Helper.
     - Improved "Clues" window.
+    - Improved "AI Helper Console".
 
 # 開発履歴 (Japanese)
 
@@ -1407,3 +1408,4 @@
 - 20XX-YY-ZZ ver.5.5.2
     - AIヘルパーによりカギ文章が変わったときでも「ヒント」ウィンドウのレイアウトが崩れないようにした。
     - 「ヒント」ウィンドウを改良。
+    - 「AIヘルパーコンソール」を改良。

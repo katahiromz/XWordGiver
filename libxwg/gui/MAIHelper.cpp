@@ -3939,7 +3939,11 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 		if (m_hwndOwner && ::IsWindow(m_hwndOwner))
 			::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 	} else {
-		m_nCX = (std::max)(INT(rc.right - rc.left), 280);
+		// 横幅はドッキング中のコンテンツ全幅を使わない。
+		// ドッキング時に保存したフローティング幅(m_nCX)を復元する。
+		// 高さはスプリッタで調整したドック高さを引き継ぐ。
+		if (m_nCX == CW_USEDEFAULT || m_nCX < 280)
+			m_nCX = 480;
 		m_nCY = (std::max)(INT(rc.bottom - rc.top), 200);
 		DestroyDockControls();
 		m_bDocked = FALSE;
@@ -3955,8 +3959,12 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 			MONITORINFO mi = { sizeof(mi) };
 			if (::GetMonitorInfoW(::MonitorFromRect(&rcFloat, MONITOR_DEFAULTTONEAREST), &mi)) {
 				const RECT& rcWork = mi.rcWork;
-				m_nCX = (std::min)(m_nCX, INT(rcWork.right - rcWork.left));
-				m_nCY = (std::min)(m_nCY, INT(rcWork.bottom - rcWork.top));
+				const INT workW = rcWork.right - rcWork.left;
+				const INT workH = rcWork.bottom - rcWork.top;
+				// 作業領域全体に広がらないよう、幅は作業領域の 2/3 までに抑える。
+				const INT maxFloatW = (std::max)(280, workW * 2 / 3);
+				m_nCX = (std::min)(m_nCX, maxFloatW);
+				m_nCY = (std::min)(m_nCY, workH);
 				if (m_nX == CW_USEDEFAULT) m_nX = rcWork.left + 40;
 				if (m_nY == CW_USEDEFAULT) m_nY = rcWork.top + 40;
 				m_nX = (std::max)(INT(rcWork.left), (std::min)(m_nX, INT(rcWork.right) - m_nCX));
