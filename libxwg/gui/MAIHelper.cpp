@@ -3760,6 +3760,31 @@ LRESULT CALLBACK MAIHelper::DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam
 	return ::DefSubclassProc(hwnd, uMsg, wParam, lParam);
 }
 
+// 指定スタイルでの「外寸高さ - 客領域高さ」を返す。
+static INT XgGetFrameExtraHeight(DWORD style, DWORD exStyle) {
+	RECT rc = { 0, 0, 100, 100 };
+	::AdjustWindowRectEx(&rc, style, FALSE, exStyle);
+	return INT(rc.bottom - rc.top) - 100;
+}
+
+// フローティング時の外寸高さを、同じ中身の高さになるドッキング時の外寸高さに変換する。
+// フローティングはタイトルバーと太枠、ドッキングは疑似ヘッダーと細い枠なので、
+// 外寸をそのまま引き継ぐと中身の高さが変わってしまう。
+static INT XgFloatToDockHeight(INT nFloatOuterHeight) {
+	const INT floatExtra = XgGetFrameExtraHeight(
+		WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, WS_EX_TOOLWINDOW);
+	const INT dockExtra = XgGetFrameExtraHeight(WS_CHILD | WS_BORDER, 0);
+	return nFloatOuterHeight - floatExtra + XG_AIHELPER_DOCK_HEADER_HEIGHT + dockExtra;
+}
+
+// ドッキング時の外寸高さを、同じ中身の高さになるフローティング時の外寸高さに変換する。
+static INT XgDockToFloatHeight(INT nDockOuterHeight) {
+	const INT floatExtra = XgGetFrameExtraHeight(
+		WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, WS_EX_TOOLWINDOW);
+	const INT dockExtra = XgGetFrameExtraHeight(WS_CHILD | WS_BORDER, 0);
+	return nDockOuterHeight - dockExtra - XG_AIHELPER_DOCK_HEADER_HEIGHT + floatExtra;
+}
+
 INT MAIHelper::GetDockHeightFor(INT nFloatHeight) const {
 	HWND hwndBase = m_hwndOwner;
 	if (!hwndBase || !::IsWindow(hwndBase))
@@ -3804,7 +3829,7 @@ INT MAIHelper::GetDockCandidate(const RECT& rcWindow, RECT& rcPreview) const {
 	if (contentH <= 0 || contentW <= 0)
 		return 0;
 	const INT heightMax = (std::max)(0, contentH - 128 - XG_AIHELPER_DOCK_SPLITTER_HEIGHT);
-	const INT height = (std::min)(GetDockHeightFor(INT(rcWindow.bottom - rcWindow.top)), heightMax);
+	const INT height = (std::min)(GetDockHeightFor(XgFloatToDockHeight(INT(rcWindow.bottom - rcWindow.top))), heightMax);
 	if (height <= 0)
 		return 0;
 
@@ -3921,7 +3946,8 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 		m_nY = rc.top;
 		m_nCX = rc.right - rc.left;
 		m_nCY = rc.bottom - rc.top;
-		m_nDockHeight = GetDockHeightFor(m_nCY);
+		// 中身の高さを保ったままドッキング高さにする。
+		m_nDockHeight = GetDockHeightFor(XgFloatToDockHeight(m_nCY));
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
 			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME | DS_ABSALIGN)) |
@@ -3941,10 +3967,11 @@ BOOL MAIHelper::SetDocked(BOOL bDocked) {
 	} else {
 		// 横幅はドッキング中のコンテンツ全幅を使わない。
 		// ドッキング時に保存したフローティング幅(m_nCX)を復元する。
-		// 高さはスプリッタで調整したドック高さを引き継ぐ。
+		// 高さはスプリッタで調整したドック高さを、中身の高さを保ったまま引き継ぐ。
 		if (m_nCX == CW_USEDEFAULT || m_nCX < 280)
 			m_nCX = 480;
-		m_nCY = (std::max)(INT(rc.bottom - rc.top), 200);
+		m_nCY = (std::max)(XG_AIHELPER_DOCK_MIN_HEIGHT,
+			XgDockToFloatHeight(INT(rc.bottom - rc.top)));
 		DestroyDockControls();
 		m_bDocked = FALSE;
 		::SetWindowLongPtrW(m_hwnd, GWL_STYLE,
