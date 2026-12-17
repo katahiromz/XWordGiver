@@ -3158,6 +3158,7 @@ void MMainWnd::OpenConfigPropSheet(HWND hwnd, INT nIndex) {
 	page5.m_bAIWatchesBoard = m_bAIWatchesBoard;
 	page5.m_bAIWatchesClues = m_bAIWatchesClues;
 	page5.m_bAIWatchesMarking = m_bAIWatchesMarking;
+	page5.m_bAIWatchesTags = m_bAIWatchesTags;
 	page5.m_fnApply = [&]() {
 		m_ai_helper.m_provider = page5.m_ai_provider;
 		m_ai_helper.m_model = page5.m_ai_model;
@@ -3165,6 +3166,7 @@ void MMainWnd::OpenConfigPropSheet(HWND hwnd, INT nIndex) {
 		m_bAIWatchesBoard = page5.m_bAIWatchesBoard;
 		m_bAIWatchesClues = page5.m_bAIWatchesClues;
 		m_bAIWatchesMarking = page5.m_bAIWatchesMarking;
+		m_bAIWatchesTags = page5.m_bAIWatchesTags;
 	};
 #ifndef NDEBUG
 	// 「上級者向け」タブ。

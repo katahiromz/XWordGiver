@@ -19,6 +19,7 @@ public:
 	BOOL m_bAIWatchesBoard = TRUE;
 	BOOL m_bAIWatchesClues = TRUE;
 	BOOL m_bAIWatchesMarking = TRUE;
+	BOOL m_bAIWatchesTags = TRUE;
     HBITMAP m_hbm = nullptr;
 	// 適用(PSN_APPLY)が成功したときに呼ばれる。
 	std::function<void()> m_fnApply;
@@ -101,6 +102,7 @@ public:
 		CheckDlgButton(hwnd, chx1, m_bAIWatchesBoard ? BST_CHECKED : BST_UNCHECKED);
 		CheckDlgButton(hwnd, chx2, m_bAIWatchesClues ? BST_CHECKED : BST_UNCHECKED);
 		CheckDlgButton(hwnd, chx3, m_bAIWatchesMarking ? BST_CHECKED : BST_UNCHECKED);
+		CheckDlgButton(hwnd, chx4, m_bAIWatchesTags ? BST_CHECKED : BST_UNCHECKED);
 
 		return TRUE;
 	}
@@ -222,6 +224,7 @@ public:
 				m_bAIWatchesBoard = (IsDlgButtonChecked(hwnd, chx1) == BST_CHECKED);
 				m_bAIWatchesClues = (IsDlgButtonChecked(hwnd, chx2) == BST_CHECKED);
 				m_bAIWatchesMarking = (IsDlgButtonChecked(hwnd, chx3) == BST_CHECKED);
+				m_bAIWatchesTags = (IsDlgButtonChecked(hwnd, chx4) == BST_CHECKED);
 
 				if (m_fnApply)
 					m_fnApply();

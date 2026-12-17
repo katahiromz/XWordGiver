@@ -1537,7 +1537,7 @@ FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
     PUSHBUTTON "&Open app folder", psh3, 40, 110, 185, 40, BS_MULTILINE
 }
 
-IDD_AIHELPER DIALOGEX 0, 0, 270, 255
+IDD_AIHELPER DIALOGEX 0, 0, 270, 275
 CAPTION "AI Helper"
 STYLE DS_MODALFRAME | WS_POPUPWINDOW | WS_CAPTION
 FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
@@ -1554,10 +1554,11 @@ FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
     EDITTEXT edt2, 7, 128, 258, 55, ES_AUTOVSCROLL | ES_MULTILINE | WS_VSCROLL
     PUSHBUTTON "R&eset all", psh2, 195, 189, 70, 15
     LTEXT "$(CLUE) is the clue name. $(TODAY) is today's date.\r\n(* ... *) is invisible. [[ ... ]] is a system command.", -1, 5, 190, 170, 20
-    GROUPBOX "Information provision", -1, 9, 216, 256, 33
+    GROUPBOX "Information provision", -1, 9, 216, 256, 53
     AUTOCHECKBOX "&Board", chx1, 20, 228, 60, 14
     AUTOCHECKBOX "&Clues", chx2, 90, 229, 60, 14
     AUTOCHECKBOX "&Double frame candidates", chx3, 157, 229, 100, 14
+    AUTOCHECKBOX "T&ags", chx4, 20, 248, 60, 14
 }
 
 IDD_AIHELPERCONSOLE DIALOGEX 0, 0, 283, 93
