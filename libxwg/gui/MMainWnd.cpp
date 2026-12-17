@@ -1120,6 +1120,7 @@ void MMainWnd::ResetSettings() {
 	m_bAIWatchesBoard = TRUE;
 	m_bAIWatchesClues = TRUE;
 	m_bAIWatchesMarking = TRUE;
+	m_bAIWatchesTags = TRUE;
 }
 
 // 設定を読み込む。
@@ -1390,7 +1391,7 @@ BOOL MMainWnd::LoadSettings() {
 	if (!app_key.QueryDword(L"ServerAccessConfirmed", dwValue)) {
 		m_bServerAccessConfirmed = !!dwValue;
 	}
-	// AIの監視対称。
+	// AIの監視対象。
 	if (!app_key.QueryDword(L"AIWatchesBoard", dwValue)) {
 		m_bAIWatchesBoard = !!dwValue;
 	}
@@ -1399,6 +1400,9 @@ BOOL MMainWnd::LoadSettings() {
 	}
 	if (!app_key.QueryDword(L"AIWatchesMarking", dwValue)) {
 		m_bAIWatchesMarking = !!dwValue;
+	}
+	if (!app_key.QueryDword(L"AIWatchesTags", dwValue)) {
+		m_bAIWatchesTags = !!dwValue;
 	}
 
 	// プロンプトの個数が変わっているか？
@@ -1532,10 +1536,11 @@ BOOL MMainWnd::SaveSettings() {
 		app_key.SetSz(szFormat, m_ai_helper.m_promptMapping[i].c_str());
 	}
 	app_key.SetDword(L"ServerAccessConfirmed", m_bServerAccessConfirmed);
-	// AIの監視対称。
+	// AIの監視対象。
 	app_key.SetDword(L"AIWatchesBoard", m_bAIWatchesBoard);
 	app_key.SetDword(L"AIWatchesClues", m_bAIWatchesClues);
 	app_key.SetDword(L"AIWatchesMarking", m_bAIWatchesMarking);
+	app_key.SetDword(L"AIWatchesTags", m_bAIWatchesTags);
 
 	// 製品番号
 	app_key.SetSz(L"ProductVersion", XWORDGIVER_VERSION_W);
