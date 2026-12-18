@@ -1315,6 +1315,10 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		}
 	}
 
+	if (m_hMainWnd.m_bAIWatchesDictList) {
+		// TODO: 辞書リスト。
+	}
+
 	ret += GetPipelineStatusText();
 	return ret;
 }
@@ -1405,6 +1409,10 @@ MStringW MAIHelper::GetAIStatus_en() {
 			ret += XgStrJoin(m_hMainWnd.m_dict.m_available_tags, L",");
 			ret += L"  in current dictionary. ";
 		}
+	}
+
+	if (m_hMainWnd.m_bAIWatchesDictList) {
+		// TODO: 辞書リスト。
 	}
 
 	ret += GetPipelineStatusText();

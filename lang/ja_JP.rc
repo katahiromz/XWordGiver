@@ -1563,6 +1563,7 @@ FONT 9, "MS UI Gothic", 0, 0, 128 // SHIFTJIS_CHARSET
     AUTOCHECKBOX "カギ(&C)", chx2, 90, 229, 60, 14
     AUTOCHECKBOX "二重マス単語の候補(&D)", chx3, 157, 229, 100, 14
     AUTOCHECKBOX "タグ情報(&A)", chx4, 20, 248, 60, 14
+    AUTOCHECKBOX "辞書リスト(&L)", chx5, 90, 249, 60, 14
 }
 
 IDD_AIHELPERCONSOLE DIALOGEX 0, 0, 283, 93

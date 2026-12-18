@@ -1128,6 +1128,7 @@ void MMainWnd::ResetSettings() {
 	m_bAIWatchesClues = TRUE;
 	m_bAIWatchesMarking = TRUE;
 	m_bAIWatchesTags = TRUE;
+	m_bAIWatchesDictList = TRUE;
 }
 
 // 設定を読み込む。
@@ -1416,6 +1417,9 @@ BOOL MMainWnd::LoadSettings() {
 	if (!app_key.QueryDword(L"AIWatchesTags", dwValue)) {
 		m_bAIWatchesTags = !!dwValue;
 	}
+	if (!app_key.QueryDword(L"AIWatchesDictList", dwValue)) {
+		m_bAIWatchesDictList = !!dwValue;
+	}
 
 	// プロンプトの個数が変わっているか？
 	BOOL bPromptSizeChange = 
@@ -1556,6 +1560,7 @@ BOOL MMainWnd::SaveSettings() {
 	app_key.SetDword(L"AIWatchesClues", m_bAIWatchesClues);
 	app_key.SetDword(L"AIWatchesMarking", m_bAIWatchesMarking);
 	app_key.SetDword(L"AIWatchesTags", m_bAIWatchesTags);
+	app_key.SetDword(L"AIWatchesDictList", m_bAIWatchesDictList);
 
 	// 製品番号
 	app_key.SetSz(L"ProductVersion", XWORDGIVER_VERSION_W);
@@ -3174,6 +3179,7 @@ void MMainWnd::OpenConfigPropSheet(HWND hwnd, INT nIndex) {
 	page5.m_bAIWatchesClues = m_bAIWatchesClues;
 	page5.m_bAIWatchesMarking = m_bAIWatchesMarking;
 	page5.m_bAIWatchesTags = m_bAIWatchesTags;
+	page5.m_bAIWatchesDictList = m_bAIWatchesDictList;
 	page5.m_fnApply = [&]() {
 		m_ai_helper.m_provider = page5.m_ai_provider;
 		m_ai_helper.m_model = page5.m_ai_model;
@@ -3182,6 +3188,7 @@ void MMainWnd::OpenConfigPropSheet(HWND hwnd, INT nIndex) {
 		m_bAIWatchesClues = page5.m_bAIWatchesClues;
 		m_bAIWatchesMarking = page5.m_bAIWatchesMarking;
 		m_bAIWatchesTags = page5.m_bAIWatchesTags;
+		m_bAIWatchesDictList = page5.m_bAIWatchesDictList;
 	};
 #ifndef NDEBUG
 	// 「上級者向け」タブ。

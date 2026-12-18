@@ -270,6 +270,7 @@ public:
 	BOOL m_bAIWatchesClues = TRUE;
 	BOOL m_bAIWatchesMarking = TRUE;
 	BOOL m_bAIWatchesTags = TRUE;
+	BOOL m_bAIWatchesDictList = TRUE;
 
 	MStringW GetRowOrColumnText(BOOL bRow, INT iRowOrCol);
 	BOOL __fastcall SetHintText(INT number, BOOL bDown, const MStringW& text);
