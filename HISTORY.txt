@@ -532,6 +532,7 @@
     - Improved "Clues" window.
     - Improved "AI Helper Console".
     - Modified the system to save the policy value ​​to the registry.
+    - Modified the system to save the current dictionary ​​selection to the registry.
 
 # 開発履歴 (Japanese)
 
@@ -1411,3 +1412,4 @@
     - 「ヒント」ウィンドウを改良。
     - 「AIヘルパーコンソール」を改良。
     - ルール値をレジストリに保存するようにした。
+    - 現在の辞書選択をレジストリに保存するようにした。

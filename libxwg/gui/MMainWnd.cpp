@@ -1111,6 +1111,10 @@ void MMainWnd::ResetSettings() {
 	m_dirs_save_to.clear();
 	m_dirs_save_to.emplace_back(szPath);
 
+	// 辞書。
+	m_dict_name.clear();
+	ChooseDict();
+
 	// 音声
 	ZeroMemory(m_aszSoundFiles, sizeof(m_aszSoundFiles));
 
@@ -1321,6 +1325,11 @@ BOOL MMainWnd::LoadSettings() {
 		m_dirs_save_to.emplace_back(szPath);
 	}
 
+	// 辞書。
+	if (!app_key.QuerySz(L"DictName", text, _countof(text)) && PathFileExistsW(text)) {
+		m_dict_name = text;
+	}
+
 	// 最近使ったファイルのリストを取得する。
 	if (!app_key.QueryDword(L"Recents", dwValue)) {
 		m_recently_used_files.clear();
@@ -1523,6 +1532,9 @@ BOOL MMainWnd::SaveSettings() {
 	app_key.SetSz(L"SoundFile0", m_aszSoundFiles[0]);
 	app_key.SetSz(L"SoundFile1", m_aszSoundFiles[1]);
 	app_key.SetSz(L"SoundFile2", m_aszSoundFiles[2]);
+
+	// 辞書。
+	app_key.SetSz(L"DictName", m_dict_name.c_str());
 
 	// AI関連。
 	app_key.SetSz(L"AIProvider", m_ai_helper.m_provider.c_str());
