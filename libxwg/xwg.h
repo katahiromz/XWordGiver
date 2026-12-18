@@ -73,6 +73,7 @@ extern HANDLE xg_hHeap; // ヒープ。
 #define XG_UNDO_VIEW 3
 #define XG_UNDO_RULES 4
 #define XG_UNDO_MARKS 5
+#define XG_UNDO_DICT 6
 
 // 日本語ロケール。
 #define XG_JPN_LOCALE MAKELCID(MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT), SORT_DEFAULT)

@@ -2727,12 +2727,14 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 		if (ID_DICTIONARY00 <= id && id <= ID_DICTIONARY63) { // 辞書選択？
 			size_t index = id - ID_DICTIONARY00;
 			if (index < m_dict_list.size()) {
+				SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_DICT, 0);
 				if (m_dict_name != m_dict_list[index].m_pathname) {
 					m_dict_name = m_dict_list[index].m_pathname;
 					m_dict.load_file(m_dict_name.c_str());
 				} else {
 					m_dict.refresh();
 				}
+				SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_DICT, 0);
 			}
 		} else if (ID_RECENT_00 <= id && id <= ID_RECENT_09) { // 最近使ったファイル？
 			OnRecent(hwnd, id - ID_RECENT_00);
@@ -2990,7 +2992,9 @@ BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 	}
 	if (!bFlag)
 		return FALSE;
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_DICT, 0);
 	m_dict.set_theme_tags(str);
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_DICT, 0);
 	UpdateStatusBar();
 	return TRUE;
 }
@@ -5129,11 +5133,13 @@ void MMainWnd::OnThemeTags(HWND hwnd) {
 	if (dialog.DoModal(hwnd) != IDOK)
 		return;
 
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_DICT, 0);
 	m_dict.load_file(m_dict_name.c_str());
 	m_dict.set_theme_tags(dialog.m_theme_tags);
 	m_dict.m_priority_tags = dialog.m_priority_tags;
 	m_dict.m_forbidden_tags = dialog.m_forbidden_tags;
 	m_dict.update_theme_words();
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_DICT, 0);
 	UpdateStatusBar();
 }
 

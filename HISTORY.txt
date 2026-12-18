@@ -536,6 +536,7 @@
     - Updated AI Helper to output the file path and name to AI Console when saving a file.
     - Enabled the execution of multiple system commands at once from the user side.
     - AI Information provision: Added settings for "tags" and "dictionary list."
+    - Added the ability to revert dictionary selection and theme tag settings.
 
 # 開発履歴 (Japanese)
 
@@ -1419,3 +1420,4 @@
     - AIヘルパーでファイル保存時にパスファイル名をAIコンソールに出力するようにした。
     - ユーザー側から複数のシステムコマンドを一度に実行できるようにした。
     - AI情報提供：「タグ情報」「辞書リスト」設定を追加。
+    - 辞書の選択とテーマタグ設定を元に戻せるようにした。

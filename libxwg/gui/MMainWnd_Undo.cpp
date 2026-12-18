@@ -151,6 +151,28 @@ struct MUndoData_Marks : MUndoData {
 	}
 };
 
+// 辞書の元に戻す情報
+struct MUndoData_Dict : MUndoData {
+	MStringW m_dict_name;
+	MStringW m_theme_tags;
+
+	MUndoData_Dict(MMainWnd& hMainWnd) noexcept : MUndoData(hMainWnd, XG_UNDO_DICT)
+	{
+	}
+
+	void Get() override {
+		m_dict_name = m_hMainWnd.m_dict_name;
+		m_theme_tags = m_hMainWnd.m_dict.m_theme_tags;
+	}
+	void Apply() const override {
+		m_hMainWnd.m_dict_name = m_dict_name;
+		m_hMainWnd.m_dict.m_theme_tags = m_theme_tags;
+		m_hMainWnd.m_dict.load_file(m_dict_name.c_str());
+		m_hMainWnd.m_dict.set_theme_tags(m_theme_tags);
+		m_hMainWnd.UpdateStatusBar();
+	}
+};
+
 // すべての元に戻す情報
 struct MUndoData_All : MUndoData {
 	MBoardDisplay m_display;
@@ -168,6 +190,8 @@ struct MUndoData_All : MUndoData {
 	INT m_nRules;
 	std::vector<MBoardPos> m_vMarks;
 	MStringW m_strFileName;
+	MStringW m_dict_name;
+	MStringW m_theme_tags;
 
 	MUndoData_All(MMainWnd& hMainWnd) noexcept : MUndoData(hMainWnd, XG_UNDO_ALL)
 	{
@@ -189,6 +213,8 @@ struct MUndoData_All : MUndoData {
 		m_nRules = xg_nRules;
 		m_vMarks = m_hMainWnd.m_vMarks;
 		m_strFileName = m_hMainWnd.m_strFileName;
+		m_dict_name = m_hMainWnd.m_dict_name;
+		m_theme_tags = m_hMainWnd.m_dict.m_theme_tags;
 	}
 	void Apply() const override {
 		m_hMainWnd.DestroyCluesWnd();
@@ -207,6 +233,11 @@ struct MUndoData_All : MUndoData {
 		m_hMainWnd.m_strFileName = m_strFileName;
 		m_hMainWnd.SetRules0(m_nRules);
 		m_hMainWnd.m_vMarks = m_vMarks;
+		m_hMainWnd.m_dict_name = m_dict_name;
+		m_hMainWnd.m_dict.m_theme_tags = m_theme_tags;
+		m_hMainWnd.m_dict.load_file(m_dict_name.c_str());
+		m_hMainWnd.m_dict.set_theme_tags(m_theme_tags);
+		m_hMainWnd.UpdateStatusBar();
 		if (m_display.m_bSolved) {
 			m_hMainWnd.CreateCluesWnd(m_hMainWnd);
 		}
@@ -361,6 +392,7 @@ static std::shared_ptr<MUndoData_Clues> s_pUndoClues = nullptr;
 static std::shared_ptr<MUndoData_View> s_pUndoView = nullptr;
 static std::shared_ptr<MUndoData_Rules> s_pUndoRules = nullptr;
 static std::shared_ptr<MUndoData_Marks> s_pUndoMarks = nullptr;
+static std::shared_ptr<MUndoData_Dict> s_pUndoDict = nullptr;
 static std::shared_ptr<MUndoData_All> s_pUndoAll = nullptr;
 
 BOOL MMainWnd::CanUndo() const {
@@ -400,6 +432,7 @@ void MMainWnd::ClearUndoBuffer() {
 	s_pUndoView = nullptr;
 	s_pUndoRules = nullptr;
 	s_pUndoMarks = nullptr;
+	s_pUndoDict = nullptr;
 	s_pUndoAll = nullptr;
 }
 
@@ -545,6 +578,28 @@ BOOL MMainWnd::OnUndoUpdate(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 			auto pUndoMarks = std::make_shared<MUndoData_Marks>(*this);
 			pUndoMarks->Get();
 			s_pUndoMarks = pUndoMarks;
+			return TRUE;
+		}
+		break;
+	case XG_UNDO_DICT:
+		if (uMsg == XGWM_UNDO_UPDATED) {
+			if (bDontUndo) {
+				s_pUndoDict = nullptr;
+				return TRUE;
+			}
+			if (s_pUndoDict) {
+				auto pUndoMarks = std::make_shared<MUndoData_Dict>(*this);
+				pUndoMarks->Get();
+				s_undo_buffer.Commit(nType, s_pUndoDict, pUndoMarks);
+				s_pUndoDict = nullptr;
+				InvalidateImage();
+				return TRUE;
+			}
+		} else if (uMsg == XGWM_UNDO_UPDATING) {
+			s_pUndoDict = nullptr;
+			auto pUndoMarks = std::make_shared<MUndoData_Dict>(*this);
+			pUndoMarks->Get();
+			s_pUndoDict = pUndoMarks;
 			return TRUE;
 		}
 		break;
