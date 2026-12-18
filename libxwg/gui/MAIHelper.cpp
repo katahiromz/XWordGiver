@@ -1316,7 +1316,20 @@ MStringW MAIHelper::GetAIStatus_ja() {
 	}
 
 	if (m_hMainWnd.m_bAIWatchesDictList) {
-		// TODO: 辞書リスト。
+		// 辞書リスト。
+		for (size_t i = 0; i < m_hMainWnd.m_dict_list.size(); ++i) {
+			auto& dict = m_hMainWnd.m_dict_list[i];
+			ret += L"辞書 ";
+			ret += to_mstrW(i);
+			ret += L" は「";
+			ret += dict.m_friendly_name;
+			ret += L" (";
+			ret += dict.m_filename;
+			ret += L")」です。";
+		}
+		ret += L"現在の辞書は ";
+		ret += PathFindFileNameW(m_hMainWnd.m_dict_name.c_str());
+		ret += L"です。";
 	}
 
 	ret += GetPipelineStatusText();
@@ -1412,7 +1425,20 @@ MStringW MAIHelper::GetAIStatus_en() {
 	}
 
 	if (m_hMainWnd.m_bAIWatchesDictList) {
-		// TODO: 辞書リスト。
+		// 辞書リスト。
+		for (size_t i = 0; i < m_hMainWnd.m_dict_list.size(); ++i) {
+			auto& dict = m_hMainWnd.m_dict_list[i];
+			ret += L"Dictionary ";
+			ret += to_mstrW(i);
+			ret += L" is \"";
+			ret += dict.m_friendly_name;
+			ret += L" (";
+			ret += dict.m_filename;
+			ret += L")\". ";
+		}
+		ret += L"The current dictionary is: ";
+		ret += PathFindFileNameW(m_hMainWnd.m_dict_name.c_str());
+		ret += L". ";
 	}
 
 	ret += GetPipelineStatusText();
