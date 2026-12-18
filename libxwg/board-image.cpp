@@ -1494,6 +1494,10 @@ BOOL MBoardDisplay::Load() {
 	if (!app_key.QueryDword(L"Rows", dwValue)) {
 		nRows = dwValue;
 	}
+	if (!app_key.QueryDword(L"Rules", dwValue)) {
+		dwValue &= XG_VALID_RULES;
+		xg_nRules = dwValue | RULE_DONTDIVIDE;
+	}
 	m_board = std::move(MBoard(nColumns, nRows, xg_nRules));
 	m_solution = std::move(MBoard(nColumns, nRows, xg_nRules));
 
@@ -1610,6 +1614,7 @@ BOOL MBoardDisplay::Save() const {
 
 	app_key.SetDword(L"Rows", m_board.Rows());
 	app_key.SetDword(L"Cols", m_board.Columns());
+	app_key.SetDword(L"Rules", xg_nRules);
 
 	// 論理フォントを保存
 	{

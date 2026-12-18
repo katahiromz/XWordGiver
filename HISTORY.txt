@@ -531,6 +531,7 @@
     - Ensured that the layout of "Clues" window does not break even when the key text changes by AI Helper.
     - Improved "Clues" window.
     - Improved "AI Helper Console".
+    - Modified the system to save the policy value ​​to the registry.
 
 # 開発履歴 (Japanese)
 
@@ -1409,3 +1410,4 @@
     - AIヘルパーによりカギ文章が変わったときでも「ヒント」ウィンドウのレイアウトが崩れないようにした。
     - 「ヒント」ウィンドウを改良。
     - 「AIヘルパーコンソール」を改良。
+    - ルール値をレジストリに保存するようにした。
