@@ -534,6 +534,7 @@
     - Modified the system to save the policy value ​​to the registry.
     - Modified the system to save the current dictionary ​​selection to the registry.
     - Updated AI Helper to output the file path and name to AI Console when saving a file.
+    - Enabled the execution of multiple system commands at once from the user side.
 
 # 開発履歴 (Japanese)
 
@@ -1415,3 +1416,4 @@
     - ルール値をレジストリに保存するようにした。
     - 現在の辞書選択をレジストリに保存するようにした。
     - AIヘルパーでファイル保存時にパスファイル名をAIコンソールに出力するようにした。
+    - ユーザー側から複数のシステムコマンドを一度に実行できるようにした。

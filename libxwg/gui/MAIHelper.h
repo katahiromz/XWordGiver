@@ -187,7 +187,9 @@ public:
 	MStringW GetAIPreText();
 
 	// 「[[An:XXX]]」形式のシステムコマンドを解析して盤面・カギに反映する。
-	void ParseAndApplyCommands(PCWSTR pszLine);
+	// 1行に複数のコマンドがあってもすべて順に実行する。
+	// pnExecuted / pnFailed が非nullなら、実行を試みた件数と失敗した件数を返す。
+	void ParseAndApplyCommands(PCWSTR pszLine, INT* pnExecuted = nullptr, INT* pnFailed = nullptr);
 
 	//////////////////////////////////////////////////////////////////////
 	// アプリ向けの操作(GUIが有効ならウィンドウを開き、無効なら直接送る)

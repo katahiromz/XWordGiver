@@ -1460,7 +1460,8 @@ static bool FindNextAICommand(const MStringW& line, size_t& pos, MStringW& outKe
 // AIヘルパーからの出力行を解析し、「[[...:...]]」形式の
 // コマンドを見つけたら、該当するカギ文章を書き換える。
 // 1行に複数のコマンドが含まれていてもすべて処理する。
-void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
+void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine, INT* pnExecuted, INT* pnFailed) {
+	INT nExecuted = 0, nFailed = 0;
 	MStringW line = pszLine;
 	size_t pos = 0;
 
@@ -1496,13 +1497,16 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 		} else if (chType == L'G' || chType == L'g' || chType == L'Ｇ' || chType == L'ｇ') {
 			bGenerate = TRUE;
 		} else {
+			++nExecuted; ++nFailed; // 未知のコマンド
 			continue;
 		}
 
 		// 残り部分がすべて数字であることを確認し、番号を取得する。
 		auto numPart = key.substr(1);
-		if (numPart.empty())
+		if (numPart.empty()) {
+			++nExecuted; ++nFailed;
 			continue;
+		}
 		bool bAllDigits = true;
 		for (wchar_t ch : numPart) {
 			if (ch < L'0' || L'9' < ch) {
@@ -1510,21 +1514,28 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 				break;
 			}
 		}
-		if (!bAllDigits)
+		if (!bAllDigits) {
+			++nExecuted; ++nFailed;
 			continue;
+		}
 
-		// 番号
+		// 番号。G0(新規作成)は番号0が正しい。それ以外は1以上。
 		INT nNumber = _wtoi(numPart.c_str());
-		if (nNumber <= 0)
+		if (nNumber < 0 || (nNumber == 0 && !bGenerate)) {
+			++nExecuted; ++nFailed;
 			continue;
+		}
 
 		if (bGenerate) {
 			// G1/G2/G4 は非同期完了のことがある。完了時は MMainWnd 側でも
 			// OnPipelineCommandResult(TRUE, nNumber) を呼ぶこと。
 			// G5/G6 は同期的に結果が分かる。
 			const BOOL ok = m_hMainWnd.GenerateByAI(nNumber, text);
+			++nExecuted;
 			if (ok)
 				bChanged = true;
+			else
+				++nFailed;
 			// G5/G6/G7 は同期的に結果が分かる。G1〜G4 は完了コールバック側で通知。
 			if (nNumber == 5 || nNumber == 6 || nNumber == 7)
 				OnPipelineCommandResult(ok, nNumber);
@@ -1535,23 +1546,33 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 
 		if (bSetBoard) {
 			// 盤面の行または列を書き換える。
+			++nExecuted;
 			if (m_hMainWnd.SetBoardRowOrColumn(bRow, nNumber, text))
 				bChanged = true;
+			else
+				++nFailed;
 			continue;
 		}
 
 		// カギ文章を書き換える（Undo / GUI 更新はループ外で一括。ネストしない）。
-		if (!m_hMainWnd.m_bSolved)
+		++nExecuted;
+		if (!m_hMainWnd.m_bSolved) {
+			++nFailed;
 			continue;
+		}
+		bool bClueFound = false;
 		auto& info_vec = bDown ? m_hMainWnd.m_vVertInfo : m_hMainWnd.m_vHorzInfo;
 		for (size_t i = 0; i < info_vec.size(); ++i) {
 			if (info_vec[i].m_number != nNumber)
 				continue;
 			m_hMainWnd.m_word2clue[info_vec[i].m_word] = text;
 			bChanged = true;
+			bClueFound = true;
 			++clueApplied;
 			break;
 		}
+		if (!bClueFound)
+			++nFailed;
 	}
 
 	// カギ GUI を一度だけ更新。
@@ -1568,6 +1589,11 @@ void MAIHelper::ParseAndApplyCommands(PCWSTR pszLine) {
 	// パイプライン: このフラッシュで入ったカギをまとめて通知（途中で次ステップに進まない）。
 	if (clueApplied > 0)
 		OnPipelineCommandResult(TRUE, -1, clueApplied);
+
+	if (pnExecuted)
+		*pnExecuted = nExecuted;
+	if (pnFailed)
+		*pnFailed = nFailed;
 }
 
 
@@ -1664,9 +1690,22 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 
 	if (bIsCommand) {
 		AddLine(echo);
-		ParseAndApplyCommands(str.c_str());
-		AddLine(XgIsUserJapanese() ? L"[システム] システムコマンドを実行しました。"
-								   : L"[System] The system command has been executed. ");
+		// 複数のコマンドを順に実行し、件数と失敗数を報告する。
+		INT nExecuted = 0, nFailed = 0;
+		ParseAndApplyCommands(str.c_str(), &nExecuted, &nFailed);
+		WCHAR szMsg[128];
+		if (XgIsUserJapanese()) {
+			if (nFailed > 0)
+				StringCchPrintfW(szMsg, _countof(szMsg), L"[システム] システムコマンドを %d 件実行しました（うち %d 件は失敗）。", nExecuted, nFailed);
+			else
+				StringCchPrintfW(szMsg, _countof(szMsg), L"[システム] システムコマンドを %d 件実行しました。", nExecuted);
+		} else {
+			if (nFailed > 0)
+				StringCchPrintfW(szMsg, _countof(szMsg), L"[System] Executed %d system command(s) (%d failed).", nExecuted, nFailed);
+			else
+				StringCchPrintfW(szMsg, _countof(szMsg), L"[System] Executed %d system command(s).", nExecuted);
+		}
+		AddLine(szMsg);
 		return;
 	}
 
