@@ -131,6 +131,8 @@ public:
 		case chx1:
 		case chx2:
 		case chx3:
+		case chx4:
+		case chx5:
 			if (codeNotify == BN_CLICKED)
     			Changed(hwnd);
 			break;
