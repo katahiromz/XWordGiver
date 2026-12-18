@@ -335,6 +335,9 @@ BOOL MMainWnd::SaveFile1(HWND hwnd, LPCWSTR file, BOOL bUpdateMRU) {
 	m_bFileModified = FALSE;
 	MarkSaved();
 
+	// AIヘルパーのコンソールに保存したパスファイル名を出力する。
+	m_ai_helper.AddLine(MStringW(XgIsUserJapanese() ? L"ファイルを保存しました: " : L"File saved: ") + path);
+
 	UpdateTitleBarText();
 	UpdateToolBarUI();
 	return TRUE;
