@@ -11,6 +11,7 @@
 #include <cassert>
 #include <memory>
 #include <algorithm>
+#include <cwctype>
 #include <strsafe.h>
 #include "AIModelsDat.h"
 #include "marks.h"
@@ -1110,6 +1111,11 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
 				L"テーマ付き作成はアプリのパイプラインで進みます。ステータスにパイプライン状態が出ているときは、その状態に必要なコマンドだけを出し、重い生成系は1応答に1つまでにしてください。"
 				L"開始はユーザーの「〇〇らしい〜」依頼、または[[P:START:テーマ]]です。中止は「やめて」または[[P:CANCEL]]です。"
+				L"パイプラインは辞書の切り替えも行います。辞書の指定がなければ現在の辞書を使います。"
+				L"ユーザーが「漢字のクロスワード」「カナのナンクロ」「日本語のクロスワード」「英語のクロスワード」のように言えば、盤面生成の前にその辞書へ切り替えます。"
+				L"「四字熟語の二重マス」のように言えば、二重マスを設定する前に四字熟語の辞書へ切り替えます。"
+				L"明示するときは[[P:START:テーマ;DICT=kanji;MARKDICT=yoji]]と書きます(DICTは盤面用、MARKDICTは二重マス用。値はkana,kanji,english,japanese,yojiのいずれか)。"
+				L"パイプライン中の辞書切り替えはアプリが行うので、あなたが[[G9:m]]を出す必要はありません。パイプライン以外で辞書を変えたいときだけ、ステータスの辞書リストを見て[[G9:m]]を使ってください。"
 				L"[[G7:1]]で、完成したクロスワードをナンクロにすることができます。[[G7:0]]で、ナンクロモードを解除できます。"
 				L"[[G8:-]]で、現在のクロスワードを連番でファイルに保存できます。"
 				L"[[G9:m]]で、辞書mを選択します(mは自然数)。"
@@ -1184,6 +1190,11 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
 				L"Theme-based creation is driven by an app pipeline. When the status shows a pipeline state, output only the commands needed for that state, with at most one heavy generate command per reply. "
 				L"Start via the user's themed request or [[P:START:theme]]. Cancel with \"cancel\" or [[P:CANCEL]]. "
+				L"The pipeline also switches dictionaries. If no dictionary is specified, the current dictionary is used. "
+				L"When the user says things like \"a kanji crossword\", \"a kana NumCro\", \"a Japanese crossword\" or \"an English crossword\", the app switches to that dictionary before generating the board. "
+				L"When the user asks for e.g. \"four-character idioms (yojijukugo) as the double-frame word\", the app switches to the four-character-idiom dictionary before setting the double-frame word. "
+				L"The explicit form is [[P:START:theme;DICT=kanji;MARKDICT=yoji]] (DICT is for the board, MARKDICT is for the double-frame word; values are kana, kanji, english, japanese or yoji). "
+				L"The app does the dictionary switching inside the pipeline, so you need not output [[G9:m]] there. Use [[G9:m]] with the dictionary list in the status only when changing dictionaries outside the pipeline. "
 				L"Use `[[G7:1]]` to turn a completed crossword puzzle into a NumCro puzzle. Use `[[G7:0]]` to disable NumCro mode. "
 				L"Use `[[G8:-]]` to save the current crossword puzzle as file with a sequential number. "
 				L"Use `[[G9:m]]` to select dictionary m (where m is a natural number). "
@@ -1683,7 +1694,13 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	// [[P:START:テーマ]] または自然文からのテーマ依頼でパイプライン開始
 	if (bAllowCommands && !IsPipelineActive()) {
 		MStringW theme;
-		if (TryExtractThemeRequest(str, theme)) {
+		// 辞書の指定（「漢字の」「カナの」「英語の」「四字熟語の二重マス」など）を先に取り出す。
+		// 取り除いた文字列でテーマ抽出しないと、「漢字」がテーマ語になってしまう。
+		MStringW strForTheme = str;
+		PipelineDictKind boardDictKind = PipelineDictKind::Current;
+		PipelineDictKind markDictKind = PipelineDictKind::Current;
+		TryParseDictRequest(strForTheme, boardDictKind, markDictKind);
+		if (TryExtractThemeRequest(strForTheme, theme)) {
 			// 抽出テーマに無くても、原文に「ナンクロ」があれば wantNumCro を立てる
 			const BOOL wantNum =
 				(str.find(L"ナンクロ") != MStringW::npos) ||
@@ -1706,7 +1723,7 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 			const INT repeatCount = TryParseRepeatCount(str);
 			AddLine(L"> " + str);
 			// フラグは KickNext より前に立てる（同期完了時に落ちないよう）
-			StartThemePipeline(theme, cols, rows, wantSave, repeatCount);
+			StartThemePipeline(theme, cols, rows, wantSave, repeatCount, boardDictKind, markDictKind);
 			return;
 		}
 	}
@@ -1886,6 +1903,8 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 	if (jp) {
 		s = L"現在のパイプライン状態: ";
 		switch (m_pipeline.state) {
+		case ThemePipelineState::DictSet:    s += L"DICT_SET（辞書切り替え）"; break;
+		case ThemePipelineState::MarkDictSet: s += L"MARK_DICT_SET（二重マス用の辞書切り替え）"; break;
 		case ThemePipelineState::ThemeSet:   s += L"THEME_SET（タグ設定）"; break;
 		case ThemePipelineState::Generate:   s += L"GENERATE（盤面生成）"; break;
 		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN（カギ再生成）"; break;
@@ -1905,6 +1924,8 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 	} else {
 		s = L"Pipeline state: ";
 		switch (m_pipeline.state) {
+		case ThemePipelineState::DictSet:    s += L"DICT_SET"; break;
+		case ThemePipelineState::MarkDictSet: s += L"MARK_DICT_SET"; break;
 		case ThemePipelineState::ThemeSet:   s += L"THEME_SET"; break;
 		case ThemePipelineState::Generate:   s += L"GENERATE"; break;
 		case ThemePipelineState::ClueRegen:  s += L"CLUE_REGEN"; break;
@@ -2265,8 +2286,362 @@ INT MAIHelper::TryParseRepeatCount(const MStringW& text) {
 	return 1;
 }
 
+// ---------------------------------------------------------------------------
+// パイプラインの辞書切り替え（ユーザー依頼の解析）
+// ---------------------------------------------------------------------------
+// BEGIN_DICT_PARSE_HELPERS
+namespace {
+
+struct DictKindWord {
+	PCWSTR word; // 小文字化した語
+	PipelineDictKind kind;
+};
+
+// 辞書の種類を表す語。同じ位置では先に書いた語が優先されるので、長い語を先に置くこと。
+const DictKindWord s_dictKindWords[] = {
+	{ L"四文字熟語", PipelineDictKind::Yoji },
+	{ L"四字熟語", PipelineDictKind::Yoji },
+	{ L"yojijukugo", PipelineDictKind::Yoji },
+	{ L"yoji", PipelineDictKind::Yoji },
+	{ L"カタカナ", PipelineDictKind::Kana },
+	{ L"ひらがな", PipelineDictKind::Kana },
+	{ L"仮名", PipelineDictKind::Kana },
+	{ L"かな", PipelineDictKind::Kana },
+	{ L"カナ", PipelineDictKind::Kana },
+	{ L"kana", PipelineDictKind::Kana },
+	{ L"漢字", PipelineDictKind::Kanji },
+	{ L"kanji", PipelineDictKind::Kanji },
+	{ L"日本語", PipelineDictKind::Japanese },
+	{ L"japanese", PipelineDictKind::Japanese },
+	{ L"jpn", PipelineDictKind::Japanese },
+	{ L"英語", PipelineDictKind::English },
+	{ L"english", PipelineDictKind::English },
+	{ L"eng", PipelineDictKind::English },
+};
+
+// 盤面用の辞書指定とみなす名詞（「漢字のクロスワード」「カナ辞書」など）。
+const PCWSTR s_puzzleNouns[] = {
+	L"クロスワード", L"crossword", L"ナンクロ", L"numcro", L"クロス",
+	L"パズル", L"puzzle", L"問題", L"盤面", L"辞書", L"dictionary",
+};
+
+MStringW DictLowerCopy(const MStringW& s) {
+	MStringW r = s;
+	for (auto& ch : r)
+		ch = (WCHAR)towlower(ch);
+	return r;
+}
+
+BOOL DictMatchAt(const MStringW& s, size_t pos, PCWSTR w, size_t *pLen = nullptr) {
+	const size_t len = wcslen(w);
+	if (pos + len > s.size() || s.compare(pos, len, w) != 0)
+		return FALSE;
+	if (pLen)
+		*pLen = len;
+	return TRUE;
+}
+
+BOOL DictIsParticle(WCHAR ch) {
+	return ch == L'の' || ch == L'な' || ch == L'版' || ch == L'用' ||
+	       ch == L'で' || ch == L'を' || ch == L'に' || ch == L'は' || ch == L'も';
+}
+
+// pos から始まる辞書種類の語を探す（lower は小文字化済みの文字列）。
+BOOL DictFindKindWordAt(const MStringW& lower, size_t pos, PipelineDictKind& kind, size_t& len) {
+	// 「ばかな」の「かな」のように、別の語の一部になっているかな語は除く（助詞の直後は許す）。
+	auto isKana = [](WCHAR ch) { return 0x3040 <= ch && ch <= 0x30FF; };
+	const BOOL prevInsideWord = (pos > 0 && isKana(lower[pos - 1]) &&
+		wcschr(L"のはがをにでともや", lower[pos - 1]) == nullptr);
+	for (const auto& e : s_dictKindWords) {
+		if (isKana(e.word[0]) && prevInsideWord)
+			continue;
+		if (DictMatchAt(lower, pos, e.word, &len)) {
+			kind = e.kind;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// 「kanji」「漢字」などの単独の値を解釈する（[[P:START:...;DICT=値]] 用）。
+BOOL DictParseKindValue(const MStringW& value, PipelineDictKind& kind) {
+	MStringW v = DictLowerCopy(value);
+	XgStrTrim(v);
+	if (v == L"-" || v == L"current" || v == L"現在") {
+		kind = PipelineDictKind::Current;
+		return TRUE;
+	}
+	for (const auto& e : s_dictKindWords) {
+		if (v == e.word) {
+			kind = e.kind;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// 「漢字のクロスワード」「カナのナンクロ」「英語のクロスワード」「漢字辞書で」などから
+// 盤面用の辞書の種類を取り出し、その部分（種類語と助詞）を text から取り除く。
+BOOL DictExtractBoardKind(MStringW& text, PipelineDictKind& kind) {
+	const MStringW lower = DictLowerCopy(text);
+	for (size_t i = 0; i < lower.size(); ++i) {
+		PipelineDictKind k;
+		size_t len = 0;
+		if (!DictFindKindWordAt(lower, i, k, len))
+			continue;
+		size_t j = i + len;
+		if (j < lower.size() && DictIsParticle(lower[j]))
+			++j;
+		for (PCWSTR noun : s_puzzleNouns) {
+			size_t nlen = 0;
+			if (!DictMatchAt(lower, j, noun, &nlen))
+				continue;
+			size_t eraseEnd = j;
+			if (wcscmp(noun, L"辞書") == 0 || wcscmp(noun, L"dictionary") == 0) {
+				// 辞書の指定は「辞書」と、その後ろの助詞まで消す。
+				eraseEnd += nlen;
+				if (eraseEnd < lower.size() && DictIsParticle(lower[eraseEnd]))
+					++eraseEnd;
+			}
+			kind = k;
+			text.erase(i, eraseEnd - i);
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// 二重マス設定に続く動詞句（「を設定して」など）の長さ。
+size_t DictMarkVerbLength(const MStringW& lower, size_t pos) {
+	static const PCWSTR verbs[] = {
+		L"を設定してください", L"を設定して", L"を設定する", L"を設定",
+		L"に設定して", L"を選択して", L"を選んで", L"を指定して", L"にして",
+	};
+	for (PCWSTR v : verbs) {
+		size_t len = 0;
+		if (DictMatchAt(lower, pos, v, &len))
+			return len;
+	}
+	return 0;
+}
+
+// 「四字熟語の二重マス」「二重マスは四字熟語で」などから二重マス用の辞書の種類を取り出し、
+// その部分（と続く「を設定して」）を text から取り除く。
+BOOL DictExtractMarkKind(MStringW& text, PipelineDictKind& kind) {
+	static const PCWSTR markWords[] = { L"二重マス", L"二重枠", L"二重わく" };
+	const MStringW lower = DictLowerCopy(text);
+	for (PCWSTR mw : markWords) {
+		const size_t mlen = wcslen(mw);
+		for (size_t p = lower.find(mw); p != MStringW::npos; p = lower.find(mw, p + 1)) {
+			// A) 「<種類>の二重マス」
+			const size_t from = (p > 12) ? p - 12 : 0;
+			for (size_t i = from; i < p; ++i) {
+				PipelineDictKind k;
+				size_t len = 0;
+				if (!DictFindKindWordAt(lower, i, k, len))
+					continue;
+				size_t e = i + len;
+				if (e + 1 == p && DictIsParticle(lower[e]))
+					++e;
+				if (e != p)
+					continue;
+				size_t end = p + mlen;
+				end += DictMarkVerbLength(lower, end);
+				kind = k;
+				text.erase(i, end - i);
+				return TRUE;
+			}
+			// B) 「二重マスは<種類>で」
+			size_t q = p + mlen;
+			if (q < lower.size() && DictIsParticle(lower[q]))
+				++q;
+			PipelineDictKind k;
+			size_t len = 0;
+			if (DictFindKindWordAt(lower, q, k, len)) {
+				size_t end = q + len;
+				if (end < lower.size() && DictIsParticle(lower[end]))
+					++end;
+				end += DictMarkVerbLength(lower, end);
+				kind = k;
+				text.erase(p, end - p);
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+// ユーザー依頼から辞書指定を取り出す。text からは辞書指定の部分が取り除かれるので、
+// そのままテーマ抽出に渡せる。
+BOOL DictParseRequest(MStringW& text, PipelineDictKind& boardKind, PipelineDictKind& markKind) {
+	boardKind = markKind = PipelineDictKind::Current;
+
+	// 明示コマンド: [[P:START:テーマ;DICT=kanji;MARKDICT=yoji]]
+	const MStringW marker = L"[[P:START:";
+	const size_t open = text.find(marker);
+	if (open != MStringW::npos) {
+		const size_t close = text.find(L"]]", open);
+		if (close == MStringW::npos)
+			return FALSE;
+		const size_t begin = open + marker.size();
+		MStringW inner = text.substr(begin, close - begin);
+		XgStrReplace(inner, L"；", L";");
+		MStringListW parts;
+		XgStrSplit(parts, inner, L";");
+		if (parts.size() <= 1)
+			return FALSE;
+		for (size_t i = 1; i < parts.size(); ++i) {
+			const size_t eq = parts[i].find(L'=');
+			if (eq == MStringW::npos)
+				continue;
+			MStringW key = DictLowerCopy(parts[i].substr(0, eq));
+			MStringW val = parts[i].substr(eq + 1);
+			XgStrTrim(key);
+			PipelineDictKind k;
+			if (!DictParseKindValue(val, k))
+				continue;
+			if (key == L"dict")
+				boardKind = k;
+			else if (key == L"markdict")
+				markKind = k;
+		}
+		text.replace(begin, close - begin, parts[0]);
+		return TRUE;
+	}
+
+	// 自然文。二重マスの指定を先に取り除く（「漢字の二重マス」を盤面用と誤認しないため）。
+	BOOL found = FALSE;
+	PipelineDictKind k;
+	if (DictExtractMarkKind(text, k)) {
+		markKind = k;
+		found = TRUE;
+	}
+	if (DictExtractBoardKind(text, k)) {
+		boardKind = k;
+		found = TRUE;
+	}
+	return found;
+}
+
+} // namespace
+// END_DICT_PARSE_HELPERS
+
+
+BOOL MAIHelper::TryParseDictRequest(MStringW& text, PipelineDictKind& boardKind, PipelineDictKind& markKind) {
+	return DictParseRequest(text, boardKind, markKind);
+}
+
+namespace {
+
+// 辞書の種類名（メッセージ用）。
+MStringW DictKindName(PipelineDictKind kind, BOOL jp) {
+	switch (kind) {
+	case PipelineDictKind::Kana:     return jp ? L"カナ" : L"Kana";
+	case PipelineDictKind::Kanji:    return jp ? L"漢字" : L"Kanji";
+	case PipelineDictKind::English:  return jp ? L"英語" : L"English";
+	case PipelineDictKind::Japanese: return jp ? L"日本語" : L"Japanese";
+	case PipelineDictKind::Yoji:     return jp ? L"四字熟語" : L"four-character idioms";
+	default:                         return jp ? L"現在の辞書" : L"current dictionary";
+	}
+}
+
+// 辞書のファイル名・日英名から種類を推定する。辞書リストはコメントだけ読み込んだものなので、
+// 単語の中身ではなく名前で判断する（DICT フォルダの辞書名に依存）。
+PipelineDictKind ClassifyDict(const MDict& dict) {
+	const MStringW s = DictLowerCopy(dict.m_filename + L" " + dict.m_japanese_name + L" " + dict.m_english_name);
+	auto has = [&s](PCWSTR w) { return s.find(w) != MStringW::npos; };
+	if (has(L"yoji") || has(L"四字") || has(L"四文字"))
+		return PipelineDictKind::Yoji;
+	if (has(L"kanji") || has(L"漢字"))
+		return PipelineDictKind::Kanji;
+	if (has(L"kana") || has(L"かな") || has(L"カナ") || has(L"仮名"))
+		return PipelineDictKind::Kana;
+	if (has(L"-eng-") || has(L"english") || has(L"英語"))
+		return PipelineDictKind::English;
+	return PipelineDictKind::Current; // 不明
+}
+
+// 種類に合う辞書の番号を探す（複数あれば Basic / Freedom を優先）。無ければ -1。
+INT FindDictIndex(const MDictList& list, PipelineDictKind kind) {
+	INT best = -1, bestScore = -1;
+	for (size_t i = 0; i < list.size(); ++i) {
+		if (ClassifyDict(list[i]) != kind)
+			continue;
+		const MStringW lower = DictLowerCopy(list[i].m_filename);
+		INT score = 0;
+		if (lower.find(L"basic") != MStringW::npos)
+			score += 2;
+		if (lower.find(L"freedom") != MStringW::npos)
+			score += 1;
+		if (score > bestScore) {
+			best = (INT)i;
+			bestScore = score;
+		}
+	}
+	return best;
+}
+
+} // namespace
+
+BOOL MAIHelper::ApplyPipelineDict(PipelineDictKind kind, BOOL bForMark) {
+	if (kind == PipelineDictKind::Current)
+		return TRUE; // 指定なしは現在の辞書を使う。
+
+	const BOOL jp = XgIsUserJapanese();
+	const auto& list = m_hMainWnd.m_dict_list;
+	const PipelineDictKind curKind = ClassifyDict(m_hMainWnd.m_dict);
+
+	// 「日本語」は、現在がすでに日本語の辞書ならそのまま、そうでなければカナ。
+	if (kind == PipelineDictKind::Japanese) {
+		if (curKind == PipelineDictKind::Kana || curKind == PipelineDictKind::Kanji ||
+			curKind == PipelineDictKind::Yoji)
+		{
+			return TRUE;
+		}
+		kind = PipelineDictKind::Kana;
+	}
+	if (curKind == kind)
+		return TRUE; // すでに目的の種類の辞書。切り替えるとテーマタグが初期化されるので何もしない。
+
+	INT index = FindDictIndex(list, kind);
+	// 盤面用に四字熟語が指定されて専用辞書が無いときは、漢字の辞書で代用する。
+	if (index < 0 && kind == PipelineDictKind::Yoji && !bForMark) {
+		if (curKind == PipelineDictKind::Kanji)
+			return TRUE;
+		index = FindDictIndex(list, PipelineDictKind::Kanji);
+	}
+	if (index < 0) {
+		const MStringW name = DictKindName(kind, jp);
+		AddLine(jp ? (L"[システム] 「" + name + L"」の辞書が見つからないため、現在の辞書を使います。")
+		           : (L"[System] No " + name + L" dictionary found; using the current dictionary."));
+		return FALSE;
+	}
+	if (_wcsicmp(list[index].m_filename.c_str(), m_hMainWnd.m_dict.m_filename.c_str()) == 0)
+		return TRUE;
+
+	AddLine(jp ? (L"[システム] " + MStringW(bForMark ? L"二重マス用に" : L"盤面生成用に") +
+	              L"辞書を「" + list[index].m_friendly_name + L"」に切り替えます。")
+	           : (L"[System] Switching dictionary to \"" + list[index].m_friendly_name +
+	              (bForMark ? L"\" for the double-frame word." : L"\" for board generation.")));
+	return m_hMainWnd.SelectDictByAI(to_mstrW(index));
+}
+
+void MAIHelper::RestoreBoardDict() {
+	const MStringW file = m_pipeline.boardDictFile;
+	if (file.empty() || _wcsicmp(file.c_str(), m_hMainWnd.m_dict.m_filename.c_str()) == 0)
+		return;
+	const auto& list = m_hMainWnd.m_dict_list;
+	for (size_t i = 0; i < list.size(); ++i) {
+		if (_wcsicmp(list[i].m_filename.c_str(), file.c_str()) == 0) {
+			m_hMainWnd.SelectDictByAI(to_mstrW(i));
+			return;
+		}
+	}
+}
+
 BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows,
-                                   BOOL wantSave, INT repeatCount) {
+                                   BOOL wantSave, INT repeatCount,
+                                   PipelineDictKind dictKind, PipelineDictKind markDictKind) {
 	MStringW th = theme;
 	XgStrTrim(th);
 	if (th.empty())
@@ -2314,7 +2689,10 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 	}
 
 	m_pipeline.theme = th;
-	m_pipeline.state = ThemePipelineState::ThemeSet;
+	m_pipeline.dictKind = dictKind;
+	m_pipeline.markDictKind = markDictKind;
+	// 盤面生成用の辞書切り替え（指定なしなら何もしない）から始める。
+	m_pipeline.state = ThemePipelineState::DictSet;
 
 	if (XgIsUserJapanese()) {
 		MStringW msg = L"[システム] テーマ「" + th + L"」のパイプラインを開始します。";
@@ -2326,6 +2704,10 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 			msg += L"（完成後にナンクロ化します）";
 		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
 			msg += L"（完成後に連番保存します）";
+		if (m_pipeline.dictKind != PipelineDictKind::Current)
+			msg += L"（辞書: " + DictKindName(m_pipeline.dictKind, TRUE) + L"）";
+		if (m_pipeline.markDictKind != PipelineDictKind::Current)
+			msg += L"（二重マスの辞書: " + DictKindName(m_pipeline.markDictKind, TRUE) + L"）";
 		AddLine(msg);
 	} else {
 		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
@@ -2337,6 +2719,10 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 			msg += L" (will convert to NumCro when finished)";
 		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
 			msg += L" (will number-save when finished)";
+		if (m_pipeline.dictKind != PipelineDictKind::Current)
+			msg += L" (dictionary: " + DictKindName(m_pipeline.dictKind, FALSE) + L")";
+		if (m_pipeline.markDictKind != PipelineDictKind::Current)
+			msg += L" (double-frame dictionary: " + DictKindName(m_pipeline.markDictKind, FALSE) + L")";
 		AddLine(msg);
 	}
 	KickNextPipelineStep();
@@ -2384,6 +2770,9 @@ void MAIHelper::CompletePipeline() {
 		const INT rows = m_pipeline.wantRows;
 		const BOOL save = m_pipeline.wantSave;
 		const BOOL numcro = m_pipeline.wantNumCro;
+		const PipelineDictKind dk = m_pipeline.dictKind;
+		const PipelineDictKind mdk = m_pipeline.markDictKind;
+		const MStringW boardDict = m_pipeline.boardDictFile;
 		const INT tot = m_pipeline.repeatTotal;
 		const INT nextIdx = m_pipeline.repeatIndex + 1;
 
@@ -2395,7 +2784,10 @@ void MAIHelper::CompletePipeline() {
 		m_pipeline.wantNumCro = numcro;
 		m_pipeline.repeatTotal = tot;
 		m_pipeline.repeatIndex = nextIdx;
-		m_pipeline.state = ThemePipelineState::ThemeSet;
+		m_pipeline.dictKind = dk;
+		m_pipeline.markDictKind = mdk;
+		m_pipeline.boardDictFile = boardDict; // 次の問題では盤面用の辞書へ戻す
+		m_pipeline.state = ThemePipelineState::DictSet;
 
 		if (XgIsUserJapanese())
 			AddLine(L"[システム] 次の問題（" + to_mstrW(nextIdx + 1) + L"/" +
@@ -2406,6 +2798,10 @@ void MAIHelper::CompletePipeline() {
 		KickNextPipelineStep();
 		return;
 	}
+
+	// 二重マス用に辞書を切り替えていたら、盤面生成に使った辞書へ戻す。
+	if (m_pipeline.markDictKind != PipelineDictKind::Current)
+		RestoreBoardDict();
 
 	if (XgIsUserJapanese()) {
 		if (total > 1)
@@ -2452,6 +2848,27 @@ void MAIHelper::KickNextPipelineStep() {
 	const BOOL jp = XgIsUserJapanese();
 	MStringW prompt;
 	switch (m_pipeline.state) {
+	case ThemePipelineState::DictSet: {
+		// 盤面生成用の辞書へ切り替える。切り替えるとテーマタグが初期化されるので、
+		// 必ずテーマタグ設定（ThemeSet）より前に行う。AI待ちはしない。
+		if (!m_pipeline.boardDictFile.empty()) {
+			// 繰り返しの2問目以降: 1問目と同じ盤面用の辞書へ戻す。
+			RestoreBoardDict();
+		} else {
+			ApplyPipelineDict(m_pipeline.dictKind, FALSE); // 見つからなくても現在の辞書で続行。
+			m_pipeline.boardDictFile = m_hMainWnd.m_dict.m_filename;
+		}
+		m_pipeline.state = ThemePipelineState::ThemeSet;
+		KickNextPipelineStep();
+		return;
+	}
+	case ThemePipelineState::MarkDictSet: {
+		// 二重マス用の辞書へ切り替える（例: 四字熟語の辞書）。AI待ちはしない。
+		ApplyPipelineDict(m_pipeline.markDictKind, TRUE);
+		m_pipeline.state = ThemePipelineState::MarkSelect;
+		KickNextPipelineStep();
+		return;
+	}
 	case ThemePipelineState::ThemeSet: {
 		// タグ情報のない辞書では G6 が意味を持たないのでスキップして盤面生成へ
 		const BOOL noTags =
@@ -2541,8 +2958,21 @@ void MAIHelper::KickNextPipelineStep() {
 
 		MStringW chosen;
 		const MStringW& theme = m_pipeline.theme;
+		// 0) 四字熟語が指定されていたら、漢字4文字の候補を最優先
+		if (m_pipeline.markDictKind == PipelineDictKind::Yoji) {
+			for (const auto& c : candidates) {
+				if (c.size() == 4 && std::all_of(c.begin(), c.end(),
+					[](WCHAR ch) { return XgIsCharKanjiW(ch); }))
+				{
+					chosen = c;
+					break;
+				}
+			}
+		}
 		// 1) テーマ文字列を含む候補を優先
 		for (const auto& c : candidates) {
+			if (!chosen.empty())
+				break;
 			if (!theme.empty() && c.find(theme) != MStringW::npos) {
 				chosen = c;
 				break;
@@ -2674,7 +3104,7 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 					else
 						AddLine(L"[System] Clues applied. Proceeding to NumCro conversion.");
 				} else {
-					m_pipeline.state = ThemePipelineState::MarkSelect;
+					m_pipeline.state = ThemePipelineState::MarkDictSet;
 					if (XgIsUserJapanese())
 						AddLine(L"[システム] カギの更新を反映しました。二重マス単語の選択に進みます。");
 					else
@@ -2718,7 +3148,7 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 	case ThemePipelineState::NumCro:
 		if (success && gNumber == 7) {
 			// ナンクロ化のあと、テーマに沿った二重マスを設定する
-			m_pipeline.state = ThemePipelineState::MarkSelect;
+			m_pipeline.state = ThemePipelineState::MarkDictSet;
 			if (XgIsUserJapanese())
 				AddLine(L"[システム] ナンクロ化しました。テーマに合う二重マス単語を選びます。");
 			else

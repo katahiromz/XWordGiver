@@ -2990,8 +2990,14 @@ BOOL MMainWnd::SetThemeTagsByAI(const MStringListW& tags) {
 			str += XgNormalizeTag(tag);
 		}
 	}
-	if (!bFlag)
-		return FALSE;
+	if (!bFlag) {
+		for (auto& tag : tags) {
+			auto str2 = tag;
+			XgStrTrim(str2);
+			if (str2.size())
+				return FALSE; // 空でなければ失敗。
+		}
+	}
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_DICT, 0);
 	m_dict.set_theme_tags(str);
 	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_DICT, 0);

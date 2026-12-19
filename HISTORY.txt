@@ -538,6 +538,7 @@
     - AI Information provision: Added settings for "tags" and "dictionary list."
     - Added the ability to revert dictionary selection and theme tag settings.
     - AI Helper can now select a dictionary.
+    - Integrated dictionary switching into the AI ​​pipeline.
 
 # 開発履歴 (Japanese)
 
@@ -1423,3 +1424,4 @@
     - AI情報提供：「タグ情報」「辞書リスト」設定を追加。
     - 辞書の選択とテーマタグ設定を元に戻せるようにした。
     - AIヘルパーが辞書を選択できるようになった（「漢字辞書に切り替えて」「カナ辞書に切り替えて」）。
+    - 辞書切り替えをAIパイプラインに統合。

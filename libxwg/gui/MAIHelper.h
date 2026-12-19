@@ -46,14 +46,26 @@ enum PROMPT_TYPE {
 // テーマ付きクロスワード作成パイプラインの状態（アプリ側ステートマシン）。
 enum class ThemePipelineState : INT {
 	Idle = 0,
+	DictSet,     // 盤面生成用の辞書切り替え（アプリが直接実行、AI待ちなし）
 	ThemeSet,    // テーマタグ設定待ち
 	Generate,    // 盤面生成／補完待ち
 	ClueRegen,   // カギ再生成待ち
 	MarkSelect,  // 二重マス単語選択待ち
 	Verify,      // テーマ適合確認
 	NumCro,      // ナンクロ化（完成盤を数字クロスに）
+	MarkDictSet, // 二重マス用の辞書切り替え（アプリが直接実行、AI待ちなし）
 	Done,
 	Failed
+};
+
+// パイプラインで切り替える辞書の種類。
+enum class PipelineDictKind : INT {
+	Current = 0, // 指定なし（現在の辞書を使う）
+	Kana,        // カナの辞書
+	Kanji,       // 漢字の辞書
+	English,     // 英語の辞書
+	Japanese,    // 日本語（現在がカナ／漢字／四字熟語ならそのまま、そうでなければカナ）
+	Yoji,        // 四字熟語の辞書
 };
 
 // パイプライン実行コンテキスト。
@@ -71,6 +83,9 @@ struct ThemePipeline {
 	INT      wantRows = 0;
 	INT      repeatTotal = 1;        // 何問作るか（1=1回のみ）
 	INT      repeatIndex = 0;        // 現在何問目か（0始まり）
+	PipelineDictKind dictKind = PipelineDictKind::Current;     // 盤面生成に使う辞書の種類
+	PipelineDictKind markDictKind = PipelineDictKind::Current; // 二重マスに使う辞書の種類
+	MStringW boardDictFile;          // 盤面生成に使った辞書のファイル名（繰り返し・終了時に戻す）
 };
 
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。
@@ -209,8 +224,12 @@ public:
 	// wantCols/wantRows がともに有効範囲なら G1 でそのサイズを使う（0=未指定）。
 	// wantSave が TRUE なら完成後に NumberingSave する。
 	// repeatCount>1 なら同じ設定で繰り返し（各回の破棄前に必ず保存）。
+	// dictKind は盤面生成前に切り替える辞書、markDictKind は二重マス設定前に切り替える辞書
+	// （Current なら切り替えず、現在の辞書を使う）。
 	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0,
-	                        BOOL wantSave = FALSE, INT repeatCount = 1);
+	                        BOOL wantSave = FALSE, INT repeatCount = 1,
+	                        PipelineDictKind dictKind = PipelineDictKind::Current,
+	                        PipelineDictKind markDictKind = PipelineDictKind::Current);
 	// ユーザー中止。
 	void CancelThemePipeline();
 	// パイプラインが Idle / Done / Failed 以外なら TRUE。
@@ -266,6 +285,14 @@ private:
 	static BOOL TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRows);
 	// 「3つ」「5問」「3回」などから繰り返し回数を取る（1〜20）。取れなければ 1。
 	static INT TryParseRepeatCount(const MStringW& text);
+	// 「漢字のクロスワード」「カナのナンクロ」「英語のクロスワード」「四字熟語の二重マス」などから
+	// 辞書の種類を取り出す。text からは辞書指定の部分が取り除かれる（テーマ抽出に渡せる）。
+	// [[P:START:テーマ;DICT=kanji;MARKDICT=yoji]] の形式も受け付ける。取れたら TRUE。
+	static BOOL TryParseDictRequest(MStringW& text, PipelineDictKind& boardKind, PipelineDictKind& markKind);
+	// 種類に合う辞書へ切り替える（見つからなければ現在の辞書のまま FALSE）。
+	BOOL ApplyPipelineDict(PipelineDictKind kind, BOOL bForMark);
+	// 盤面生成に使った辞書へ戻す。
+	void RestoreBoardDict();
 
 	BOOL                      m_bUseGUI = TRUE;
 	std::shared_ptr<Session>  m_session;
