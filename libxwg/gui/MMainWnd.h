@@ -281,6 +281,7 @@ public:
 	BOOL SetThemeTagsByAI(const MStringListW& tags);
 	BOOL SetNumCroModeByAI(const MStringW& text);
 	BOOL SelectDictByAI(const MStringW& text);
+	BOOL SetSkeletonView(const MStringW& text);
 
 	//////////////////
 	// Message handlers

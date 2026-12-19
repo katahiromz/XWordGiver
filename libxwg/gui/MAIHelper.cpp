@@ -1119,6 +1119,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"[[G7:1]]で、完成したクロスワードをナンクロにすることができます。[[G7:0]]で、ナンクロモードを解除できます。"
 				L"[[G8:-]]で、現在のクロスワードを連番でファイルに保存できます。"
 				L"[[G9:m]]で、辞書mを選択します(mは自然数)。"
+				L"[[G10:1]]で、スケルトンビューをONにします。[[G10:0]]で、スケルトンビューを解除できます。"
+				L"スケルトンビューのとき、黒マスが透過になります。"
 
 				L"ユーザーがアプリの使い方が分からないようなら、ヘルプメニューから付属のREADME_ja.txtを読むように勧めてください。"
 				L"ユーザーが黒マスルールが分からないようなら、ヘルプメニューから付属のPolicy-JPN.txtを読むように勧めてください。"
@@ -1198,6 +1200,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Use `[[G7:1]]` to turn a completed crossword puzzle into a NumCro puzzle. Use `[[G7:0]]` to disable NumCro mode. "
 				L"Use `[[G8:-]]` to save the current crossword puzzle as file with a sequential number. "
 				L"Use `[[G9:m]]` to select dictionary m (where m is a natural number). "
+				L"Use `[[G10:1]]` to enable Skeleton View. You can disable Skeleton View using `[[G10:0]]`. "
+				L"In skeleton view, black cells become transparent. "
 
 				L"If a user is unsure how to use the app, please suggest that they read the included \"README.txt\" file, which can be accessed via the Help menu. "
 				L"If a user does not understand the policy/rules regarding black cells, please advise them to read the included \"Policy-ENG.txt\" file, which can be accessed via the Help menu. "

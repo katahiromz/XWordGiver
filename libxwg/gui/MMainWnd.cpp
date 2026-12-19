@@ -3023,6 +3023,20 @@ BOOL MMainWnd::SetNumCroModeByAI(const MStringW& text) {
 	return TRUE;
 }
 
+// スケルトンビューを切り替える。
+BOOL MMainWnd::SetSkeletonView(const MStringW& text) {
+	if (text != L"0" && text != L"1") {
+		return FALSE;
+	}
+	auto mode = _wtoi(text.c_str());
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_VIEW, 0);
+	m_nViewMode = mode ? XG_VIEW_SKELETON : XG_VIEW_NORMAL;
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_VIEW, 0);
+	InvalidateImage();
+	UpdateStatusBar();
+	return TRUE;
+}
+
 // 辞書を選択。
 BOOL MMainWnd::SelectDictByAI(const MStringW& text) {
 	size_t iDict = _wtoi(text.c_str());
@@ -3122,6 +3136,12 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 		if (strs.size() == 1) {
 			return SelectDictByAI(strs[0]);
 		}
+		break;
+	case 10: // スケルトンビュー切り替え(G10)。
+		if (strs.size() == 1) {
+			return SetSkeletonView(strs[0]);
+		}
+		break;
 	}
 
 	return FALSE;

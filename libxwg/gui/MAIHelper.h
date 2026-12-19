@@ -27,7 +27,7 @@
 	#include "MResizable.h"
 #endif
 
-#define MAX_PROMPT_TEXT 5000 /* プロンプトの最大長+1 */
+#define MAX_PROMPT_TEXT 6000 /* プロンプトの最大長+1 */
 
 // プロンプトの種類。
 enum PROMPT_TYPE {
