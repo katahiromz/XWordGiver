@@ -280,6 +280,7 @@ public:
 	BOOL SetMarkWordByAI(const MStringW& word);
 	BOOL SetThemeTagsByAI(const MStringListW& tags);
 	BOOL SetNumCroModeByAI(const MStringW& text);
+	BOOL SelectDictByAI(const MStringW& text);
 
 	//////////////////
 	// Message handlers

@@ -3017,6 +3017,20 @@ BOOL MMainWnd::SetNumCroModeByAI(const MStringW& text) {
 	return TRUE;
 }
 
+// 辞書を選択。
+BOOL MMainWnd::SelectDictByAI(const MStringW& text) {
+	size_t iDict = _wtoi(text.c_str());
+	if (iDict >= m_dict_list.size())
+		return FALSE;
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATING, XG_UNDO_DICT, 0);
+	m_dict_name = m_dict_list[iDict].m_pathname;
+	m_dict.load_file(m_dict_name.c_str());
+	SendMessageW(xg_hMainWnd, XGWM_UNDO_UPDATED, XG_UNDO_DICT, 0);
+	UpdateStatusBar();
+	m_ai_helper.AddLine(MStringW(XgIsUserJapanese() ? L"辞書を選択しました: " : L"Dictionary selected: ") + m_dict_name);
+	return TRUE;
+}
+
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringW str = text;
 
@@ -3098,6 +3112,10 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 			return TRUE;
 		}
 		break;
+	case 9: // 辞書選択(G9)。
+		if (strs.size() == 1) {
+			return SelectDictByAI(strs[0]);
+		}
 	}
 
 	return FALSE;
