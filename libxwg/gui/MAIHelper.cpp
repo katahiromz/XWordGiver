@@ -1349,6 +1349,10 @@ MStringW MAIHelper::GetAIStatus_ja() {
 		ret += L"です。";
 	}
 
+	ret += L"現在、スケルトンビューは ";
+	ret += (m_hMainWnd.m_nViewMode == XG_VIEW_SKELETON) ? L"ON" : L"OFF";
+	ret += L" です。";
+
 	ret += GetPipelineStatusText();
 	return ret;
 }
@@ -1457,6 +1461,10 @@ MStringW MAIHelper::GetAIStatus_en() {
 		ret += PathFindFileNameW(m_hMainWnd.m_dict_name.c_str());
 		ret += L". ";
 	}
+
+	ret += L"Now skeleton view is ";
+	ret += (m_hMainWnd.m_nViewMode == XG_VIEW_SKELETON) ? L"ON" : L"OFF";
+	ret += L". ";
 
 	ret += GetPipelineStatusText();
 	return ret;
