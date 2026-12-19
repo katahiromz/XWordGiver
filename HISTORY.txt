@@ -540,6 +540,7 @@
     - AI Helper can now select a dictionary.
     - Integrated dictionary switching into the AI ​​pipeline.
     - Skeleton view can now be toggled via AI Helper.
+    - As a general rule, I have made it so that unpleasant tags are excluded.
 
 # 開発履歴 (Japanese)
 
@@ -1427,3 +1428,4 @@
     - AIヘルパーが辞書を選択できるようになった（「漢字辞書に切り替えて」「カナ辞書に切り替えて」）。
     - 辞書切り替えをAIパイプラインに統合。
     - AIヘルパーでスケルトンビューの切り替えが可能に。
+    - 不快なタグは原則として除外するようにした。
