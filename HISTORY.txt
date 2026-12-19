@@ -527,7 +527,7 @@
     - AI Helper now supports saving files with sequential numbering.
     - Added the ability to save to a file at the end of the pipeline.
     - AI Helper now enables repetitive tasks.
-- 20XX-YY-ZZ ver.5.5.2
+- 2026-12-19 ver.5.5.2
     - Ensured that the layout of "Clues" window does not break even when the key text changes by AI Helper.
     - Improved "Clues" window.
     - Improved "AI Helper Console".
@@ -1415,7 +1415,7 @@
     - AIヘルパーで連番保存が可能に。
     - パイプラインの最後にファイルに保存できるようにした（「ナンクロ作って保存して。」）。
     - AIヘルパーで繰り返し処理が可能に（「ナンクロ２個作って」）。
-- 20XX-YY-ZZ ver.5.5.2
+- 2026-12-19 ver.5.5.2
     - AIヘルパーによりカギ文章が変わったときでも「ヒント」ウィンドウのレイアウトが崩れないようにした。
     - 「ヒント」ウィンドウを改良。
     - 「AIヘルパーコンソール」を改良。
