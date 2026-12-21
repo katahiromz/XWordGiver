@@ -1712,16 +1712,7 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 
 	// 前後の空白（全角空白含む）を除去する。長さの上限は設けない。
 	MStringW str = text;
-	{
-		const wchar_t szTrimChars[] = L" \t\r\n　";
-		size_t posStart = str.find_first_not_of(szTrimChars);
-		if (posStart == MStringW::npos) {
-			str.clear();
-		} else {
-			size_t posEnd = str.find_last_not_of(szTrimChars);
-			str = str.substr(posStart, posEnd - posStart + 1);
-		}
-	}
+	XgStrTrim(str);
 	if (str.empty())
 		return;
 
