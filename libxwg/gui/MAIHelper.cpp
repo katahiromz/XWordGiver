@@ -1355,6 +1355,10 @@ MStringW MAIHelper::GetAIStatus_ja() {
 	ret += (m_hMainWnd.m_nViewMode == XG_VIEW_SKELETON) ? L"ON" : L"OFF";
 	ret += L" です。";
 
+	ret += L"現在、ナンクロモードは ";
+	ret += m_hMainWnd.m_bNumCroMode ? L"ON" : L"OFF";
+	ret += L" です。";
+
 	ret += GetPipelineStatusText();
 	return ret;
 }
@@ -1466,6 +1470,10 @@ MStringW MAIHelper::GetAIStatus_en() {
 
 	ret += L"Now skeleton view is ";
 	ret += (m_hMainWnd.m_nViewMode == XG_VIEW_SKELETON) ? L"ON" : L"OFF";
+	ret += L". ";
+
+	ret += L"Now NumCro mode is ";
+	ret += m_hMainWnd.m_bNumCroMode ? L"ON" : L"OFF";
 	ret += L". ";
 
 	ret += GetPipelineStatusText();
