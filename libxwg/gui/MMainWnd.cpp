@@ -3105,25 +3105,25 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 				return FALSE;
 			}
 			Generate(m_hwnd, columns, rows, xg_nRules, TRUE, m_bShowAnswerOnGenerate, 6, TRUE);
-			return TRUE;
+			return m_bSolved;
 		}
 		break;
 	case 2: // 解を求める（黒マス追加あり）(G2)。
 		if (strs.size() == 1 && strs[0] == L"-") {
 			Solve(m_hwnd, TRUE);
-			return TRUE;
+			return m_bSolved;
 		}
 		break;
 	case 3: // 解を求める（黒マス追加なし）(G3)。
 		if (strs.size() == 1 && strs[0] == L"-") {
 			SolveNoAddBlack(m_hwnd, TRUE);
-			return TRUE;
+			return m_bSolved;
 		}
 		break;
 	case 4: // 単語群から生成する(G4)。
 		if (strs.size() >= 2) {
 			GenerateFromWordList(strs, FALSE, TRUE);
-			return TRUE;
+			return m_bSolved;
 		}
 		break;
 	case 5: // 二重マス単語を設定する(G5)。
