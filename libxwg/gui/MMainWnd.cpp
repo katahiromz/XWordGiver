@@ -543,8 +543,7 @@ void MMainWnd::Solve(HWND hwnd, BOOL bNoGUI) {
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
-		if (m_ai_helper.IsPipelineActive())
-		    m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2 相当
+		m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2（配置フォローアップ含む）
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
@@ -558,16 +557,14 @@ void MMainWnd::Solve(HWND hwnd, BOOL bNoGUI) {
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
-			if (m_ai_helper.IsPipelineActive())
-			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
+			m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		} else {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowError(dialog.m_hr, strError);
 			EndTaskbarProgress();
-			if (m_ai_helper.IsPipelineActive())
-			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
+			m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		}
 	}
 }
@@ -617,8 +614,7 @@ void MMainWnd::SolveNoAddBlack(HWND hwnd, BOOL bNoGUI) {
 		MyPlaySound(MY_SOUND_SUCCESS);
 		if (!bNoGUI && !m_bNoGeneratedMsg)
 			ShowResult(IDS_MADEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick, 1);
-		if (m_ai_helper.IsPipelineActive())
-		    m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2 相当
+		m_ai_helper.OnPipelineCommandResult(TRUE, 2);  // G2（配置フォローアップ含む）
 	} else {
 		if (dialog.m_hr == E_ABORT) {
 			MyPlaySound(MY_SOUND_CANCELED);
@@ -632,16 +628,14 @@ void MMainWnd::SolveNoAddBlack(HWND hwnd, BOOL bNoGUI) {
 			if (!bNoGUI)
 				ShowResult(IDS_CANTMAKEPROBLEM, XgGetTickCount64() - dialog.m_nStartTick);
 			EndTaskbarProgress();
-			if (m_ai_helper.IsPipelineActive())
-			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
+			m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		} else {
 			ErrorTaskbarProgress();
 			MyPlaySound(MY_SOUND_FAILED);
 			if (!bNoGUI)
 				ShowError(dialog.m_hr, strError);
 			EndTaskbarProgress();
-			if (m_ai_helper.IsPipelineActive())
-			    m_ai_helper.OnPipelineCommandResult(FALSE, 2);
+			m_ai_helper.OnPipelineCommandResult(FALSE, 2);
 		}
 	}
 }

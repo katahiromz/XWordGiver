@@ -90,6 +90,11 @@ struct ThemePipeline {
 	BOOL     wantSkeleton = FALSE;   // スケルトン経路（G4）。辞書不要
 	BOOL     wantMark = FALSE;       // 完成後に二重マスを設定する
 	INT      wantWordCount = 0;      // スケルトン用の希望単語数（0=未指定→約10）
+	// 配置→補完のあとカギ／二重マスへ進む（テーマパイプライン外フォローアップ）
+	BOOL     placeFollowup = FALSE;
+	BOOL     placeWantClues = FALSE;
+	BOOL     placeWantHardClues = FALSE;
+	BOOL     placeWantMark = FALSE;
 };
 
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。

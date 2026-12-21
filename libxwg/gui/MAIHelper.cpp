@@ -1099,13 +1099,12 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"システムはあなたのコマンド出力「[[Cq:YYY]]」でCqを「YYY」に書き換えます(qは任意の自然数、YYYは新しい列文字列)。"
 				L"XXX/YYYは盤面の列数／行数と同じ長さの全角文字列にしてください（足りない分は全角空白、単語を閉じるときは「■」）。"
 				L"あなたは盤面のサイズを変更することはできません。"
-				L"ユーザーが「盤面に単語を配置して」「左上に〇〇を置いて」「左端に〇〇を配置して黒マスで閉じて」などと依頼したら、"
-				L"ステータスの現在の行・列（R1…／C1…）と盤面サイズを見て、適切な [[Rp:…]] または [[Cq:…]] を出力してください。"
-				L"例（10列の盤面で左上に「カタヤマ」を横置き）: [[R1:カタヤマ　　　　]] （残りは全角空白）。"
-				L"例（左端に「ウンシユウミカン」を縦置き）: 単語を1列目に縦に並べ、残りを全角空白や「■」で埋めた [[C1:…]]。"
-				L"「黒マスで閉じて」と言われた場合は、単語の直後（または両端）に「■」を置いてスロットを区切ってください。"
-				L"「盤面を補完して」「解を求めて」と続けて言われた場合は、配置コマンドのあとに [[G2:-]] も出力してください。"
-				L"完成済み（カギがある）盤面では行・列の書き換えはできません。未完成の盤面でのみ使えます。"
+				L"ユーザーが「左上に〇〇を配置して」「黒マスで閉じて」「補完して」「難解なカギを付けて」「二重マスつけて」などと依頼したら、"
+				L"ステータスの R1…／C1… と盤面サイズを見て [[Rp:…]] または [[Cq:…]] を出してください。"
+				L"例（10列・左上に「カタヤマ」を横置きして黒マスで閉じる）: [[R1:カタヤマ■　　　]]。"
+				L"「補完して」「解を求めて」があるときは、配置の直後に [[G2:-]] も出してください。"
+				L"カギ付けや二重マスは補完後にアプリが続けます。配置＋補完の応答では An/Dm/G5 を出さず、[[Rp]]/[[Cq]] と [[G2:-]] だけにしてください。"
+				L"完成済み（カギがある）盤面では行・列の書き換えはできません。"
 
 				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
 				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
@@ -1191,15 +1190,13 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"When there is no clue, the system can edit the crossword board according to your command output. "
 				L"The system will rewrite Rp to \"XXX\" when your command output is \"[[Rp:XXX]]\" (p is any natural number, XXX is the new row string). "
 				L"The system will rewrite Cq to \"YYY\" when your command output is \"[[Cq:YYY]]\" (q is any natural number, YYY is the new column string). "
-				L"XXX/YYY must be a full-width string whose length equals the board column count (rows) or row count (columns); pad with full-width spaces, or use \"■\" to close a slot. "
+				L"XXX/YYY must match board width/height in full-width chars; pad with full-width spaces, or use \"■\" to close a slot. "
 				L"You cannot change the size of the board. "
-				L"When the user asks to place a word on the board (e.g. put a word in the top-left, place a word on the left edge and close it with black cells), "
-				L"look at the current rows/columns (R1… / C1…) and board size in the status, then output the appropriate [[Rp:…]] or [[Cq:…]]. "
-				L"Example (10-column board, place HELLO horizontally at the top-left): [[R1:HELLO　　　]] (pad with full-width spaces). "
-				L"Example (place a long word vertically on the left edge): put the letters into column 1 and fill the rest with full-width spaces or \"■\" in [[C1:…]]. "
-				L"If the user says \"close with black cells\", put \"■\" immediately after (or around) the word to end the slot. "
-				L"If they also ask to complete/solve the board, output [[G2:-]] after the placement command(s). "
-				L"Row/column rewrite is only allowed on an unsolved board (no clues yet). "
+				L"When the user asks to place a word (top-left, left edge, close with black cells, then complete, hard clues, double-frame), "
+				L"use status R1…/C1… and output [[Rp:…]] or [[Cq:…]]. Example 10-col: [[R1:HELLO■　　　]]. "
+				L"If they also ask to complete/solve, output [[G2:-]] right after placement. "
+				L"Clues and double-frame after complete are handled by the app—do not output An/Dm/G5 in the same reply as placement+G2. "
+				L"Row/column rewrite is only allowed on an unsolved board. "
 
 				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
@@ -1897,6 +1894,89 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 
 	const MStringW wait = XgIsUserJapanese() ? L"[システム] しばらくお待ちください..." : L"[System] Please wait a moment...";
 
+	// 配置→補完→（難解）カギ／（テーマ付き）二重マス のフォローアップを実装する。
+	// AI には配置と G2 だけ出させ、補完成功後にアプリがカギ・二重マスへ進む。
+	{
+		const BOOL isPlace =
+			(str.find(L"配置") != MStringW::npos) ||
+			(str.find(L"置いて") != MStringW::npos) ||
+			(str.find(L"黒マスで閉じ") != MStringW::npos);
+		const BOOL wantComplete =
+			(str.find(L"補完") != MStringW::npos) ||
+			(str.find(L"解を求") != MStringW::npos);
+		const BOOL wantClues =
+			(str.find(L"カギ") != MStringW::npos) ||
+			(str.find(L"ヒント") != MStringW::npos) ||
+			(str.find(L"clue") != MStringW::npos) ||
+			(str.find(L"Clue") != MStringW::npos);
+		const BOOL wantHard =
+			(str.find(L"難解") != MStringW::npos) ||
+			(str.find(L"難しい") != MStringW::npos) ||
+			(str.find(L"難しく") != MStringW::npos) ||
+			(str.find(L"hard") != MStringW::npos) ||
+			(str.find(L"Hard") != MStringW::npos);
+		const BOOL wantMark =
+			(str.find(L"二重マス") != MStringW::npos) ||
+			(str.find(L"double") != MStringW::npos) ||
+			(str.find(L"Double") != MStringW::npos);
+		if (isPlace && wantComplete && (wantClues || wantMark) && !IsPipelineActive()) {
+			m_pipeline.placeFollowup = TRUE;
+			m_pipeline.placeWantClues = wantClues || wantHard; // 難解だけでもカギ生成
+			m_pipeline.placeWantHardClues = wantHard;
+			m_pipeline.placeWantMark = wantMark;
+			m_pipeline.wantMark = wantMark;
+			m_pipeline.allowNoMark = TRUE;
+			m_pipeline.clueCommandsApplied = 0;
+			m_pipeline.userCancelled = FALSE;
+			// 二重マスのテーマ語（「冬らしい二重マス」「猫っぽい二重マス」）
+			m_pipeline.theme.clear();
+			const MStringW markMarkers[] = {
+				L"らしい二重マス", L"っぽい二重マス", L"な二重マス", L"の二重マス",
+				L"っぽい二重"
+			};
+			for (const auto& mk : markMarkers) {
+				size_t p = str.find(mk);
+				if (p == MStringW::npos || p == 0)
+					continue;
+				size_t start = (p > 12) ? p - 12 : 0;
+				MStringW head = str.substr(start, p - start);
+				size_t cut = head.find_last_of(L" 	　、。！？「」『』をにでがはと");
+				if (cut != MStringW::npos)
+					head = head.substr(cut + 1);
+				XgStrTrim(head);
+				while (!head.empty()) {
+					const wchar_t c = head.back();
+					if (c == L'の' || c == L'な' || c == L'を' || c == L'が' ||
+						c == L'は' || c == L'に' || c == L'で' || c == L'と' ||
+						c == L'　' || c == L' ')
+						head.pop_back();
+					else
+						break;
+				}
+				XgStrTrim(head);
+				if (!head.empty() && head.size() <= 16) {
+					m_pipeline.theme = head;
+					break;
+				}
+			}
+			if (XgIsUserJapanese()) {
+				MStringW msg = L"[システム] 配置のあと";
+				if (wantComplete) msg += L"補完";
+				if (m_pipeline.placeWantClues)
+					msg += m_pipeline.placeWantHardClues ? L"→難解カギ" : L"→カギ";
+				if (m_pipeline.placeWantMark) {
+					msg += L"→二重マス";
+					if (!m_pipeline.theme.empty())
+						msg += L"（" + m_pipeline.theme + L"）";
+				}
+				msg += L"まで進めます。";
+				AddLine(msg);
+			} else {
+				AddLine(L"[System] After placement and complete, will continue to clues/double-frame as requested.");
+			}
+		}
+	}
+
 	// 現在の盤面の状態を事前情報として付ける。
 	MStringW line = GetAIPreText();
 	line += str;
@@ -2081,16 +2161,13 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 	if (t.empty())
 		return FALSE;
 
-	// 盤面への単語配置・補完・行/列書き換え依頼はテーマパイプラインに乗せない。
-	// 例: 「左上に「オツカレサマ」を配置して黒マスで閉じて盤面を補完して」
-	// 「盤面」+「して」だけで「一般」テーマ生成に誤判定されていた。
+	// 配置・補完・行列編集はテーマパイプラインに乗せない
+	// 例: 「左上に「カタヤマ」を配置して黒マスで閉じて補完して冬らしい二重マスつけて」
 	{
 		const BOOL isPlaceOrEdit =
 			(t.find(L"配置") != MStringW::npos) ||
 			(t.find(L"置いて") != MStringW::npos) ||
 			(t.find(L"書き換") != MStringW::npos) ||
-			(t.find(L"セットして") != MStringW::npos) ||
-			(t.find(L"入れて") != MStringW::npos) ||
 			(t.find(L"黒マスで閉じ") != MStringW::npos) ||
 			(t.find(L"補完") != MStringW::npos) ||
 			(t.find(L"解を求") != MStringW::npos) ||
@@ -3244,10 +3321,18 @@ void MAIHelper::CompletePipeline() {
 		else
 			AddLine(L"[System] Theme pipeline finished.");
 	}
+	m_pipeline.placeFollowup = FALSE;
+	m_pipeline.placeWantClues = FALSE;
+	m_pipeline.placeWantHardClues = FALSE;
+	m_pipeline.placeWantMark = FALSE;
 	m_pipeline.state = ThemePipelineState::Idle;
 }
 
 void MAIHelper::CancelThemePipeline() {
+	m_pipeline.placeFollowup = FALSE;
+	m_pipeline.placeWantClues = FALSE;
+	m_pipeline.placeWantHardClues = FALSE;
+	m_pipeline.placeWantMark = FALSE;
 	if (m_pipeline.state == ThemePipelineState::Idle)
 		return;
 	m_pipeline.userCancelled = TRUE;
@@ -3354,10 +3439,17 @@ void MAIHelper::KickNextPipelineStep() {
 	}
 	case ThemePipelineState::ClueRegen: {
 		prompt = GetPromptString(PROMPT_TYPE_GENERATE_CLUES_ALL, MStringW());
-		if (jp)
-			prompt = L"テーマ「" + m_pipeline.theme + L"」に沿って。" + prompt;
-		else
-			prompt = L"Aligned with theme \"" + m_pipeline.theme + L"\". " + prompt;
+		if (jp) {
+			if (!m_pipeline.theme.empty() && !m_pipeline.placeFollowup)
+				prompt = L"テーマ「" + m_pipeline.theme + L"」に沿って。" + prompt;
+			if (m_pipeline.placeWantHardClues)
+				prompt = L"すべてのカギを難解・ひねった表現にしてください。" + prompt;
+		} else {
+			if (!m_pipeline.theme.empty() && !m_pipeline.placeFollowup)
+				prompt = L"Aligned with theme \"" + m_pipeline.theme + L"\". " + prompt;
+			if (m_pipeline.placeWantHardClues)
+				prompt = L"Make every clue difficult and tricky. " + prompt;
+		}
 		const INT totalClues = INT(m_hMainWnd.m_vHorzInfo.size() + m_hMainWnd.m_vVertInfo.size());
 		if (m_pipeline.clueCommandsApplied > 0 && totalClues > m_pipeline.clueCommandsApplied) {
 			if (jp) {
@@ -3492,6 +3584,46 @@ void MAIHelper::KickNextPipelineStep() {
 void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount) {
 	if (m_pipeline.userCancelled)
 		return;
+
+	// 配置フォローアップ: パイプライン Idle のまま G2 が成功したらカギ／二重マスへ
+	if ((m_pipeline.state == ThemePipelineState::Idle ||
+	     m_pipeline.state == ThemePipelineState::Done) &&
+	    m_pipeline.placeFollowup && gNumber == 2)
+	{
+		if (!success) {
+			m_pipeline.placeFollowup = FALSE;
+			m_pipeline.placeWantClues = FALSE;
+			m_pipeline.placeWantHardClues = FALSE;
+			m_pipeline.placeWantMark = FALSE;
+			AddLine(XgIsUserJapanese()
+				? L"[システム] 補完に失敗したため、カギ／二重マスの続きは中止します。"
+				: L"[System] Complete failed; skipping clues/double-frame follow-up.");
+			return;
+		}
+		if (m_pipeline.placeWantClues) {
+			m_pipeline.state = ThemePipelineState::ClueRegen;
+			m_pipeline.clueCommandsApplied = 0;
+			AddLine(XgIsUserJapanese()
+				? (m_pipeline.placeWantHardClues
+					? L"[システム] 補完できました。難解なカギを付けます…"
+					: L"[システム] 補完できました。カギを付けます…")
+				: L"[System] Board completed. Generating clues…");
+			KickNextPipelineStep();
+			return;
+		}
+		if (m_pipeline.placeWantMark) {
+			m_pipeline.wantMark = TRUE;
+			m_pipeline.state = ThemePipelineState::MarkDictSet;
+			AddLine(XgIsUserJapanese()
+				? L"[システム] 補完できました。二重マスを設定します…"
+				: L"[System] Board completed. Setting double-frame word…");
+			KickNextPipelineStep();
+			return;
+		}
+		m_pipeline.placeFollowup = FALSE;
+		return;
+	}
+
 	if (m_pipeline.state == ThemePipelineState::Idle ||
 		m_pipeline.state == ThemePipelineState::Done)
 		return;
@@ -3554,6 +3686,12 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 						AddLine(L"[System] Clues applied. Proceeding to NumCro conversion.");
 					KickNextPipelineStep();
 				} else if (m_pipeline.wantSkeleton && !m_pipeline.wantMark) {
+					if (XgIsUserJapanese())
+						AddLine(L"[システム] カギの更新を反映しました。");
+					else
+						AddLine(L"[System] Clue updates applied.");
+					CompletePipeline();
+				} else if (m_pipeline.placeFollowup && !m_pipeline.placeWantMark) {
 					if (XgIsUserJapanese())
 						AddLine(L"[システム] カギの更新を反映しました。");
 					else
