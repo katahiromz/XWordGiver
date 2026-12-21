@@ -2740,6 +2740,8 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 			OnRecent(hwnd, id - ID_RECENT_00);
 		} else if (id >= 10000) {
 			OnCommandExtra(hwnd, id);
+		} else if (id == 0) {
+			UpdateToolBarUI();
 		}
 		break;
 	}

@@ -3782,6 +3782,9 @@ void MAIHelper::OnDestroy() {
 		::PostMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 
 	::SetForegroundWindow(xg_hMainWnd);
+
+	// ツールバーUIを更新。
+	::PostMessageW(m_hwndOwner, WM_COMMAND, 0, 0);
 }
 
 // ---------------------------------------------------------------------------
