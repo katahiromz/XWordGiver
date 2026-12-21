@@ -54,6 +54,7 @@ enum class ThemePipelineState : INT {
 	Verify,      // テーマ適合確認
 	NumCro,      // ナンクロ化（完成盤を数字クロスに）
 	MarkDictSet, // 二重マス用の辞書切り替え（アプリが直接実行、AI待ちなし）
+	SkeletonGen, // スケルトン用単語リスト→G4 待ち（AIが単語を考案）
 	Done,
 	Failed
 };
@@ -86,6 +87,9 @@ struct ThemePipeline {
 	PipelineDictKind dictKind = PipelineDictKind::Current;     // 盤面生成に使う辞書の種類
 	PipelineDictKind markDictKind = PipelineDictKind::Current; // 二重マスに使う辞書の種類
 	MStringW boardDictFile;          // 盤面生成に使った辞書のファイル名（繰り返し・終了時に戻す）
+	BOOL     wantSkeleton = FALSE;   // スケルトン経路（G4）。辞書不要
+	BOOL     wantMark = FALSE;       // 完成後に二重マスを設定する
+	INT      wantWordCount = 0;      // スケルトン用の希望単語数（0=未指定→約10）
 };
 
 // ワーカースレッドからウィンドウ(GUIまたは通知先)へ1行を渡すためのメッセージ。
@@ -230,6 +234,11 @@ public:
 	                        BOOL wantSave = FALSE, INT repeatCount = 1,
 	                        PipelineDictKind dictKind = PipelineDictKind::Current,
 	                        PipelineDictKind markDictKind = PipelineDictKind::Current);
+	// スケルトン経路: AIが単語考案→G4→必要なら公式候補から二重マス。
+	BOOL StartSkeletonPipeline(const MStringW& theme, INT wantWordCount = 0,
+	                           BOOL wantMark = FALSE, BOOL wantSave = FALSE,
+	                           INT repeatCount = 1,
+	                           PipelineDictKind markDictKind = PipelineDictKind::Current);
 	// ユーザー中止。
 	void CancelThemePipeline();
 	// パイプラインが Idle / Done / Failed 以外なら TRUE。
@@ -285,6 +294,11 @@ private:
 	static BOOL TryParseBoardSize(const MStringW& text, INT& outCols, INT& outRows);
 	// 「3つ」「5問」「3回」などから繰り返し回数を取る（1〜20）。取れなければ 1。
 	static INT TryParseRepeatCount(const MStringW& text);
+	// 「10個」「8語」などから単語数を取る。取れなければ 0。
+	static INT TryParseWordCount(const MStringW& text);
+	// スケルトン作成依頼なら TRUE。テーマ・二重マス希望・単語数を返す。
+	static BOOL TryExtractSkeletonRequest(const MStringW& userText, MStringW& outTheme,
+	                                      BOOL& outWantMark, INT& outWordCount);
 	// 「漢字のクロスワード」「カナのナンクロ」「英語のクロスワード」「四字熟語の二重マス」などから
 	// 辞書の種類を取り出す。text からは辞書指定の部分が取り除かれる（テーマ抽出に渡せる）。
 	// [[P:START:テーマ;DICT=kanji;MARKDICT=yoji]] の形式も受け付ける。取れたら TRUE。

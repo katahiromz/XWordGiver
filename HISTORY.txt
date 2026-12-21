@@ -543,6 +543,7 @@
     - As a general rule, I have excluded offensive or adult-oriented tags.
 - 20XX-YY-ZZ ver.5.5.3
     - Updated the toolbar UI when AI Helper is closed.
+    - AI Helper can create skeletons.
 
 # 開発履歴 (Japanese)
 
@@ -1433,3 +1434,4 @@
     - 不快なタグや成人向けタグは原則として除外するようにした。
 - 20XX-YY-ZZ ver.5.5.3
     - AIヘルパーを閉じたときに、ツールバーUIを更新するようにした。
+    - AIヘルパーでスケルトンを作れるようにした（「英単語30個でスケルトンを作って」「アニメキャラのスケルトンを作って」）。

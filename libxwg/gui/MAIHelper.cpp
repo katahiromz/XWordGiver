@@ -1104,7 +1104,11 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"[[G2:-]]で現在の盤面を補完して完成します。"
 				L"盤面を補完することを「解を求める」とも言います。"
 				L"[[G4:WL]]で、カンマ区切りの単語リストWLからスケルトンを生成します。"
-				L"WLは、漢字を含んではいけません。"
+				L"WLは、漢字を含んではいけません（カナ・カタカナ・英単語のみ）。"
+				L"スケルトン作成の依頼はアプリのスケルトンパイプラインで進みます。"
+				L"ステータスが SKELETON_GEN のときは、テーマに合う単語を考案して [[G4:単語1,単語2,...]] を1つだけ出力してください。"
+				L"単語数の指定があればそれに近づけ、なければ約10個です。英語テーマなら英単語、それ以外はカタカナ中心にしてください。"
+				L"この段では G5 や他のコマンドは出さないでください。二重マスは盤面確定後にアプリが公式候補から選びます。"
 				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
 				L"テーマタグという機能では、使用する辞書のタグ情報を使って優先タグ(複数可)と除外タグ(複数可)を指定できます。"
 				L"テーマタグについて、[[G6:XXX,|,YYY]]で、優先タグXXXと除外タグYYYを指定できます(XXXとYYYはカンマ区切りの利用可能なタグ)。"
@@ -1186,7 +1190,11 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Use `[[G2:-]]` to complete the current board. "
 				L"Completing the grid is also referred to as 'finding the solution'. "
 				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
-				L"WL must not contains Kanji. "
+				L"WL must not contain Kanji (kana, katakana, or English words only). "
+				L"Skeleton requests are driven by the app's skeleton pipeline. "
+				L"When the status is SKELETON_GEN, invent theme-fitting words and output exactly one `[[G4:word1,word2,...]]`. "
+				L"Match any requested word count, otherwise about 10 words. Use English words for an English theme; otherwise prefer katakana. "
+				L"Do not output G5 or other commands in that step. After the board is ready, the app selects a double-frame word from official candidates. "
 				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
 				L"The \"theme tags\" feature allows you to specify one or more priority tags and one or more exclusion tags, using the tag information from the dictionary being used."
 				L"Use `[[G6:XXX,|,YYY]]` to specify priority tags XXX and exclusion tags YYY (where XXX and YYY are comma-separated lists of available tags) for theme tags. "
@@ -1713,8 +1721,86 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 		return;
 	}
 
-	// [[P:START:テーマ]] または自然文からのテーマ依頼でパイプライン開始
+	// スケルトン作成依頼 → スケルトンパイプライン / 通常テーマ依頼 → テーマパイプライン
 	if (bAllowCommands && !IsPipelineActive()) {
+		MStringW skTheme;
+		BOOL skWantMark = FALSE;
+		INT skWordCount = 0;
+		if (TryExtractSkeletonRequest(str, skTheme, skWantMark, skWordCount)) {
+			PipelineDictKind boardDictKind = PipelineDictKind::Current;
+			PipelineDictKind markDictKind = PipelineDictKind::Current;
+			MStringW strForDict = str;
+			TryParseDictRequest(strForDict, boardDictKind, markDictKind);
+			const BOOL wantSave =
+				(str.find(L"保存") != MStringW::npos) ||
+				(str.find(L"セーブ") != MStringW::npos) ||
+				(str.find(L"save") != MStringW::npos) ||
+				(str.find(L"Save") != MStringW::npos);
+			// スケルトンの回数 / 単語数:
+			//   「スケルトンを5個作って」「3つ作って」→ 繰り返し
+			//   「英単語10個で」「10個ほど思いついて」→ 単語数（skWordCount）
+			// 「思いついて」の「つ」には反応しない（数字の直後の単位のみ見る）。
+			INT repeatCount = 1;
+			{
+				const MStringW& s = str;
+				const size_t n = s.size();
+				for (size_t i = 0; i < n; ++i) {
+					if (s[i] < L'0' || s[i] > L'9')
+						continue;
+					INT val = 0;
+					size_t j = i;
+					while (j < n && s[j] >= L'0' && s[j] <= L'9') {
+						val = val * 10 + (s[j] - L'0');
+						if (val > 20)
+							break;
+						++j;
+					}
+					if (val < 2 || val > 20) {
+						i = j;
+						continue;
+					}
+					while (j < n && (s[j] == L' ' || s[j] == L'　'))
+						++j;
+					if (j >= n)
+						break;
+					const wchar_t u = s[j];
+					if (u == L'つ' || u == L'問' || u == L'回' || u == L'件' || u == L'枚') {
+						repeatCount = val;
+						break;
+					}
+					// 「N個」: 後ろが作成意図なら繰り返し。単語・語・ほど・で なら単語数のまま。
+					if (u == L'個') {
+						MStringW rest = s.substr(j + 1);
+						const BOOL wordish =
+							(rest.find(L"単語") != MStringW::npos) ||
+							(rest.find(L"語") != MStringW::npos) ||
+							(rest.find(L"ワード") != MStringW::npos) ||
+							(rest.find(L"word") != MStringW::npos) ||
+							(rest.find(L"Word") != MStringW::npos) ||
+							(rest.find(L"ほど") != MStringW::npos) ||
+							(rest.find(L"くらい") != MStringW::npos) ||
+							(rest.find(L"ぐらい") != MStringW::npos) ||
+							(rest.find(L"で") == 0);
+						const BOOL createish =
+							(rest.find(L"作") != MStringW::npos) ||
+							(rest.find(L"生成") != MStringW::npos) ||
+							(rest.find(L"作成") != MStringW::npos);
+						// 単語数として既に取れていて wordish なら回数にしない
+						if (createish && !(skWordCount > 0 && wordish)) {
+							repeatCount = val;
+							// 「5個作って」で単語数に 5 が入っていたらクリア
+							if (skWordCount == val && !wordish)
+								skWordCount = 0;
+							break;
+						}
+					}
+				}
+			}
+			AddLine(L"> " + str);
+			StartSkeletonPipeline(skTheme, skWordCount, skWantMark, wantSave, repeatCount, markDictKind);
+			return;
+		}
+
 		MStringW theme;
 		// 辞書の指定（「漢字の」「カナの」「英語の」「四字熟語の二重マス」など）を先に取り出す。
 		// 取り除いた文字列でテーマ抽出しないと、「漢字」がテーマ語になってしまう。
@@ -1933,6 +2019,7 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT（二重マス選択）"; break;
 		case ThemePipelineState::Verify:     s += L"VERIFY（適合確認）"; break;
 		case ThemePipelineState::NumCro:     s += L"NUMCRO（ナンクロ化）"; break;
+		case ThemePipelineState::SkeletonGen: s += L"SKELETON_GEN（スケルトン単語→G4）"; break;
 		case ThemePipelineState::Done:       s += L"DONE"; break;
 		case ThemePipelineState::Failed:     s += L"FAILED"; break;
 		default: s += L"?"; break;
@@ -1954,6 +2041,7 @@ MStringW MAIHelper::GetPipelineStatusText() const {
 		case ThemePipelineState::MarkSelect: s += L"MARK_SELECT"; break;
 		case ThemePipelineState::Verify:     s += L"VERIFY"; break;
 		case ThemePipelineState::NumCro:     s += L"NUMCRO"; break;
+		case ThemePipelineState::SkeletonGen: s += L"SKELETON_GEN"; break;
 		case ThemePipelineState::Done:       s += L"DONE"; break;
 		case ThemePipelineState::Failed:     s += L"FAILED"; break;
 		default: s += L"?"; break;
@@ -2306,6 +2394,219 @@ INT MAIHelper::TryParseRepeatCount(const MStringW& text) {
 		}
 	}
 	return 1;
+}
+
+INT MAIHelper::TryParseWordCount(const MStringW& text) {
+	if (text.empty())
+		return 0;
+	const size_t n = text.size();
+	auto afterUnitIsWordish = [&](size_t j) -> BOOL {
+		if (j >= n)
+			return FALSE; // 「10個」だけは単語数としない
+		MStringW rest = text.substr(j);
+		// 「5個作って」は繰り返し。単語数にしない
+		if ((rest.find(L"作") != MStringW::npos ||
+			 rest.find(L"生成") != MStringW::npos ||
+			 rest.find(L"作成") != MStringW::npos) &&
+			rest.find(L"単語") == MStringW::npos &&
+			rest.find(L"語") == MStringW::npos)
+			return FALSE;
+		if (rest.find(L"単語") != MStringW::npos ||
+			rest.find(L"語") != MStringW::npos ||
+			rest.find(L"ワード") != MStringW::npos ||
+			rest.find(L"word") != MStringW::npos ||
+			rest.find(L"Word") != MStringW::npos ||
+			rest.find(L"ほど") != MStringW::npos ||
+			rest.find(L"くらい") != MStringW::npos ||
+			rest.find(L"ぐらい") != MStringW::npos)
+			return TRUE;
+		while (j < n && (text[j] == L' ' || text[j] == L'　'))
+			++j;
+		if (j >= n)
+			return FALSE;
+		const wchar_t c = text[j];
+		return (c == L'で' || c == L'を' || c == L'の' || c == L'、' || c == L'。');
+	};
+	for (size_t i = 0; i < n; ++i) {
+		if (text[i] < L'0' || text[i] > L'9')
+			continue;
+		INT val = 0;
+		size_t j = i;
+		while (j < n && text[j] >= L'0' && text[j] <= L'9') {
+			val = val * 10 + (text[j] - L'0');
+			if (val > 50)
+				break;
+			++j;
+		}
+		if (val < 3 || val > 40) {
+			i = j;
+			continue;
+		}
+		while (j < n && (text[j] == L' ' || text[j] == L'　'))
+			++j;
+		if (j < n) {
+			const wchar_t u = text[j];
+			if (u == L'個' || u == L'語' || u == L'詞') {
+				if (afterUnitIsWordish(j + 1))
+					return val;
+			}
+			if (j + 4 < n) {
+				MStringW w = text.substr(j, 5);
+				if (w.find(L"word") != MStringW::npos || w.find(L"Word") != MStringW::npos)
+					return val;
+			}
+		}
+	}
+	static const PCWSTR zdigits = L"０１２３４５６７８９";
+	for (size_t i = 0; i < n; ++i) {
+		const wchar_t* zd = wcschr(zdigits, text[i]);
+		if (!zd)
+			continue;
+		INT val = 0;
+		size_t j = i;
+		while (j < n) {
+			const wchar_t* z = wcschr(zdigits, text[j]);
+			if (!z)
+				break;
+			val = val * 10 + INT(z - zdigits);
+			if (val > 40)
+				break;
+			++j;
+		}
+		if (val >= 3 && val <= 40 && j < n) {
+			const wchar_t u = text[j];
+			if ((u == L'個' || u == L'語') && afterUnitIsWordish(j + 1))
+				return val;
+		}
+	}
+	return 0;
+}
+
+BOOL MAIHelper::TryExtractSkeletonRequest(const MStringW& userText, MStringW& outTheme,
+                                          BOOL& outWantMark, INT& outWordCount) {
+	outTheme.clear();
+	outWantMark = FALSE;
+	outWordCount = 0;
+	MStringW t = userText;
+	XgStrTrim(t);
+	if (t.empty())
+		return FALSE;
+
+	const BOOL mentionsSkeleton =
+		(t.find(L"スケルトン") != MStringW::npos) ||
+		(t.find(L"skeleton") != MStringW::npos) ||
+		(t.find(L"Skeleton") != MStringW::npos);
+	if (!mentionsSkeleton)
+		return FALSE;
+
+	const BOOL viewOnly =
+		(t.find(L"ビュー") != MStringW::npos) ||
+		(t.find(L"view") != MStringW::npos) ||
+		(t.find(L"View") != MStringW::npos);
+	const BOOL hasCreate =
+		(t.find(L"作") != MStringW::npos) ||
+		(t.find(L"生成") != MStringW::npos) ||
+		(t.find(L"作成") != MStringW::npos) ||
+		(t.find(L"して") != MStringW::npos) ||
+		(t.find(L"ください") != MStringW::npos) ||
+		(t.find(L"make") != MStringW::npos) ||
+		(t.find(L"Make") != MStringW::npos) ||
+		(t.find(L"create") != MStringW::npos) ||
+		(t.find(L"Create") != MStringW::npos) ||
+		(t.find(L"generate") != MStringW::npos);
+	if (viewOnly && !hasCreate)
+		return FALSE;
+	if (viewOnly && t.find(L"スケルトンビュー") != MStringW::npos &&
+		t.find(L"作") == MStringW::npos && t.find(L"生成") == MStringW::npos)
+		return FALSE;
+
+	outWantMark =
+		(t.find(L"二重マス") != MStringW::npos) ||
+		(t.find(L"二重枠") != MStringW::npos) ||
+		(t.find(L"double") != MStringW::npos) ||
+		(t.find(L"Double") != MStringW::npos);
+
+	outWordCount = TryParseWordCount(t);
+
+	auto trimParticles = [](MStringW head) {
+		XgStrTrim(head);
+		while (!head.empty()) {
+			const wchar_t c = head.back();
+			if (c == L'の' || c == L'な' || c == L'を' || c == L'が' ||
+				c == L'は' || c == L'に' || c == L'で' || c == L'と' ||
+				c == L'　' || c == L' ' || c == L'、' || c == L'。')
+				head.pop_back();
+			else
+				break;
+		}
+		XgStrTrim(head);
+		return head;
+	};
+
+	if (t.find(L"適当") != MStringW::npos ||
+		t.find(L"自由") != MStringW::npos ||
+		t.find(L"ランダム") != MStringW::npos ||
+		t.find(L"なんでも") != MStringW::npos)
+	{
+		outTheme = L"一般";
+	}
+
+	if (outTheme.empty()) {
+		if (t.find(L"英語") != MStringW::npos ||
+			t.find(L"英単語") != MStringW::npos ||
+			t.find(L"English") != MStringW::npos ||
+			t.find(L"english") != MStringW::npos)
+			outTheme = L"英語";
+	}
+
+	// 「アニメキャラを10個ほど思いついて、それでスケルトン」→ テーマは「アニメキャラ」
+	if (outTheme.empty()) {
+		size_t p = t.find(L"を");
+		if (p != MStringW::npos && p > 0 && p <= 24) {
+			MStringW head = trimParticles(t.substr(0, p));
+			if (!head.empty() && head.size() <= 16 &&
+				head.find(L"スケルトン") == MStringW::npos)
+				outTheme = head;
+		}
+	}
+
+	if (outTheme.empty()) {
+		size_t p = t.find(L"スケルトン");
+		if (p == MStringW::npos)
+			p = t.find(L"skeleton");
+		if (p == MStringW::npos)
+			p = t.find(L"Skeleton");
+		if (p != MStringW::npos && p > 0) {
+			size_t start = (p > 20) ? p - 20 : 0;
+			MStringW head = t.substr(start, p - start);
+			size_t cut = head.find_last_of(L" \t　、。！？\n\r「」『』");
+			if (cut != MStringW::npos)
+				head = head.substr(cut + 1);
+			head = trimParticles(head);
+			if (head.size() > 24) {
+				size_t cut2 = head.find_last_of(L"をにでがは");
+				if (cut2 != MStringW::npos && cut2 + 1 < head.size())
+					head = trimParticles(head.substr(cut2 + 1));
+			}
+			if (!head.empty() && head.size() <= 24 &&
+				head != L"適当な" && head != L"な" && head != L"の")
+				outTheme = head;
+		}
+	}
+
+	if (outTheme.empty()) {
+		size_t p = t.find(L"を");
+		if (p != MStringW::npos && p > 0 && p < 24) {
+			MStringW head = trimParticles(t.substr(0, p));
+			if (!head.empty() && head.size() <= 16)
+				outTheme = head;
+		}
+	}
+
+	if (outTheme.empty())
+		outTheme = L"一般";
+
+	return TRUE;
 }
 
 // ---------------------------------------------------------------------------
@@ -2661,6 +2962,68 @@ void MAIHelper::RestoreBoardDict() {
 	}
 }
 
+BOOL MAIHelper::StartSkeletonPipeline(const MStringW& theme, INT wantWordCount,
+                                      BOOL wantMark, BOOL wantSave, INT repeatCount,
+                                      PipelineDictKind markDictKind) {
+	MStringW th = theme;
+	XgStrTrim(th);
+	if (th.empty())
+		th = XgIsUserJapanese() ? L"一般" : L"general";
+
+	if (repeatCount < 1)
+		repeatCount = 1;
+	if (repeatCount > 20)
+		repeatCount = 20;
+	if (wantWordCount < 0)
+		wantWordCount = 0;
+	if (wantWordCount > 40)
+		wantWordCount = 40;
+
+	m_pipeline = ThemePipeline{};
+	m_pipeline.theme = th;
+	m_pipeline.wantSkeleton = TRUE;
+	m_pipeline.wantMark = wantMark;
+	m_pipeline.wantWordCount = wantWordCount;
+	m_pipeline.wantSave = wantSave;
+	m_pipeline.repeatTotal = repeatCount;
+	m_pipeline.repeatIndex = 0;
+	m_pipeline.markDictKind = markDictKind;
+	m_pipeline.allowNoMark = TRUE;
+	if (repeatCount > 1)
+		m_pipeline.wantSave = TRUE;
+	m_pipeline.state = ThemePipelineState::SkeletonGen;
+
+	if (XgIsUserJapanese()) {
+		MStringW msg = L"[システム] スケルトンパイプラインを開始します（テーマ「" + th + L"」）。";
+		if (wantWordCount > 0)
+			msg += L"（単語約" + to_mstrW(wantWordCount) + L"個）";
+		if (wantMark)
+			msg += L"（完成後に二重マスを公式候補から設定）";
+		if (m_pipeline.repeatTotal > 1)
+			msg += L"（" + to_mstrW(m_pipeline.repeatTotal) + L"問・各回保存）";
+		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
+			msg += L"（完成後に連番保存）";
+		if (markDictKind != PipelineDictKind::Current)
+			msg += L"（二重マスの辞書: " + DictKindName(markDictKind, TRUE) + L"）";
+		AddLine(msg);
+	} else {
+		MStringW msg = L"[System] Starting skeleton pipeline (theme \"" + th + L"\").";
+		if (wantWordCount > 0)
+			msg += L" (~" + to_mstrW(wantWordCount) + L" words)";
+		if (wantMark)
+			msg += L" (will set double-frame from official candidates after the grid is ready)";
+		if (m_pipeline.repeatTotal > 1)
+			msg += L" (" + to_mstrW(m_pipeline.repeatTotal) + L" puzzles, save each)";
+		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
+			msg += L" (will number-save when finished)";
+		if (markDictKind != PipelineDictKind::Current)
+			msg += L" (double-frame dictionary: " + DictKindName(markDictKind, FALSE) + L")";
+		AddLine(msg);
+	}
+	KickNextPipelineStep();
+	return TRUE;
+}
+
 BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows,
                                    BOOL wantSave, INT repeatCount,
                                    PipelineDictKind dictKind, PipelineDictKind markDictKind) {
@@ -2792,6 +3155,9 @@ void MAIHelper::CompletePipeline() {
 		const INT rows = m_pipeline.wantRows;
 		const BOOL save = m_pipeline.wantSave;
 		const BOOL numcro = m_pipeline.wantNumCro;
+		const BOOL skeleton = m_pipeline.wantSkeleton;
+		const BOOL wantMark = m_pipeline.wantMark;
+		const INT wordCount = m_pipeline.wantWordCount;
 		const PipelineDictKind dk = m_pipeline.dictKind;
 		const PipelineDictKind mdk = m_pipeline.markDictKind;
 		const MStringW boardDict = m_pipeline.boardDictFile;
@@ -2804,12 +3170,17 @@ void MAIHelper::CompletePipeline() {
 		m_pipeline.wantRows = rows;
 		m_pipeline.wantSave = TRUE; // 繰り返し中は常に保存（次の破棄前のため）
 		m_pipeline.wantNumCro = numcro;
+		m_pipeline.wantSkeleton = skeleton;
+		m_pipeline.wantMark = wantMark;
+		m_pipeline.wantWordCount = wordCount;
+		m_pipeline.allowNoMark = TRUE;
 		m_pipeline.repeatTotal = tot;
 		m_pipeline.repeatIndex = nextIdx;
 		m_pipeline.dictKind = dk;
 		m_pipeline.markDictKind = mdk;
 		m_pipeline.boardDictFile = boardDict; // 次の問題では盤面用の辞書へ戻す
-		m_pipeline.state = ThemePipelineState::DictSet;
+		m_pipeline.state = skeleton ? ThemePipelineState::SkeletonGen
+		                          : ThemePipelineState::DictSet;
 
 		if (XgIsUserJapanese())
 			AddLine(L"[システム] 次の問題（" + to_mstrW(nextIdx + 1) + L"/" +
@@ -3056,6 +3427,25 @@ void MAIHelper::KickNextPipelineStep() {
 			OnPipelineCommandResult(ok, 7);
 		}
 		return;
+	case ThemePipelineState::SkeletonGen: {
+		const INT nWords = (m_pipeline.wantWordCount > 0) ? m_pipeline.wantWordCount : 10;
+		if (jp) {
+			prompt = L"スケルトン用の単語をテーマ「" + m_pipeline.theme + L"」に合わせて約"
+				+ to_mstrW(nWords) + L"個、あなたが考案してください。"
+				L"漢字は使わず、カナ・カタカナ・英単語のみにしてください。"
+				L"テーマが「英語」のときは英単語にしてください。"
+				L"出力はシステムコマンド [[G4:単語1,単語2,...]] を1つだけにしてください。"
+				L"解説や他のコマンド（特に G5）は不要です。";
+		} else {
+			prompt = L"Invent about " + to_mstrW(nWords)
+				+ L" words for a skeleton crossword themed \"" + m_pipeline.theme + L"\". "
+				L"Do not use Kanji; use kana, katakana, or English words only. "
+				L"If the theme is English, use English words. "
+				L"Output exactly one system command [[G4:word1,word2,...]]. "
+				L"No commentary and no other commands (especially no G5).";
+		}
+		break;
+	}
 	default:
 		return;
 	}
@@ -3125,14 +3515,21 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 						AddLine(L"[システム] カギを反映しました。ナンクロ化に進みます。");
 					else
 						AddLine(L"[System] Clues applied. Proceeding to NumCro conversion.");
+					KickNextPipelineStep();
+				} else if (m_pipeline.wantSkeleton && !m_pipeline.wantMark) {
+					if (XgIsUserJapanese())
+						AddLine(L"[システム] カギの更新を反映しました。");
+					else
+						AddLine(L"[System] Clue updates applied.");
+					CompletePipeline();
 				} else {
 					m_pipeline.state = ThemePipelineState::MarkDictSet;
 					if (XgIsUserJapanese())
 						AddLine(L"[システム] カギの更新を反映しました。二重マス単語の選択に進みます。");
 					else
 						AddLine(L"[System] Clue updates applied. Proceeding to double-frame selection.");
+					KickNextPipelineStep();
 				}
-				KickNextPipelineStep();
 			} else {
 				// 未達: 同じ状態のまま再プロンプト（カウンタは維持）
 				if (XgIsUserJapanese())
@@ -3178,6 +3575,31 @@ void MAIHelper::OnPipelineCommandResult(BOOL success, INT gNumber, INT clueCount
 			KickNextPipelineStep();
 		} else if (!success && gNumber == 7) {
 			FailPipeline(L"ナンクロ化に失敗しました。", L"Failed to enable NumCro mode.");
+		}
+		break;
+
+	case ThemePipelineState::SkeletonGen:
+		if (success && gNumber == 4) {
+			m_pipeline.generateRetries = 0;
+			m_pipeline.clueCommandsApplied = 0;
+			m_pipeline.state = ThemePipelineState::ClueRegen;
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] スケルトン盤面ができました。カギを再生成します。");
+			else
+				AddLine(L"[System] Skeleton board ready. Regenerating clues.");
+			KickNextPipelineStep();
+		} else if (gNumber == 4) {
+			++m_pipeline.generateRetries;
+			if (m_pipeline.generateRetries > m_pipeline.maxGenerateRetries) {
+				FailPipeline(L"スケルトン生成に繰り返し失敗しました。",
+				             L"Skeleton generation failed repeatedly.");
+			} else {
+				if (XgIsUserJapanese())
+					AddLine(L"[システム] スケルトン生成に失敗しました。単語リストを再提案します。");
+				else
+					AddLine(L"[System] Skeleton generation failed. Asking for another word list.");
+				KickNextPipelineStep();
+			}
 		}
 		break;
 
