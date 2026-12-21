@@ -2892,10 +2892,20 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 	nNumber--;
 
 	MStringW str = XgNormalizeString(text);
+	if (str.empty())
+		return FALSE;
 
 	if (bRow) {
 		if (nNumber >= m_board.Rows())
 			return FALSE;
+
+		// 生成AIはマスの数を間違えることがある。1マス程度の間違いなら目をつむる。
+		if (INT(str.size()) == m_board.Columns() + 1 &&
+			(str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
+		{
+			str.resize(str.size() - 1);
+		}
+
 		if (INT(str.size()) != m_board.Columns())
 			return FALSE;
 
@@ -2907,6 +2917,14 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 	} else {
 		if (nNumber >= m_board.Columns())
 			return FALSE;
+
+		// 生成AIはマスの数を間違えることがある。1マス程度の間違いなら目をつむる。
+		if (INT(str.size()) == m_board.Rows() + 1 &&
+			(str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
+		{
+			str.resize(str.size() - 1);
+		}
+
 		if (INT(str.size()) != m_board.Rows())
 			return FALSE;
 
