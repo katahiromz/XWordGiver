@@ -1097,7 +1097,15 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"カギがないとき、システムはあなたのコマンド出力に応じてクロスワードの盤面を編集できます。"
 				L"システムはあなたのコマンド出力「[[Rp:XXX]]」でRpを「XXX」に書き換えます(pは任意の自然数、XXXは新しい行文字列)。"
 				L"システムはあなたのコマンド出力「[[Cq:YYY]]」でCqを「YYY」に書き換えます(qは任意の自然数、YYYは新しい列文字列)。"
+				L"XXX/YYYは盤面の列数／行数と同じ長さの全角文字列にしてください（足りない分は全角空白、単語を閉じるときは「■」）。"
 				L"あなたは盤面のサイズを変更することはできません。"
+				L"ユーザーが「盤面に単語を配置して」「左上に〇〇を置いて」「左端に〇〇を配置して黒マスで閉じて」などと依頼したら、"
+				L"ステータスの現在の行・列（R1…／C1…）と盤面サイズを見て、適切な [[Rp:…]] または [[Cq:…]] を出力してください。"
+				L"例（10列の盤面で左上に「カタヤマ」を横置き）: [[R1:カタヤマ　　　　]] （残りは全角空白）。"
+				L"例（左端に「ウンシユウミカン」を縦置き）: 単語を1列目に縦に並べ、残りを全角空白や「■」で埋めた [[C1:…]]。"
+				L"「黒マスで閉じて」と言われた場合は、単語の直後（または両端）に「■」を置いてスロットを区切ってください。"
+				L"「盤面を補完して」「解を求めて」と続けて言われた場合は、配置コマンドのあとに [[G2:-]] も出力してください。"
+				L"完成済み（カギがある）盤面では行・列の書き換えはできません。未完成の盤面でのみ使えます。"
 
 				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
 				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
@@ -1183,7 +1191,15 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"When there is no clue, the system can edit the crossword board according to your command output. "
 				L"The system will rewrite Rp to \"XXX\" when your command output is \"[[Rp:XXX]]\" (p is any natural number, XXX is the new row string). "
 				L"The system will rewrite Cq to \"YYY\" when your command output is \"[[Cq:YYY]]\" (q is any natural number, YYY is the new column string). "
+				L"XXX/YYY must be a full-width string whose length equals the board column count (rows) or row count (columns); pad with full-width spaces, or use \"■\" to close a slot. "
 				L"You cannot change the size of the board. "
+				L"When the user asks to place a word on the board (e.g. put a word in the top-left, place a word on the left edge and close it with black cells), "
+				L"look at the current rows/columns (R1… / C1…) and board size in the status, then output the appropriate [[Rp:…]] or [[Cq:…]]. "
+				L"Example (10-column board, place HELLO horizontally at the top-left): [[R1:HELLO　　　]] (pad with full-width spaces). "
+				L"Example (place a long word vertically on the left edge): put the letters into column 1 and fill the rest with full-width spaces or \"■\" in [[C1:…]]. "
+				L"If the user says \"close with black cells\", put \"■\" immediately after (or around) the word to end the slot. "
+				L"If they also ask to complete/solve the board, output [[G2:-]] after the placement command(s). "
+				L"Row/column rewrite is only allowed on an unsolved board (no clues yet). "
 
 				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
@@ -2064,6 +2080,27 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 	XgStrTrim(t);
 	if (t.empty())
 		return FALSE;
+
+	// 盤面への単語配置・補完・行/列書き換え依頼はテーマパイプラインに乗せない。
+	// 例: 「左上に「オツカレサマ」を配置して黒マスで閉じて盤面を補完して」
+	// 「盤面」+「して」だけで「一般」テーマ生成に誤判定されていた。
+	{
+		const BOOL isPlaceOrEdit =
+			(t.find(L"配置") != MStringW::npos) ||
+			(t.find(L"置いて") != MStringW::npos) ||
+			(t.find(L"書き換") != MStringW::npos) ||
+			(t.find(L"セットして") != MStringW::npos) ||
+			(t.find(L"入れて") != MStringW::npos) ||
+			(t.find(L"黒マスで閉じ") != MStringW::npos) ||
+			(t.find(L"補完") != MStringW::npos) ||
+			(t.find(L"解を求") != MStringW::npos) ||
+			(t.find(L"[[R") != MStringW::npos) ||
+			(t.find(L"[[C") != MStringW::npos) ||
+			(t.find(L"[[r") != MStringW::npos) ||
+			(t.find(L"[[c") != MStringW::npos);
+		if (isPlaceOrEdit)
+			return FALSE;
+	}
 
 	// [[P:START:テーマ]] 形式
 	{

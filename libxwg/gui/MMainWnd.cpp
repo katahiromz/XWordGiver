@@ -2899,12 +2899,11 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 		if (nNumber >= m_board.Rows())
 			return FALSE;
 
-		// 生成AIはマスの数を間違えることがある。1マス程度の間違いなら目をつむる。
-		if (INT(str.size()) == m_board.Columns() + 1 &&
-			(str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
-		{
+		// 生成AIはマスの数を間違えることがある。
+		while (INT(str.size()) > m_board.Columns() && (str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
 			str.resize(str.size() - 1);
-		}
+		while (INT(str.size()) < m_board.Columns())
+			str += ZEN_SPACE;
 
 		if (INT(str.size()) != m_board.Columns())
 			return FALSE;
@@ -2918,12 +2917,11 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 		if (nNumber >= m_board.Columns())
 			return FALSE;
 
-		// 生成AIはマスの数を間違えることがある。1マス程度の間違いなら目をつむる。
-		if (INT(str.size()) == m_board.Rows() + 1 &&
-			(str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
-		{
+		// 生成AIはマスの数を間違えることがある。
+		while (INT(str.size()) > m_board.Rows() && (str.back() == ZEN_SPACE || str.back() == ZEN_BLACK))
 			str.resize(str.size() - 1);
-		}
+		while (INT(str.size()) < m_board.Rows())
+			str += ZEN_SPACE;
 
 		if (INT(str.size()) != m_board.Rows())
 			return FALSE;

@@ -544,6 +544,7 @@
 - 20XX-YY-ZZ ver.5.5.3
     - Updated the toolbar UI when AI Helper is closed.
     - AI Helper can create skeletons.
+    - Enabled the placement of words on the board using AI Helper.
 
 # 開発履歴 (Japanese)
 
@@ -1435,3 +1436,4 @@
 - 20XX-YY-ZZ ver.5.5.3
     - AIヘルパーを閉じたときに、ツールバーUIを更新するようにした。
     - AIヘルパーでスケルトンを作れるようにした（「英単語30個でスケルトンを作って」「アニメキャラのスケルトンを作って」）。
+    - AIヘルパーで盤面に単語を配置できるようにした（「盤面の左上に「カタヤマ」を配置して黒マスで閉じて」）。
