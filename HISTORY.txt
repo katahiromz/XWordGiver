@@ -541,6 +541,7 @@
     - Integrated dictionary switching into the AI ​​pipeline.
     - Skeleton view can now be toggled via AI Helper.
     - As a general rule, I have excluded offensive or adult-oriented tags.
+- 20XX-YY-ZZ ver.5.5.3
 
 # 開発履歴 (Japanese)
 
@@ -1429,3 +1430,4 @@
     - 辞書切り替えをAIパイプラインに統合。
     - AIヘルパーでスケルトンビューの切り替えが可能に。
     - 不快なタグや成人向けタグは原則として除外するようにした。
+- 20XX-YY-ZZ ver.5.5.3
