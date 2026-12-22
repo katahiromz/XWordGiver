@@ -4836,9 +4836,15 @@ void MMainWnd::OnCopyWordList(HWND hwnd) {
 	// 盤面にある全単語を取得。空白を含むものや、2文字未満は無視。
 	MStringSetW words = XgWordsFromBoard(board);
 
-	// ソート。
+	// 単語の長さでソート。
 	MStringListW word_list(words.begin(), words.end());
-	std::sort(word_list.begin(), word_list.end());
+	std::sort(word_list.begin(), word_list.end(), [](const MStringW& x, const MStringW& y){
+		if (x.size() > y.size())
+			return true;
+		if (x.size() < y.size())
+			return false;
+		return x > y;
+	});
 
 	// 改行区切りにする。
 	auto str = XgStrJoin(word_list, L"\r\n");

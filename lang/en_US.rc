@@ -55,7 +55,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_DEFAULT
         MENUITEM "Copy &ACROSS word", ID_COPYWORDHORZ
         MENUITEM "Copy &DOWN word", ID_COPYWORDVERT
         MENUITEM "Copy multi&set of letters", ID_COPYCHARSET
-        MENUITEM "Copy list of w&ords", ID_COPY_WORD_LIST
+        MENUITEM "Copy w&ord list", ID_COPY_WORD_LIST
         MENUITEM "Copy double-&frame word\tCtrl+D", ID_COPYMARKWORD
         MENUITEM SEPARATOR
         POPUP "Copy c&lues"
