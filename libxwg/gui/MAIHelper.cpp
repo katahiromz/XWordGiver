@@ -1106,7 +1106,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"カギ付けや二重マスは補完後にアプリが続けます。配置＋補完の応答では An/Dm/G5 を出さず、[[Rp]]/[[Cq]] と [[G2:-]] だけにしてください。"
 				L"完成済み（カギがある）盤面では行・列の書き換えはできません。"
 
-				L"[[G0:c,r]]でc列r行の白マスの盤面を新規作成します（c,rは自然数）。"
+				L"[[G0:c,r]]で盤面を全部クリアしてc列r行の白マスの盤面にします（c,rは自然数）。"
+				L"ユーザーが「盤面をクリアして」「盤面を全部クリアして」「盤面を全部消して」「ボードをリセットして」などと言ったら [[G0:c,r]] を出してください（サイズ指定がなければ現在の列数・行数）。"
 				L"[[G1:c,r]]でc列r行の盤面の問題を生成します（c,rは自然数）。"
 				L"[[G2:-]]で現在の盤面を補完して完成します。"
 				L"盤面を補完することを「解を求める」とも言います。"
@@ -1199,7 +1200,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Clues and double-frame after complete are handled by the app—do not output An/Dm/G5 in the same reply as placement+G2. "
 				L"Row/column rewrite is only allowed on an unsolved board. "
 
-				L"Use `[[G0:c,r]]` to create a new blank grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
+				L"Use `[[G0:c,r]]` to clear the board and create a new blank board with `c` columns and `r` rows (`c` and `r` are natural numbers). "
+				L"When the user says things like 'clear the board', 'erase the whole board', or 'reset the grid', output [[G0:c,r]] (use the current size if none is given). "
 				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G2:-]]` to complete the current board. "
 				L"Completing the grid is also referred to as 'finding the solution'. "
@@ -1707,6 +1709,42 @@ static void NormalizeCommandBrackets(MStringW& str) {
 	XgStrReplace(str, L"〕〕", L"]]");
 }
 
+// 盤面クリア依頼の検出（定義は IsCancelRequest の直後）。
+// 「盤面をクリアして」「盤面を全部消して」など → G0。
+// 「カギを全部クリアして」は盤面ではないので除外する。
+static BOOL IsClearBoardRequest(const MStringW& userText) {
+	MStringW t = userText;
+	XgStrTrim(t);
+	if (t.empty())
+		return FALSE;
+	// カギクリアは別コマンド（An/Dm やプロンプト）へ任せる
+	if (t.find(L"カギ") != MStringW::npos || t.find(L"ヒント") != MStringW::npos ||
+	    t.find(L"clue") != MStringW::npos || t.find(L"Clue") != MStringW::npos)
+		return FALSE;
+	const BOOL hasBoard =
+		(t.find(L"盤面") != MStringW::npos) ||
+		(t.find(L"ボード") != MStringW::npos) ||
+		(t.find(L"board") != MStringW::npos) ||
+		(t.find(L"Board") != MStringW::npos);
+	if (!hasBoard)
+		return FALSE;
+	const BOOL hasClear =
+		(t.find(L"クリア") != MStringW::npos) ||
+		(t.find(L"消して") != MStringW::npos) ||
+		(t.find(L"消す") != MStringW::npos) ||
+		(t.find(L"消せ") != MStringW::npos) ||
+		(t.find(L"リセット") != MStringW::npos) ||
+		(t.find(L"空に") != MStringW::npos) ||
+		(t.find(L"白紙") != MStringW::npos) ||
+		(t.find(L"clear") != MStringW::npos) ||
+		(t.find(L"Clear") != MStringW::npos) ||
+		(t.find(L"reset") != MStringW::npos) ||
+		(t.find(L"Reset") != MStringW::npos) ||
+		(t.find(L"erase") != MStringW::npos) ||
+		(t.find(L"Erase") != MStringW::npos);
+	return hasClear;
+}
+
 // 入力欄からの質問を処理する。
 void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	if (!text || !text[0])
@@ -1724,6 +1762,40 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 	if (bAllowCommands && IsCancelRequest(str)) {
 		AddLine(L"> " + str);
 		CancelThemePipeline();
+		return;
+	}
+
+	// 盤面クリア（G0）: 「盤面をクリアして」「全部消して」など
+	if (bAllowCommands && IsClearBoardRequest(str)) {
+		AddLine(L"> " + str);
+		if (IsPipelineActive())
+			CancelThemePipeline();
+		INT cols = 0, rows = 0;
+		TryParseBoardSize(str, cols, rows);
+		if (cols < XG_MIN_SIZE || cols > XG_MAX_SIZE ||
+			rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
+		{
+			cols = m_hMainWnd.m_board.Columns();
+			rows = m_hMainWnd.m_board.Rows();
+		}
+		if (cols < XG_MIN_SIZE || cols > XG_MAX_SIZE ||
+			rows < XG_MIN_SIZE || rows > XG_MAX_SIZE)
+		{
+			cols = 10;
+			rows = 10;
+		}
+		const MStringW dim = to_mstrW(cols) + L"," + to_mstrW(rows);
+		if (XgIsUserJapanese())
+			AddLine(L"[システム] 盤面をクリアして " + to_mstrW(cols) + L"×" + to_mstrW(rows) +
+			        L" の白マス盤面にします…");
+		else
+			AddLine(L"[System] Clearing the board to a blank " + dim + L" grid…");
+		const BOOL ok = m_hMainWnd.GenerateByAI(0, dim);
+		if (ok)
+			OnPipelineCommandResult(TRUE, 0);
+		else
+			AddLine(XgIsUserJapanese() ? L"[システム] 盤面のクリアに失敗しました。"
+			                           : L"[System] Failed to clear the board.");
 		return;
 	}
 

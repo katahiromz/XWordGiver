@@ -3098,8 +3098,6 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 			{
 				return FALSE;
 			}
-			if (!DoConfirmSave(m_hwnd))
-				return FALSE;
 			New(columns, rows, xg_nRules, rad1, TRUE);
 			return TRUE;
 		}
