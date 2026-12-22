@@ -758,19 +758,37 @@ BOOL MCluesWnd::UpdateHintData() {
 	return updated;
 }
 
+// 入力欄を幅cxにしたときに、全文が表示できる高さを求める。
+// 折り返し位置はEDITコントロール自身に計算させる(DrawTextWの結果とは一致しないため)。
+// hdcには入力欄と同じフォントを選択しておくこと。
+INT MCluesWnd::GetEditHeight(HDC hdc, HWND hwndEdit, INT cx) const noexcept {
+	// いったん目的の幅と十分な高さにして、折り返しを確定させる。
+	::SetWindowPos(hwndEdit, nullptr, 0, 0, cx, 10000,
+		SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+
+	TEXTMETRICW tm = {};
+	::GetTextMetricsW(hdc, &tm);
+	const INT cLines = INT(::SendMessageW(hwndEdit, EM_GETLINECOUNT, 0, 0));
+
+	// 枠の高さと、文字の描画領域の上下の余白。
+	RECT rcWindow = {}, rcClient = {}, rcFormat = {};
+	::GetWindowRect(hwndEdit, &rcWindow);
+	::GetClientRect(hwndEdit, &rcClient);
+	::SendMessageW(hwndEdit, EM_GETRECT, 0, LPARAM(&rcFormat));
+	const INT cyFrame = INT((rcWindow.bottom - rcWindow.top) - rcClient.bottom);
+
+	return cLines * INT(tm.tmHeight) + 2 * INT(rcFormat.top) + cyFrame + 2;
+}
+
 void MCluesWnd::LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2) {
 	const MRect rcCtrl(MPoint(0, y + 4), MSize(rcClient.Width(), size1.cy + 4));
 	m_svHintsScrollView.AddCtrlInfo(m_hwndHorzCaptionStatic, rcCtrl);
 	y += size1.cy + 8;
 	if (rcClient.Width() - size2.cx - 8 > 0) {
 		for (size_t i = 0; i < m_ahwndHorzEdits.size(); ++i) {
-			auto text = XgGetWindowTextString(m_ahwndHorzEdits[i]);
-			MRect rcCtrl(MPoint(size2.cx, y), MSize(rcClient.Width() - size2.cx - 8, 0));
-			if (text.empty())
-				text = L" ";
-			::DrawTextW(hdc, text.c_str(), -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
-			rcCtrl.right = rcClient.right;
-			rcCtrl.bottom += 8;
+			const INT cxEdit = rcClient.Width() - size2.cx;
+			const INT cyEdit = GetEditHeight(hdc, m_ahwndHorzEdits[i], cxEdit);
+			MRect rcCtrl(MPoint(size2.cx, y), MSize(cxEdit, cyEdit));
 			m_svHintsScrollView.AddCtrlInfo(m_ahwndHorzEdits[i], rcCtrl);
 			rcCtrl.left = 0;
 			rcCtrl.right = size2.cx;
@@ -786,13 +804,9 @@ void MCluesWnd::LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize
 	y += size1.cy + 8;
 	if (rcClient.Width() - size2.cx - 8 > 0) {
 		for (size_t i = 0; i < m_ahwndVertEdits.size(); ++i) {
-			auto text = XgGetWindowTextString(m_ahwndVertEdits[i]);
-			MRect rcCtrl(MPoint(size2.cx, y), MSize(rcClient.Width() - size2.cx - 8, 0));
-			if (text.empty())
-				text = L" ";
-			::DrawTextW(hdc, text.c_str(), -1, &rcCtrl, DT_LEFT | DT_EDITCONTROL | DT_CALCRECT | DT_WORDBREAK);
-			rcCtrl.right = rcClient.right;
-			rcCtrl.bottom += 8;
+			const INT cxEdit = rcClient.Width() - size2.cx;
+			const INT cyEdit = GetEditHeight(hdc, m_ahwndVertEdits[i], cxEdit);
+			MRect rcCtrl(MPoint(size2.cx, y), MSize(cxEdit, cyEdit));
 			m_svHintsScrollView.AddCtrlInfo(m_ahwndVertEdits[i], rcCtrl);
 			rcCtrl.left = 0;
 			rcCtrl.right = size2.cx;
@@ -839,7 +853,7 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 	{
 		HDC hdc = ::CreateCompatibleDC(nullptr);
 		WCHAR label[64];
-		StringCchPrintfW(label, _countof(label), XgIsUserJapanese() ? L" タテ%d " : L" D%d ", 100);
+		StringCchPrintfW(label, _countof(label), XgIsUserJapanese() ? L" タテ%d " : L" D%d ", 999);
 		MStringW strLabel = label;
 		::SelectObject(hdc, m_hCaptionFont ? m_hCaptionFont : ::GetStockObject(SYSTEM_FIXED_FONT));
 		::GetTextExtentPoint32W(hdc, strLabel.data(), INT(strLabel.size()), &size1);

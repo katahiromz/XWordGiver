@@ -550,6 +550,8 @@
     - AI Helper can clear the board.
     - Fixed the double-frame word image.
     - Supported printing the double-frame word image.
+- 20XX-YY-ZZ ver.5.5.4
+    - Fixed the size calculation for controls in "Clues" window.
 
 # 開発履歴 (Japanese)
 
@@ -1447,3 +1449,5 @@
     - AIヘルパーで盤面のクリアをサポート（「盤面をクリアして」「盤面を全部消して」）。
     - 二重マスのイメージを修正。
     - 二重マスのイメージの印刷をサポート。
+- 20XX-YY-ZZ ver.5.5.4
+    - 「ヒント」ウィンドウのコントロールのサイズ計算を修正。

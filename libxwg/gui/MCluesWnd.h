@@ -156,6 +156,8 @@ protected:
 	static LRESULT CALLBACK DockSplitterProc(HWND hwnd, UINT uMsg, WPARAM wParam,
 		LPARAM lParam, UINT_PTR id, DWORD_PTR refData);
     void AdjustPosInfo();
+	// 入力欄を幅cxにしたときに必要な高さを求める。
+	INT GetEditHeight(HDC hdc, HWND hwndEdit, INT cx) const noexcept;
 	void LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
 	void LayoutDown(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2);
 
