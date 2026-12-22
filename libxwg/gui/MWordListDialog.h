@@ -78,8 +78,10 @@ public:
 		MStringW str = psz;
 		delete[] psz;
 
-		// セミコロンとカンマと読点とタブを空白に。
+		// 全角空白とセミコロンとカンマと読点とタブを半角空白に。
+		XgStrReplace(str, L"　", L" ");
 		XgStrReplace(str, L";", L" ");
+		XgStrReplace(str, L"；", L" ");
 		XgStrReplace(str, L",", L" ");
 		XgStrReplace(str, L"，", L" ");
 		XgStrReplace(str, L"、", L" ");
