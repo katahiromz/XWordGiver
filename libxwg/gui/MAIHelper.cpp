@@ -1122,7 +1122,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"不快なタグや成人向けタグは原則として除外するようにしてください。"
 				L"ある季節にテーマを設定したい場合は、その季節とは異なるタグを除外してください。"
 				L"テーマ付き作成はアプリのパイプラインで進みます。ステータスにパイプライン状態が出ているときは、その状態に必要なコマンドだけを出し、重い生成系は1応答に1つまでにしてください。"
-				L"開始はユーザーの「〇〇らしい〜」依頼、または[[P:START:テーマ]]です。中止は「やめて」または[[P:CANCEL]]です。"
+				L"テーマ付きの補完（未完成盤の解を求める）もパイプラインで進みます。「冬らしいテーマで補完して」「テーマを猫にして解を求めて」など、作成ではなく補完／解を求める依頼のときは、アプリがテーマタグ（G6）を設定したうえで [[G2:-]] 相当の補完を実行します。あなたが同じ応答で G2 を重ねて出す必要はありません。完成済み盤ではテーマ付き補完はできません。"
+				L"開始はユーザーの「〇〇らしい〜」依頼、または[[P:START:テーマ]]／テーマ付き補完は[[P:START:テーマ;COMPLETE]]です。中止は「やめて」または[[P:CANCEL]]です。"
 				L"パイプラインは辞書の切り替えも行います。辞書の指定がなければ現在の辞書を使います。"
 				L"ユーザーが「漢字のクロスワード」「カナのナンクロ」「日本語のクロスワード」「英語のクロスワード」のように言えば、盤面生成の前にその辞書へ切り替えます。"
 				L"「四字熟語の二重マス」のように言えば、二重マスを設定する前に四字熟語の辞書へ切り替えます。"
@@ -1214,7 +1215,8 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Please ensure that, as a general rule, offensive or adult-oriented tags are excluded. "
 				L"If you wish to set a theme for a specific season, please exclude tags that do not pertain to that season. "
 				L"Theme-based creation is driven by an app pipeline. When the status shows a pipeline state, output only the commands needed for that state, with at most one heavy generate command per reply. "
-				L"Start via the user's themed request or [[P:START:theme]]. Cancel with \"cancel\" or [[P:CANCEL]]. "
+				L"Theme-tagged completion (solving an unfinished board) is also driven by the pipeline. When the user asks to complete/solve with a theme (not to create a new puzzle), the app sets theme tags (G6) and then runs [[G2:-]] completion. You do not need to emit G2 yourself in that case. Theme-tagged complete is not available on an already solved board. "
+				L"Start via the user's themed request or [[P:START:theme]] (use [[P:START:theme;COMPLETE]] for theme-tagged complete). Cancel with \"cancel\" or [[P:CANCEL]]. "
 				L"The pipeline also switches dictionaries. If no dictionary is specified, the current dictionary is used. "
 				L"When the user says things like \"a kanji crossword\", \"a kana NumCro\", \"a Japanese crossword\" or \"an English crossword\", the app switches to that dictionary before generating the board. "
 				L"When the user asks for e.g. \"four-character idioms (yojijukugo) as the double-frame word\", the app switches to the four-character-idiom dictionary before setting the double-frame word. "
@@ -1833,9 +1835,39 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 				(str.find(L"save") != MStringW::npos) ||
 				(str.find(L"Save") != MStringW::npos);
 			const INT repeatCount = TryParseRepeatCount(str);
+			// テーマ付き補完: 「作/生成/作成」がなく「補完」「解を求めて」があるとき G2 経路
+			// （新規作成と同時指定なら従来どおり G1）
+			const BOOL hasCreateIntent =
+				(str.find(L"作") != MStringW::npos) ||
+				(str.find(L"生成") != MStringW::npos) ||
+				(str.find(L"作成") != MStringW::npos) ||
+				(str.find(L"generate") != MStringW::npos) ||
+				(str.find(L"Generate") != MStringW::npos) ||
+				(str.find(L"create") != MStringW::npos) ||
+				(str.find(L"Create") != MStringW::npos);
+			const BOOL hasCompleteIntent =
+				(str.find(L"補完") != MStringW::npos) ||
+				(str.find(L"解を求") != MStringW::npos) ||
+				(str.find(L"complete") != MStringW::npos) ||
+				(str.find(L"Complete") != MStringW::npos) ||
+				(str.find(L"solve") != MStringW::npos) ||
+				(str.find(L"Solve") != MStringW::npos) ||
+				(theme.find(L"COMPLETE") != MStringW::npos) ||
+				(theme.find(L"complete") != MStringW::npos);
+			BOOL wantComplete = FALSE;
+			if (hasCompleteIntent && !hasCreateIntent) {
+				wantComplete = TRUE;
+				XgStrReplace(theme, L";COMPLETE", L"");
+				XgStrReplace(theme, L";complete", L"");
+				XgStrReplace(theme, L" COMPLETE", L"");
+				XgStrReplace(theme, L" complete", L"");
+				XgStrTrim(theme);
+				if (theme.empty())
+					theme = XgIsUserJapanese() ? L"一般" : L"general";
+			}
 			AddLine(L"> " + str);
 			// フラグは KickNext より前に立てる（同期完了時に落ちないよう）
-			StartThemePipeline(theme, cols, rows, wantSave, repeatCount, boardDictKind, markDictKind);
+			StartThemePipeline(theme, cols, rows, wantSave, repeatCount, boardDictKind, markDictKind, wantComplete);
 			return;
 		}
 	}
@@ -2152,7 +2184,8 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 	if (t.empty())
 		return FALSE;
 
-	// 配置・補完・行列編集はテーマパイプラインに乗せない
+	// 配置・行列編集はテーマパイプラインに乗せない
+	// （単独の「テーマ付き補完／解を求める」はパイプライン可。配置＋補完は placeFollowup 側）
 	// 例: 「左上に「カタヤマ」を配置して黒マスで閉じて補完して冬らしい二重マスつけて」
 	{
 		const BOOL isPlaceOrEdit =
@@ -2160,8 +2193,6 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 			(t.find(L"置いて") != MStringW::npos) ||
 			(t.find(L"書き換") != MStringW::npos) ||
 			(t.find(L"黒マスで閉じ") != MStringW::npos) ||
-			(t.find(L"補完") != MStringW::npos) ||
-			(t.find(L"解を求") != MStringW::npos) ||
 			(t.find(L"[[R") != MStringW::npos) ||
 			(t.find(L"[[C") != MStringW::npos) ||
 			(t.find(L"[[r") != MStringW::npos) ||
@@ -2249,11 +2280,14 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 	// 「〜らしいクロスワード／ナンクロ」「テーマつき」など
 	const MStringW markers[] = {
 		L"らしいクロスワード", L"らしいナンクロ", L"らしい問題", L"らしい盤面",
+		L"らしいテーマ", L"らしいタグ", L"らしい補完",
 		L"っぽいクロスワード", L"っぽいナンクロ", L"っぽい問題",
+		L"っぽいテーマ", L"っぽいタグ",
 		L"のナンクロ", L"なナンクロ", L"のクロスワード", L"なクロスワード",
 		L"の問題", L"な問題",
 		L"テーマつき", L"テーマ付き", L"テーマの",
-		L"テーマを", L"テーマは", L"theme:", L"Theme:"
+		L"テーマを", L"テーマは", L"theme:", L"Theme:",
+		L"テーマで補完", L"タグで補完", L"タグを付けて"
 	};
 	for (const auto& m : markers) {
 		size_t p = t.find(m);
@@ -2287,6 +2321,67 @@ BOOL MAIHelper::TryExtractThemeRequest(const MStringW& userText, MStringW& outTh
 				outTheme = appendNumCroIfNeeded(rest);
 				return TRUE;
 			}
+		}
+	}
+
+	// テーマ語＋補完／解を求める（作成語がなくてもテーマパイプラインへ）
+	{
+		const BOOL completeIntent =
+			(t.find(L"補完") != MStringW::npos) ||
+			(t.find(L"解を求") != MStringW::npos);
+		const BOOL themeish =
+			(t.find(L"テーマ") != MStringW::npos) ||
+			(t.find(L"タグ") != MStringW::npos) ||
+			(t.find(L"らしい") != MStringW::npos) ||
+			(t.find(L"っぽい") != MStringW::npos) ||
+			(t.find(L"theme") != MStringW::npos) ||
+			(t.find(L"Theme") != MStringW::npos);
+		if (completeIntent && themeish) {
+			const MStringW extra[] = {
+				L"をテーマに", L"がテーマ", L"テーマを", L"テーマは",
+				L"らしい", L"っぽい"
+			};
+			for (const auto& m : extra) {
+				size_t p = t.find(m);
+				if (p == MStringW::npos || p == 0)
+					continue;
+				if (m == L"らしい" || m == L"っぽい") {
+					size_t start = (p > 16) ? p - 16 : 0;
+					MStringW head = t.substr(start, p - start);
+					size_t cut = head.find_last_of(L" \t　、。！？\r\n「」『』");
+					if (cut != MStringW::npos)
+						head = head.substr(cut + 1);
+					head = trimParticles(head);
+					if (!head.empty() && head.size() <= 24) {
+						outTheme = head;
+						return TRUE;
+					}
+				} else if (m == L"テーマを" || m == L"テーマは") {
+					MStringW rest = t.substr(p + m.size());
+					XgStrTrim(rest);
+					size_t end = rest.find_first_of(L" \t　、。！？\r\nにでをがはのにして");
+					if (end != MStringW::npos)
+						rest = rest.substr(0, end);
+					rest = trimParticles(rest);
+					if (!rest.empty() && rest.size() <= 24) {
+						outTheme = rest;
+						return TRUE;
+					}
+				} else {
+					size_t start = (p > 16) ? p - 16 : 0;
+					MStringW head = t.substr(start, p - start);
+					size_t cut = head.find_last_of(L" \t　、。！？\r\n「」『』");
+					if (cut != MStringW::npos)
+						head = head.substr(cut + 1);
+					head = trimParticles(head);
+					if (!head.empty() && head.size() <= 24) {
+						outTheme = head;
+						return TRUE;
+					}
+				}
+			}
+			outTheme = L"一般";
+			return TRUE;
 		}
 	}
 
@@ -3131,7 +3226,8 @@ BOOL MAIHelper::StartSkeletonPipeline(const MStringW& theme, INT wantWordCount,
 
 BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT wantRows,
                                    BOOL wantSave, INT repeatCount,
-                                   PipelineDictKind dictKind, PipelineDictKind markDictKind) {
+                                   PipelineDictKind dictKind, PipelineDictKind markDictKind,
+                                   BOOL wantComplete) {
 	MStringW th = theme;
 	XgStrTrim(th);
 	if (th.empty())
@@ -3141,11 +3237,15 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 		repeatCount = 1;
 	if (repeatCount > 20)
 		repeatCount = 20;
+	// テーマ付き補完は現盤面1回のみ（繰り返しは新規生成向け）
+	if (wantComplete)
+		repeatCount = 1;
 
 	m_pipeline = ThemePipeline{};
 	m_pipeline.wantSave = wantSave;
 	m_pipeline.repeatTotal = repeatCount;
 	m_pipeline.repeatIndex = 0;
+	m_pipeline.wantComplete = wantComplete;
 	// 2問以上なら、次盤面で破棄される前に必ず保存する
 	if (repeatCount > 1)
 		m_pipeline.wantSave = TRUE;
@@ -3186,9 +3286,11 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 
 	if (XgIsUserJapanese()) {
 		MStringW msg = L"[システム] テーマ「" + th + L"」のパイプラインを開始します。";
+		if (m_pipeline.wantComplete)
+			msg += L"（現盤面をテーマタグ付きで補完）";
 		if (m_pipeline.repeatTotal > 1)
 			msg += L"（" + to_mstrW(m_pipeline.repeatTotal) + L"問・各回保存）";
-		if (m_pipeline.wantCols > 0)
+		if (!m_pipeline.wantComplete && m_pipeline.wantCols > 0)
 			msg += L"（" + to_mstrW(m_pipeline.wantCols) + L"×" + to_mstrW(m_pipeline.wantRows) + L"）";
 		if (m_pipeline.wantNumCro)
 			msg += L"（完成後にナンクロ化します）";
@@ -3201,9 +3303,11 @@ BOOL MAIHelper::StartThemePipeline(const MStringW& theme, INT wantCols, INT want
 		AddLine(msg);
 	} else {
 		MStringW msg = L"[System] Starting theme pipeline for \"" + th + L"\".";
+		if (m_pipeline.wantComplete)
+			msg += L" (complete current board with theme tags)";
 		if (m_pipeline.repeatTotal > 1)
 			msg += L" (" + to_mstrW(m_pipeline.repeatTotal) + L" puzzles, save each)";
-		if (m_pipeline.wantCols > 0)
+		if (!m_pipeline.wantComplete && m_pipeline.wantCols > 0)
 			msg += L" (" + to_mstrW(m_pipeline.wantCols) + L"x" + to_mstrW(m_pipeline.wantRows) + L")";
 		if (m_pipeline.wantNumCro)
 			msg += L" (will convert to NumCro when finished)";
@@ -3402,7 +3506,22 @@ void MAIHelper::KickNextPipelineStep() {
 		break;
 	}
 	case ThemePipelineState::Generate: {
-		// テーマ作成は常に新規生成（G1）。完成済み盤面への G2 補完は何もしないため使わない。
+		// テーマ付き補完: 現盤面を G2 で解く（未完成盤のみ）。新規作成は G1。
+		if (m_pipeline.wantComplete) {
+			if (m_hMainWnd.m_bSolved) {
+				FailPipeline(L"盤面はすでに完成しています。テーマ付き補完は未完成盤でのみ使えます。",
+				             L"The board is already solved. Theme-tagged complete works only on an unsolved board.");
+				return;
+			}
+			if (XgIsUserJapanese())
+				AddLine(L"[システム] テーマタグを反映した辞書で現盤面を補完します…");
+			else
+				AddLine(L"[System] Completing the current board with theme tags applied…");
+			const BOOL ok = m_hMainWnd.GenerateByAI(2, L"-");
+			if (!ok)
+				OnPipelineCommandResult(FALSE, 2);
+			return;
+		}
 		INT cols = m_pipeline.wantCols;
 		INT rows = m_pipeline.wantRows;
 		if (cols < XG_MIN_SIZE || cols > XG_MAX_SIZE ||

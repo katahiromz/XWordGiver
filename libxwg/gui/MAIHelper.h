@@ -78,6 +78,7 @@ struct ThemePipeline {
 	BOOL     allowNoMark = TRUE;     // 二重マス候補が無くても完了を許す
 	BOOL     wantNumCro = FALSE;     // 完成後にナンクロ化する
 	BOOL     wantSave = FALSE;       // 完成後に連番保存する（明示、または繰り返し時）
+	BOOL     wantComplete = FALSE;  // 現盤面をテーマタグ付きで G2 補完
 	BOOL     userCancelled = FALSE;
 	INT      clueCommandsApplied = 0; // ClueRegen 中に適用したカギコマンド数
 	INT      wantCols = 0;           // 指定サイズ（0=未指定）
@@ -238,7 +239,8 @@ public:
 	BOOL StartThemePipeline(const MStringW& theme, INT wantCols = 0, INT wantRows = 0,
 	                        BOOL wantSave = FALSE, INT repeatCount = 1,
 	                        PipelineDictKind dictKind = PipelineDictKind::Current,
-	                        PipelineDictKind markDictKind = PipelineDictKind::Current);
+	                        PipelineDictKind markDictKind = PipelineDictKind::Current,
+	                        BOOL wantComplete = FALSE);
 	// スケルトン経路: AIが単語考案→G4→必要なら公式候補から二重マス。
 	BOOL StartSkeletonPipeline(const MStringW& theme, INT wantWordCount = 0,
 	                           BOOL wantMark = FALSE, BOOL wantSave = FALSE,
