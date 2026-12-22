@@ -546,6 +546,7 @@
     - AI Helper can create skeletons.
     - Enabled the placement of words on the board using AI Helper.
     - AI Helper now enables theme-based completions.
+    - Improved "Generate from words" dialog.
 
 # 開発履歴 (Japanese)
 
@@ -1439,3 +1440,4 @@
     - AIヘルパーでスケルトンを作れるようにした（「英単語30個でスケルトンを作って」「アニメキャラのスケルトンを作って」）。
     - AIヘルパーで盤面に単語を配置できるようにした（「盤面の左上に「カタヤマ」を配置して黒マスで閉じて」）。
     - AIヘルパーでテーマ付きの補完が可能に（「冬をテーマにして補完して」）。
+    - 「単語群から生成」ダイアログを改良。

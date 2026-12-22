@@ -78,11 +78,16 @@ public:
 		MStringW str = psz;
 		delete[] psz;
 
+		// カンマを空白に置換。
+		XgStrReplace(str, L",", L" ");
+		XgStrReplace(str, L"，", L" ");
+		XgStrReplace(str, L"、", L" ");
+
 		// 単語リストと辞書を取得する。
 		std::vector<MStringW> items;
 		XgStrSplit(items, str, L" \t\r\n　");
 		for (auto& item : items) {
-			// ハイフン、アポストロフィ、ピリオド、カンマ、カッコを取り除く。
+			// ハイフン、アポストロフィ、ピリオド、カッコを取り除く。
 			MStringW tmp;
 			for (auto ch : item) {
 				if (ch == L'-' || ch == 0xFF0D)
@@ -90,8 +95,6 @@ public:
 				if (ch == L'\'' || ch == 0xFF07)
 					continue;
 				if (ch == L'.' || ch == 0xFF0E)
-					continue;
-				if (ch == L',' || ch == 0xFF0C)
 					continue;
 				if (ch == L'(' || ch == 0xFF08)
 					continue;
