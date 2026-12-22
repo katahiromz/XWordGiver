@@ -1579,8 +1579,8 @@ FONT 9, "Tahoma", 0, 0, 0 // ANSI_CHARSET
 // RT_VERSION
 
 1 VERSIONINFO
-FILEVERSION     5, 5, 3, 0
-PRODUCTVERSION  5, 5, 3, 0
+FILEVERSION     5, 5, 4, 0
+PRODUCTVERSION  5, 5, 4, 0
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_APP
 {
@@ -1590,10 +1590,10 @@ FILETYPE        VFT_APP
         {
             VALUE "CompanyName", "Katayama Hirofumi MZ"
             VALUE "FileDescription", "XWordGiver"
-            VALUE "FileVersion", "5.5.3"
+            VALUE "FileVersion", "5.5.4"
             VALUE "LegalCopyright", "Copyright (C) 2012-2026 katahiromz. All rights reserved."
             VALUE "ProductName", "XWordGiver"
-            VALUE "ProductVersion", "5.5.3"
+            VALUE "ProductVersion", "5.5.4"
         }
     }
     BLOCK "VarFileInfo"
@@ -1607,7 +1607,7 @@ FILETYPE        VFT_APP
 
 STRINGTABLE
 {
-    IDS_VERSION "XWordGiver ver.5.5.3\nby katahiromz"
+    IDS_VERSION "XWordGiver ver.5.5.4\nby katahiromz"
     IDS_APPNAME "XWordGiver"
     IDS_CANTLOAD "I couldn't load the file."
     IDS_CANTSAVE "I couldn't save the file."
@@ -1660,7 +1660,7 @@ STRINGTABLE
     IDS_VINPUT "Vert"
     IDS_ABC "ABC"
     IDS_DICTIONARY "Dict"
-    IDS_APPINFO "XWordGiver ver.5.5.3"
+    IDS_APPINFO "XWordGiver ver.5.5.4"
     IDS_HINPUT2 "H\no\nr\nz"
     IDS_VINPUT2 "V\ne\nr\nt"
     IDS_KANA "Kana"
