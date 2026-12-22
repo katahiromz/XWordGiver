@@ -2885,9 +2885,20 @@ BOOL MMainWnd::SetBoardRowOrColumn(BOOL bRow, INT nNumber, const MStringW& text)
 		return FALSE;
 	nNumber--;
 
-	MStringW str = XgNormalizeString(text);
+	MStringW str = XgNormalizeString(text); // 文字列を正規化。
+	XgStrTrim(str); // 前後の空白を取り除く。
 	if (str.empty())
 		return FALSE;
+
+	// 改行は要らない。
+	XgStrReplace(str, L"\r", L"");
+	XgStrReplace(str, L"\n", L"");
+	// 全角空白とタブを半角空白に。
+	XgStrReplace(str, L"　", L" ");
+	XgStrReplace(str, L"\t", L" ");
+	// 二重空白を空白に。
+	while (XgStrReplace(str, L"  ", L" "))
+		;
 
 	if (bRow) {
 		if (nNumber >= m_board.Rows())
