@@ -1201,11 +1201,11 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"Row/column rewrite is only allowed on an unsolved board. "
 
 				L"Use `[[G0:c,r]]` to clear the board and create a new blank board with `c` columns and `r` rows (`c` and `r` are natural numbers). "
-				L"When the user says things like 'clear the board', 'erase the whole board', or 'reset the grid', output [[G0:c,r]] (use the current size if none is given). "
-				L"Use `[[G1:c,r]]` to generate a puzzle grid with `c` columns and `r` rows (`c` and `r` are natural numbers). "
+				L"When the user says things like 'clear the board', 'erase the whole board', or 'reset the board', output [[G0:c,r]] (use the current size if none is given). "
+				L"Use `[[G1:c,r]]` to generate a puzzle board with `c` columns and `r` rows (`c` and `r` are natural numbers). "
 				L"Use `[[G2:-]]` to complete the current board. "
-				L"Completing the grid is also referred to as 'finding the solution'. "
-				L"Use `[[G4:WL]]` to generate a skeleton grid from a comma-separated list of words `WL`. "
+				L"Completing the board is also referred to as 'finding the solution'. "
+				L"Use `[[G4:WL]]` to generate a skeleton board from a comma-separated list of words `WL`. "
 				L"WL must not contain kanji, interpuncts, or hyphens (only kana, katakana, and English words are permitted). "
 				L"Skeleton requests are driven by the app's skeleton pipeline. "
 				L"When the status is SKELETON_GEN, invent theme-fitting words and output exactly one `[[G4:word1,word2,...]]`. "
@@ -1789,7 +1789,7 @@ void MAIHelper::AskQuestion(PCWSTR text, BOOL bAllowCommands) {
 			AddLine(L"[システム] 盤面をクリアして " + to_mstrW(cols) + L"×" + to_mstrW(rows) +
 			        L" の白マス盤面にします…");
 		else
-			AddLine(L"[System] Clearing the board to a blank " + dim + L" grid…");
+			AddLine(L"[System] Clearing the board to a blank " + dim + L" board…");
 		const BOOL ok = m_hMainWnd.GenerateByAI(0, dim);
 		if (ok)
 			OnPipelineCommandResult(TRUE, 0);
@@ -3283,7 +3283,7 @@ BOOL MAIHelper::StartSkeletonPipeline(const MStringW& theme, INT wantWordCount,
 		if (wantWordCount > 0)
 			msg += L" (~" + to_mstrW(wantWordCount) + L" words)";
 		if (wantMark)
-			msg += L" (will set double-frame from official candidates after the grid is ready)";
+			msg += L" (will set double-frame from official candidates after the board is ready)";
 		if (m_pipeline.repeatTotal > 1)
 			msg += L" (" + to_mstrW(m_pipeline.repeatTotal) + L" puzzles, save each)";
 		if (m_pipeline.wantSave && m_pipeline.repeatTotal <= 1)
