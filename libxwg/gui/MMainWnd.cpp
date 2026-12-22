@@ -3066,6 +3066,10 @@ BOOL MMainWnd::SelectDictByAI(const MStringW& text) {
 BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	MStringW str = text;
 
+	// 改行は要らない。
+	XgStrReplace(str, L"\r", L"");
+	XgStrReplace(str, L"\n", L"");
+
 	// AIはときどき文法を間違えるので、修正フォロー。
 	while (XgStrReplace(str, L",|", L"|"))
 		;
