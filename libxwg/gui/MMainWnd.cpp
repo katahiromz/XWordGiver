@@ -3382,6 +3382,39 @@ void MMainWnd::DoPrint(HDC hdc, PRINTDLGW* ppd, BOOL bPrintAnswer) {
 				}
 			}
 
+			// 二重マス単語のイメージを盤面の下に重ならないように描画する。
+			if (!m_vMarks.empty()) {
+				const INT nCount = INT(m_vMarks.size());
+				SIZE sizMark = XgGetMarkWordExtent(m_display, nCount);
+
+				HDC hdcMarkEMF = ::CreateEnhMetaFileW(hdc, nullptr, nullptr, XgLoadString(IDS_APPNAME).c_str());
+				if (hdcMarkEMF != nullptr) {
+					XgDrawMarkWord(m_display, hdcMarkEMF, &sizMark, bPrintAnswer);
+					HENHMETAFILE hMarkEMF = ::CloseEnhMetaFile(hdcMarkEMF);
+					if (hMarkEMF) {
+						// 用紙幅に合わせてスケール（高さは控えめにして盤面・ヒントと重ならないようにする）。
+						const INT maxCxMark = cxPaper * 2 / 3;
+						const INT maxCyMark = cyPaper / 12;
+						const double cyPerCxMark =
+							double(nLogPixelY) * sizMark.cy / (double(nLogPixelX) * sizMark.cx);
+						INT cxMark = maxCxMark;
+						INT cyMark = static_cast<INT>(cxMark * cyPerCxMark);
+						if (cyMark > maxCyMark) {
+							cyMark = maxCyMark;
+							cxMark = static_cast<INT>(cyMark / cyPerCxMark);
+						}
+						const INT gap = __max(cyPaper / 100, 4);
+						const INT xMark = (cxPaper - cxMark) / 2;
+						const INT yMark = yLast + gap;
+						RECT rcMark = { xMark, yMark, xMark + cxMark, yMark + cyMark };
+
+						::PlayEnhMetaFile(hdc, hMarkEMF, &rcMark);
+						::DeleteEnhMetaFile(hMarkEMF);
+						yLast = yMark + cyMark;
+					}
+				}
+			}
+
 			// ヒントを取得する。
 			if (m_bSolved) {
 				MStringW str;
@@ -3932,7 +3965,7 @@ void MMainWnd::OnCopyMarkWord(HWND hwnd) {
 	HDC hdc = ::CreateEnhMetaFileW(hdcRef, nullptr, nullptr, XgLoadString(IDS_APPNAME).c_str());
 	if (hdc) {
 		// EMFに描画する。
-		XgDrawMarkWord(m_display, hdc, &siz);
+		XgDrawMarkWord(m_display, hdc, &siz, m_bShowAnswer);
 		hEMF = ::CloseEnhMetaFile(hdc);
 	}
 	::ReleaseDC(hwnd, hdcRef);

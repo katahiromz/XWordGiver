@@ -1870,7 +1870,7 @@ SIZE __fastcall XgGetMarkWordExtent(MBoardDisplay& display, INT count) noexcept 
 }
 
 // 二重マス単語を描画する。
-void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz) {
+void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz, BOOL bShowAnswer) {
 	auto nCount = INT(display.m_vMarks.size());
 	if (nCount == 0)
 		return;
@@ -1880,9 +1880,11 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 	HBRUSH hbrWhite = ::CreateSolidBrush(display.m_rgbWhiteCellColor);
 	HBRUSH hbrMarked = ::CreateSolidBrush(display.m_rgbMarkedCellColor);
 
-	// 線の太さ。
-	int c_nThin = static_cast<int>(YPixelsFromPoints(hdc, display.m_nLineWidthInPt));
-	int c_nWide = static_cast<int>(YPixelsFromPoints(hdc, display.m_nOuterFrameInPt));
+	// 線の太さ。EMF経由の印刷でもセルサイズに比例させ、外枠が肥大しないようにする。
+	// （YPixelsFromPoints はプリンタDC由来のEMFで過大になりやすい）
+	const auto nCellSize = display.m_nCellSize;
+	int c_nThin = nCellSize / 24;
+	int c_nWide = nCellSize / 12;
 	if (c_nThin < 2)
 		c_nThin = 2;
 	if (c_nWide < 2)
@@ -1890,8 +1892,6 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 	if (c_nWide > XG_NARROW_MARGIN)
 		c_nWide = XG_NARROW_MARGIN;
 
-	// セルの幅。
-	auto nCellSize = display.m_nCellSize;
 	display.m_nZoomedCellSize = display.m_nCellSize;
 
 	// 黒いブラシ。
@@ -1914,14 +1914,34 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 	RECT rc0 = { 0, 0, psiz->cx, psiz->cy };
 	::FillRect(hdc, &rc0, static_cast<HBRUSH>(::GetStockObject(WHITE_BRUSH)));
 
-	// 周りに太い線を描く。
+	// 周りに太い枠を描く（盤面描画と同様に四辺を塗りつぶす）。
 	if (display.m_bAddThickFrame) {
-		::InflateRect(&rc0, -c_nWide, -c_nWide);
-		::FillRect(hdc, &rc0, hbrBlack);
-		::InflateRect(&rc0, +c_nWide, +c_nWide);
+		RECT rcBoard = {
+			XG_NARROW_MARGIN,
+			XG_NARROW_MARGIN,
+			XG_NARROW_MARGIN + nCount * nCellSize,
+			XG_NARROW_MARGIN + nCellSize
+		};
+		RECT rcExt = rcBoard;
+		::InflateRect(&rcExt, c_nWide, c_nWide);
+
+		RECT rcSide;
+		// 上
+		rcSide = { rcExt.left, rcExt.top, rcExt.right, rcBoard.top };
+		::FillRect(hdc, &rcSide, hbrBlack);
+		// 下
+		rcSide = { rcExt.left, rcBoard.bottom, rcExt.right, rcExt.bottom };
+		::FillRect(hdc, &rcSide, hbrBlack);
+		// 左
+		rcSide = { rcExt.left, rcBoard.top, rcBoard.left, rcBoard.bottom };
+		::FillRect(hdc, &rcSide, hbrBlack);
+		// 右
+		rcSide = { rcBoard.right, rcBoard.top, rcExt.right, rcBoard.bottom };
+		::FillRect(hdc, &rcSide, hbrBlack);
 	}
 
-	auto& board = XgGetDisplayBoard(display);
+	// 答え表示時は解の盤面、そうでなければ表示中の盤面を参照する。
+	auto& board = bShowAnswer ? display.m_solution : XgGetDisplayBoard(display);
 
 	// 二重マスを描画する。
 	HGDIOBJ hFontOld = ::SelectObject(hdc, hFontSmall2);
@@ -1945,8 +1965,9 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 		// ナンクロなら数字、さもなければ二重マスの文字を描画する。
 		if (display.m_bSolved && display.m_bNumCroMode) {
 			const WCHAR ch = display.m_solution.GetCell(pos.m_j, pos.m_i);
-			::OffsetRect(&rc, c_nThin, c_nThin * 2 / 3);
-			XgDrawCellNumber(display, hdc, rc, pos.m_j, pos.m_i, display.m_mapNumCro1[ch]);
+			RECT rcNum = rc;
+			::OffsetRect(&rcNum, c_nThin, c_nThin * 2 / 3);
+			XgDrawCellNumber(display, hdc, rcNum, pos.m_j, pos.m_i, display.m_mapNumCro1[ch]);
 		} else {
 			XgDrawDoubleFrameCell(display, hdc, i, rc, hThinPen, -1, -1);
 		}
@@ -1977,7 +1998,8 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 
 		const MBoardPos& pos = display.m_vMarks[i];
 		const WCHAR ch = XgReplaceChar(display, board.GetCell(pos.m_j, pos.m_i));
-		::TextOutW(hdc, (rc.left + rc.right) / 2, (rc.top + rc.bottom) / 2 - cyHalf, &ch, 1);
+		if (bShowAnswer)
+			::TextOutW(hdc, (rc.left + rc.right) / 2, (rc.top + rc.bottom) / 2 - cyHalf, &ch, 1);
 
 		// 枠線
 		::MoveToEx(hdc, rc.left, rc.top, nullptr);
@@ -1986,6 +2008,7 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 		::LineTo(hdc, rc.left, rc.bottom);
 		::LineTo(hdc, rc.left, rc.top);
 	}
+
 	::SetTextAlign(hdc, uOldAlign);
 	::SelectObject(hdc, hFontOld2);
 	::SelectObject(hdc, hPenOld);

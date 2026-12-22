@@ -174,7 +174,7 @@ BOOL __fastcall XgValidateNumCro(MBoardDisplay& display);
 void __fastcall XgMakeItNumCro(MBoardDisplay& display);
 
 SIZE __fastcall XgGetMarkWordExtent(MBoardDisplay& display, INT count) noexcept;
-void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz);
+void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz, BOOL bShowAnswer);
 
 MStringW XgGetMonoFont(void);
 MStringW XgGetDefaultUIFont(void);

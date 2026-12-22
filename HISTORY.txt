@@ -548,6 +548,7 @@
     - AI Helper now enables theme-based completions.
     - Improved "Generate from words" dialog.
     - AI Helper can clear the board.
+    - Supported printing the double-frame word image.
 
 # 開発履歴 (Japanese)
 
@@ -1443,3 +1444,4 @@
     - AIヘルパーでテーマ付きの補完が可能に（「冬をテーマにして補完して」）。
     - 「単語群から生成」ダイアログを改良。
     - AIヘルパーで盤面のクリアをサポート。
+    - 二重マスのイメージの印刷をサポート。
