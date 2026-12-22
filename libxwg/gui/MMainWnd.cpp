@@ -3082,6 +3082,10 @@ BOOL MMainWnd::GenerateByAI(INT nNumber, const MStringW& text) {
 	while (str.size() && str.back() == ',')
 		str.erase(str.size() - 1, 1);
 
+	if (nNumber == 4) { // G4だったら「、」を「,」にする。
+		XgStrReplace(str, L"、", L",");
+	}
+
 	MStringListW strs;
 	XgStrSplit(strs, str, L",");
 
