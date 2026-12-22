@@ -78,10 +78,17 @@ public:
 		MStringW str = psz;
 		delete[] psz;
 
-		// カンマを空白に置換。
+		// セミコロンとカンマと読点とタブを空白に。
+		XgStrReplace(str, L";", L" ");
 		XgStrReplace(str, L",", L" ");
 		XgStrReplace(str, L"，", L" ");
 		XgStrReplace(str, L"、", L" ");
+		XgStrReplace(str, L"\t", L" ");
+		// 空白の重複を取り除く。
+		while (XgStrReplace(str, L"  ", L" "))
+			;
+		// 前後の空白を取り除く。
+		XgStrTrim(str);
 
 		// 単語リストと辞書を取得する。
 		std::vector<MStringW> items;
