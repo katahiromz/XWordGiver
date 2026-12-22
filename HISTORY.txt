@@ -541,7 +541,7 @@
     - Integrated dictionary switching into the AI ​​pipeline.
     - Skeleton view can now be toggled via AI Helper.
     - As a general rule, I have excluded offensive or adult-oriented tags.
-- 20XX-YY-ZZ ver.5.5.3
+- 2026-12-22 ver.5.5.3
     - Updated the toolbar UI when AI Helper is closed.
     - AI Helper can create skeletons.
     - Enabled the placement of words on the board using AI Helper.
@@ -1438,7 +1438,7 @@
     - 辞書切り替えをAIパイプラインに統合。
     - AIヘルパーでスケルトンビューの切り替えが可能に。
     - 不快なタグや成人向けタグは原則として除外するようにした。
-- 20XX-YY-ZZ ver.5.5.3
+- 2026-12-22 ver.5.5.3
     - AIヘルパーを閉じたときに、ツールバーUIを更新するようにした。
     - AIヘルパーでスケルトンを作れるようにした（「英単語30個でスケルトンを作って」「アニメキャラのスケルトンを作って」）。
     - AIヘルパーで盤面に単語を配置できるようにした（「盤面の左上に「カタヤマ」を配置して黒マスで閉じて」）。
