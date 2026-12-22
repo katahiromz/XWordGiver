@@ -52,7 +52,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "XWordGiver32.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README_ja.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "TechNote.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "TechNote_ja.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "HISTORY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "DICT\BasicDict-ENG-Freedom.tsv"; DestDir: "{app}\DICT"; Flags: ignoreversion
 Source: "DICT\BasicDict-ENG-Modesty.tsv"; DestDir: "{app}\DICT"; Flags: ignoreversion
@@ -98,7 +98,7 @@ Source: "parse_xd.py"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\{cm:AppNameBits}"; Filename: "{app}\XWordGiver32.exe"
 Name: "{group}\README.txt"; Filename: "{app}\README.txt"
 Name: "{group}\README_ja.txt"; Filename: "{app}\README_ja.txt"
-Name: "{group}\TechNote.txt"; Filename: "{app}\TechNote.txt"
+Name: "{group}\TechNote_ja.txt"; Filename: "{app}\TechNote_ja.txt"
 Name: "{group}\HISTORY.txt"; Filename: "{app}\HISTORY.txt"
 Name: "{group}\{cm:AuthorsHomepage}"; Filename: "http://katahiromz.web.fc2.com/"
 Name: "{group}\{cm:UninstallProgram,{cm:AppName}}"; Filename: "{uninstallexe}"
