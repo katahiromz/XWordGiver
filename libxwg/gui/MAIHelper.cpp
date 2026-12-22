@@ -1114,7 +1114,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"WLは、漢字・中点・ハイフンを含んではいけません（カナ・カタカナ・英単語のみ）。"
 				L"スケルトン作成の依頼はアプリのスケルトンパイプラインで進みます。"
 				L"ステータスが SKELETON_GEN のときは、テーマに合う単語を考案して [[G4:単語1,単語2,...]] を1つだけ出力してください。"
-				L"単語数の指定があればそれに近づけ、なければ約10個です。英語テーマなら英単語、それ以外はカタカナ中心にしてください。"
+				L"単語数の指定があればそれに近づけ、なければ約15個です。英語テーマなら英単語、それ以外はカタカナ中心にしてください。"
 				L"この段では G5 や他のコマンドは出さないでください。二重マスは盤面確定後にアプリが公式候補から選びます。"
 				L"[[G5:XXX]]で、二重マス単語を設定します(XXXは任意の二重マス単語の候補)。"
 				L"テーマタグという機能では、使用する辞書のタグ情報を使って優先タグ(複数可)と除外タグ(複数可)を指定できます。"
@@ -1207,7 +1207,7 @@ void MAIHelper::ResetPrompts(MStringListW& prompt_mapping) {
 				L"WL must not contain kanji, interpuncts, or hyphens (only kana, katakana, and English words are permitted). "
 				L"Skeleton requests are driven by the app's skeleton pipeline. "
 				L"When the status is SKELETON_GEN, invent theme-fitting words and output exactly one `[[G4:word1,word2,...]]`. "
-				L"Match any requested word count, otherwise about 10 words. Use English words for an English theme; otherwise prefer katakana. "
+				L"Match any requested word count, otherwise about 15 words. Use English words for an English theme; otherwise prefer katakana. "
 				L"Do not output G5 or other commands in that step. After the board is ready, the app selects a double-frame word from official candidates. "
 				L"Use `[[G5:XXX]]` to set double-frame word (XXX is any candidate of double-frame word). "
 				L"The \"theme tags\" feature allows you to specify one or more priority tags and one or more exclusion tags, using the tag information from the dictionary being used."
@@ -3667,7 +3667,7 @@ void MAIHelper::KickNextPipelineStep() {
 		}
 		return;
 	case ThemePipelineState::SkeletonGen: {
-		const INT nWords = (m_pipeline.wantWordCount > 0) ? m_pipeline.wantWordCount : 10;
+		const INT nWords = (m_pipeline.wantWordCount > 0) ? m_pipeline.wantWordCount : 15;
 		if (jp) {
 			prompt = L"スケルトン用の単語をテーマ「" + m_pipeline.theme + L"」に合わせて約"
 				+ to_mstrW(nWords) + L"個、あなたが考案してください。"
