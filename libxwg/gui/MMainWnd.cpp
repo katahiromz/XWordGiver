@@ -1384,7 +1384,7 @@ BOOL MMainWnd::LoadSettings() {
 		for (INT i = 0; i < INT(dwValue); ++i) {
 			WCHAR szFormat[64];
 			StringCchPrintf(szFormat, _countof(szFormat), L"PromptText %d", i);
-			LPWSTR sz = (LPWSTR)malloc(MAX_PROMPT_TEXT); // プロンプトは長くなりがち。
+			LPWSTR sz = (LPWSTR)malloc(MAX_PROMPT_TEXT * sizeof(WCHAR)); // プロンプトは長くなりがち。
 			if (!app_key.QuerySz(szFormat, sz, MAX_PROMPT_TEXT)) {
 				m_ai_helper.m_promptMapping.emplace_back(sz);
 				free(sz);

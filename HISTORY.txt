@@ -552,6 +552,7 @@
     - Supported printing the double-frame word image.
 - 20XX-YY-ZZ ver.5.5.4
     - Fixed the size calculation for controls in "Clues" window.
+    - Fixed a critical issue with loading prompt settings.
 
 # 開発履歴 (Japanese)
 
@@ -1451,3 +1452,4 @@
     - 二重マスのイメージの印刷をサポート。
 - 20XX-YY-ZZ ver.5.5.4
     - 「ヒント」ウィンドウのコントロールのサイズ計算を修正。
+    - プロンプト設定読み込みの致命的な不具合を修正。
