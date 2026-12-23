@@ -120,7 +120,8 @@ BOOL MCluesWnd::CreateDx(HWND hwndOwner) {
 	const DWORD style = m_bDocked
 		? WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER
 		: WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
-	const DWORD exstyle = m_bDocked ? 0 : WS_EX_TOOLWINDOW;
+	// ドッキング中は子孫をまとめて二重バッファ描画する(ちらつき防止)。
+	const DWORD exstyle = m_bDocked ? WS_EX_COMPOSITED : WS_EX_TOOLWINDOW;
 	auto text = XgLoadString(IDS_HINTS);
 	if (!CreateWindowDx(hwndOwner, text.c_str(), style, exstyle,
 		m_bDocked ? 0 : m_nWindowX, m_bDocked ? 0 : m_nWindowY,
@@ -478,7 +479,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 			(oldStyle & ~(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME)) |
 			WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_BORDER);
 		::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE,
-			::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) & ~WS_EX_TOOLWINDOW);
+			(::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) & ~WS_EX_TOOLWINDOW) | WS_EX_COMPOSITED);
 		::SetParent(m_hwnd, m_hwndOwner);
 		m_bDocked = TRUE;
 		if (!CreateDockControls(m_hwnd)) {
@@ -503,7 +504,7 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 			(oldStyle & ~(WS_CHILD | WS_BORDER)) |
 			WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
 		::SetWindowLongPtrW(m_hwnd, GWL_EXSTYLE,
-			::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+			(::GetWindowLongPtrW(m_hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW) & ~WS_EX_COMPOSITED);
 		::SetParent(m_hwnd, nullptr);
 		::SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, LONG_PTR(m_hwndOwner));
 		if (m_nWindowX == CW_USEDEFAULT)
@@ -537,6 +538,9 @@ BOOL MCluesWnd::SetDocked(BOOL bDocked) {
 		::GetClientRect(m_hwnd, &rcClient);
 		::SendMessageW(m_hwnd, WM_SIZE, SIZE_RESTORED,
 			MAKELPARAM(rcClient.right, rcClient.bottom));
+		// スタイルが変わったので、ここだけは全体を再描画する。
+		::RedrawWindow(m_hwnd, nullptr, nullptr,
+			RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 	}
 
 	// フォーカスが失われていれば戻す。元のコントロールが無ければ最初の入力欄へ。
@@ -588,14 +592,19 @@ void MCluesWnd::SetHighlight(INT nHorz, INT nVert) noexcept {
 	m_hwndHighlightVertEdit = hwndVert;
 	m_hwndHighlightHorzEdit = hwndHorz;
 
-	if (hwndVert)
-		::InvalidateRect(hwndVert, nullptr, TRUE);
-	if (hwndHorz)
-		::InvalidateRect(hwndHorz, nullptr, TRUE);
-	if (hwndVertOld)
-		::InvalidateRect(hwndVertOld, nullptr, TRUE);
-	if (hwndHorzOld)
-		::InvalidateRect(hwndHorzOld, nullptr, TRUE);
+	// 変化した入力欄だけを再描画する(ちらつき防止)。
+	if (hwndVert != hwndVertOld) {
+		if (hwndVert)
+			::InvalidateRect(hwndVert, nullptr, TRUE);
+		if (hwndVertOld)
+			::InvalidateRect(hwndVertOld, nullptr, TRUE);
+	}
+	if (hwndHorz != hwndHorzOld) {
+		if (hwndHorz)
+			::InvalidateRect(hwndHorz, nullptr, TRUE);
+		if (hwndHorzOld)
+			::InvalidateRect(hwndHorzOld, nullptr, TRUE);
+	}
 }
 
 // ハイライトに背景色を付ける。
@@ -762,22 +771,36 @@ BOOL MCluesWnd::UpdateHintData() {
 // 折り返し位置はEDITコントロール自身に計算させる(DrawTextWの結果とは一致しないため)。
 // hdcには入力欄と同じフォントを選択しておくこと。
 INT MCluesWnd::GetEditHeight(HDC hdc, HWND hwndEdit, INT cx) const noexcept {
+	TEXTMETRICW tm = {};
+	::GetTextMetricsW(hdc, &tm);
+
+	// 現在の状態から必要な高さを計算する。
+	auto calc = [&]() -> INT {
+		const INT cLines = INT(::SendMessageW(hwndEdit, EM_GETLINECOUNT, 0, 0));
+
+		// 枠の高さと、文字の描画領域の上下の余白。
+		RECT rcWindow = {}, rcClient = {}, rcFormat = {};
+		::GetWindowRect(hwndEdit, &rcWindow);
+		::GetClientRect(hwndEdit, &rcClient);
+		::SendMessageW(hwndEdit, EM_GETRECT, 0, LPARAM(&rcFormat));
+		const INT cyFrame = INT((rcWindow.bottom - rcWindow.top) - rcClient.bottom);
+
+		return cLines * INT(tm.tmHeight) + 2 * INT(rcFormat.top) + cyFrame + 2;
+	};
+
+	// すでに正しい幅と高さなら、サイズを変えない(ちらつき防止)。
+	RECT rcNow = {};
+	::GetWindowRect(hwndEdit, &rcNow);
+	if (rcNow.right - rcNow.left == cx) {
+		const INT cy = calc();
+		if (cy == rcNow.bottom - rcNow.top)
+			return cy;
+	}
+
 	// いったん目的の幅と十分な高さにして、折り返しを確定させる。
 	::SetWindowPos(hwndEdit, nullptr, 0, 0, cx, 10000,
 		SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
-
-	TEXTMETRICW tm = {};
-	::GetTextMetricsW(hdc, &tm);
-	const INT cLines = INT(::SendMessageW(hwndEdit, EM_GETLINECOUNT, 0, 0));
-
-	// 枠の高さと、文字の描画領域の上下の余白。
-	RECT rcWindow = {}, rcClient = {}, rcFormat = {};
-	::GetWindowRect(hwndEdit, &rcWindow);
-	::GetClientRect(hwndEdit, &rcClient);
-	::SendMessageW(hwndEdit, EM_GETRECT, 0, LPARAM(&rcFormat));
-	const INT cyFrame = INT((rcWindow.bottom - rcWindow.top) - rcClient.bottom);
-
-	return cLines * INT(tm.tmHeight) + 2 * INT(rcFormat.top) + cyFrame + 2;
+	return calc();
 }
 
 void MCluesWnd::LayoutAcross(HDC hdc, INT& y, MRect& rcClient, MSize& size1, MSize& size2) {
@@ -839,6 +862,9 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 			::MoveWindow(m_hwndDockFloatButton, rcClient.right - 2 * buttonWidth - 4, 1,
 				buttonWidth, XG_CLUES_DOCK_HEADER_HEIGHT - 2, TRUE);
 		}
+		// ヘッダーの文字列は幅に依存するので再描画する。
+		RECT rcHeader = { 0, 0, rcClient.right, XG_CLUES_DOCK_HEADER_HEIGHT };
+		::InvalidateRect(hwnd, &rcHeader, FALSE);
 	}
 
 	if (m_hwndVertCaptionStatic == nullptr)
@@ -882,10 +908,8 @@ void MCluesWnd::OnSize(HWND hwnd, UINT /*state*/, int /*cx*/, int /*cy*/) {
 	::DeleteDC(hdc);
 
 	m_svHintsScrollView.SetExtentForAllCtrls();
+	// 位置やサイズが変わったコントロールだけが再描画される。
 	m_svHintsScrollView.UpdateAll();
-
-	// 再描画。
-	RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
 }
 
 void MCluesWnd::PaintDockHeader(HWND hwnd) {
@@ -893,17 +917,40 @@ void MCluesWnd::PaintDockHeader(HWND hwnd) {
 	HDC hdc = ::BeginPaint(hwnd, &ps);
 	RECT rcClient;
 	::GetClientRect(hwnd, &rcClient);
-	::FillRect(hdc, &ps.rcPaint, ::GetSysColorBrush(COLOR_WINDOW));
+	// ヘッダーと本体は重ね塗りしない(ちらつき防止)。
+	RECT rcBody = ps.rcPaint;
+	if (m_bDocked)
+		rcBody.top = (std::max)(INT(rcBody.top), XG_CLUES_DOCK_HEADER_HEIGHT);
+	if (rcBody.top < rcBody.bottom)
+		::FillRect(hdc, &rcBody, ::GetSysColorBrush(COLOR_WINDOW));
+
 	if (m_bDocked && ps.rcPaint.top < XG_CLUES_DOCK_HEADER_HEIGHT) {
 		RECT rcHeader = { 0, 0, rcClient.right, XG_CLUES_DOCK_HEADER_HEIGHT };
-		::FillRect(hdc, &rcHeader, ::GetSysColorBrush(COLOR_BTNFACE));
-		::SetBkMode(hdc, TRANSPARENT);
-		::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
+		// ヘッダーはメモリDCに描いてから一括転送する。
+		HDC hdcMem = ::CreateCompatibleDC(hdc);
+		HBITMAP hbm = ::CreateCompatibleBitmap(hdc, rcClient.right, XG_CLUES_DOCK_HEADER_HEIGHT);
+		const bool buffered = (hdcMem && hbm);
+		HGDIOBJ hbmOld = buffered ? ::SelectObject(hdcMem, hbm) : nullptr;
+		HDC hdcDraw = buffered ? hdcMem : hdc;
+
+		::FillRect(hdcDraw, &rcHeader, ::GetSysColorBrush(COLOR_BTNFACE));
+		::SetBkMode(hdcDraw, TRANSPARENT);
+		::SetTextColor(hdcDraw, ::GetSysColor(COLOR_BTNTEXT));
 		rcHeader.left = 8;
 		rcHeader.right -= 60;
 		auto title = XgLoadString(IDS_HINTS);
-		::DrawTextW(hdc, title.c_str(), INT(title.size()), &rcHeader,
+		::DrawTextW(hdcDraw, title.c_str(), INT(title.size()), &rcHeader,
 			DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+
+		if (buffered) {
+			::BitBlt(hdc, 0, 0, rcClient.right, XG_CLUES_DOCK_HEADER_HEIGHT,
+				hdcMem, 0, 0, SRCCOPY);
+			::SelectObject(hdcMem, hbmOld);
+		}
+		if (hbm)
+			::DeleteObject(hbm);
+		if (hdcMem)
+			::DeleteDC(hdcMem);
 	}
 	::EndPaint(hwnd, &ps);
 }
@@ -919,7 +966,10 @@ void MCluesWnd::ResizeDockedPane(HWND hwndSplitter, LPARAM lParam) {
 	const INT proposedWidth = m_bDockLeft
 		? INT(splitterX - rcOwner.left)
 		: INT(rcOwner.right - splitterX - XG_CLUES_DOCK_SPLITTER_WIDTH);
-	m_nDockWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(maxWidth, proposedWidth));
+	const INT newWidth = (std::max)(XG_CLUES_DOCK_MIN_WIDTH, (std::min)(maxWidth, proposedWidth));
+	if (newWidth == m_nDockWidth)
+		return; // 幅が変わらなければ再レイアウトしない。
+	m_nDockWidth = newWidth;
 	::SendMessageW(m_hwndOwner, WM_SIZE, 0, 0);
 }
 
@@ -1594,10 +1644,7 @@ void MCluesWnd::OnZoom(HWND hwnd, BOOL bZoomIn) {
 		::DeleteObject(m_hCluesFont);
 	m_hCluesFont = ::CreateFontIndirectW(&m_lfCluesLogFont);
 
-	// 再描画をOFFにする。
-	SetWindowRedraw(hwnd, FALSE);
-
-	// フォントをセット。再描画はWM_SIZEに任せる。
+	// フォントをセット。ここでは再描画しない。
 	for (auto hwndCtrl : m_ahwndVertStatics)
 		SetWindowFont(hwndCtrl, m_hCluesFont, FALSE);
 	for (auto hwndCtrl : m_ahwndVertEdits)
@@ -1607,11 +1654,10 @@ void MCluesWnd::OnZoom(HWND hwnd, BOOL bZoomIn) {
 	for (auto hwndCtrl : m_ahwndHorzEdits)
 		SetWindowFont(hwndCtrl, m_hCluesFont, FALSE);
 
-	// 再描画をONにする。
-	SetWindowRedraw(hwnd, TRUE);
-
-	// 再配置。
-	::PostMessageW(hwnd, WM_SIZE, 0, 0);
+	// 再配置してから、まとめて再描画する。
+	// (WM_SETREDRAWで止めると子が非表示扱いになり、スクロール範囲を計算できない)
+	::SendMessageW(hwnd, WM_SIZE, 0, 0);
+	::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 // WM_MOUSEWHEEL

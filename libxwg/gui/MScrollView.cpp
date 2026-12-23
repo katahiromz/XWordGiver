@@ -155,11 +155,25 @@ void MScrollView::UpdateCtrlsPos() noexcept
         for (int i = 0; i < siz; ++i)
         {
             const MRect& rcCtrl = m_vecInfo[i].m_rcCtrl;
+
+            // skip controls already in place (reduces flicker)
+            RECT rcNow;
+            ::GetWindowRect(m_vecInfo[i].m_hwndCtrl, &rcNow);
+            ::MapWindowPoints(nullptr, m_hwndParent, reinterpret_cast<LPPOINT>(&rcNow), 2);
+            if (rcNow.left == rcCtrl.left - xScroll && rcNow.top == rcCtrl.top - yScroll &&
+                rcNow.right - rcNow.left == rcCtrl.Width() &&
+                rcNow.bottom - rcNow.top == rcCtrl.Height())
+            {
+                continue;
+            }
+
             hDWP = ::DeferWindowPos(hDWP, m_vecInfo[i].m_hwndCtrl,
                 nullptr,
                 rcCtrl.left - xScroll, rcCtrl.top - yScroll,
                 rcCtrl.Width(), rcCtrl.Height(),
                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOCOPYBITS);
+            if (!hDWP)
+                return;
         }
         ::EndDeferWindowPos(hDWP);
     }
@@ -231,6 +245,19 @@ void MScrollView::Scroll(int bar, int nSB_, int pos) noexcept
         const int dy = nNextPos - nOldPos;
         ::SetScrollPos(m_hwndParent, bar, nNextPos, TRUE);
         ::ScrollWindow(m_hwndParent, 0, -dy, nullptr, nullptr);
+    }
+
+    // ScrollWindow is unreliable under WS_EX_COMPOSITED, so repaint everything.
+    if (nNextPos == nOldPos)
+        return;
+    for (HWND hwnd = m_hwndParent; hwnd; hwnd = ::GetAncestor(hwnd, GA_PARENT))
+    {
+        if (::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_COMPOSITED)
+        {
+            ::RedrawWindow(m_hwndParent, nullptr, nullptr,
+                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+            break;
+        }
     }
 }
 

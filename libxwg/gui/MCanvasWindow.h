@@ -667,6 +667,21 @@ protected:
 			// スクロール位置を取得する。
 			const INT x = ::GetScrollPos(hwnd, SB_HORZ), y = ::GetScrollPos(hwnd, SB_VERT);
 
+			// 背景・盤面・キャレットを裏画面に描いてから一括転送する(ちらつき防止)。
+			const RECT& rcPaint = ps.rcPaint;
+			const INT cxPaint = rcPaint.right - rcPaint.left;
+			const INT cyPaint = rcPaint.bottom - rcPaint.top;
+			HDC hdcScreen = hdc;
+			HDC hdcBuffer = ::CreateCompatibleDC(hdcScreen);
+			HBITMAP hbmBuffer = ::CreateCompatibleBitmap(hdcScreen, cxPaint, cyPaint);
+			HGDIOBJ hbmBufferOld = nullptr;
+			if (hdcBuffer && hbmBuffer) {
+				hbmBufferOld = ::SelectObject(hdcBuffer, hbmBuffer);
+				// クライアント座標のまま描けるように原点をずらす。
+				::SetViewportOrgEx(hdcBuffer, -rcPaint.left, -rcPaint.top, nullptr);
+				hdc = hdcBuffer; // 以降は裏画面に描く。
+			}
+
 			// 盤面の外側の背景を描画する。
 			const INT iSaveDC = ::SaveDC(hdc);
 			::ExcludeClipRect(hdc, rcClient.left - x, rcClient.top - y,
@@ -693,6 +708,17 @@ protected:
 			// キャレットを描画する。display側のスクロール位置を最新にしてから描く。
 			SyncScrollPos();
 			XgDrawCaret(m_display, hdc, TRUE);
+
+			// 裏画面を画面に転送する。
+			if (hbmBufferOld) {
+				::BitBlt(hdcScreen, rcPaint.left, rcPaint.top, cxPaint, cyPaint,
+					hdcBuffer, rcPaint.left, rcPaint.top, SRCCOPY);
+				::SelectObject(hdcBuffer, hbmBufferOld);
+			}
+			if (hbmBuffer)
+				::DeleteObject(hbmBuffer);
+			if (hdcBuffer)
+				::DeleteDC(hdcBuffer);
 		}
 
 		// 描画を終了する。

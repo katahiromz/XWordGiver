@@ -1882,6 +1882,15 @@ void MMainWnd::DestroyStatusBar() {
 	}
 }
 
+// ステータスバーの文字列は、変化したときだけ設定する(ちらつき防止)。
+static void XgSetStatusText(HWND hStatusBar, INT iPart, LPCWSTR text) {
+	const INT cch = LOWORD(::SendMessageW(hStatusBar, SB_GETTEXTLENGTHW, iPart, 0));
+	std::vector<WCHAR> old(static_cast<size_t>(cch) + 1, L'\0');
+	::SendMessageW(hStatusBar, SB_GETTEXTW, iPart, LPARAM(old.data()));
+	if (::lstrcmpW(old.data(), text) != 0)
+		::SendMessageW(hStatusBar, SB_SETTEXTW, iPart, LPARAM(text));
+}
+
 // ステータスバーを更新する。
 void MMainWnd::UpdateStatusBar() {
 	// クライアント領域を取得する。
@@ -1896,7 +1905,10 @@ void MMainWnd::UpdateStatusBar() {
 	const INT anWidth[] = { nFirstPart, nSecondPart, nThirdPart, nWidth };
 
 	// ステータスバーをパーツに分ける。
-	SendMessageW(m_hStatusBar, SB_SETPARTS, _countof(anWidth), LPARAM(anWidth));
+	INT anOld[4] = {};
+	const INT cOld = INT(::SendMessageW(m_hStatusBar, SB_GETPARTS, _countof(anOld), LPARAM(anOld)));
+	if (cOld != INT(_countof(anWidth)) || !std::equal(anWidth, anWidth + _countof(anWidth), anOld))
+		::SendMessageW(m_hStatusBar, SB_SETPARTS, _countof(anWidth), LPARAM(anWidth));
 
 	// タテ入力かヨコ入力かどうか表示する。
 	MStringW str = XgLoadString(m_bVertInput ? IDS_VINPUT3 : IDS_HINPUT3);
@@ -1960,17 +1972,17 @@ void MMainWnd::UpdateStatusBar() {
 	}
 
 	// 状態を表示。
-	SendMessageW(m_hStatusBar, SB_SETTEXT, 1, LPARAM(str.c_str()));
+	XgSetStatusText(m_hStatusBar, 1, str.c_str());
 
 	// キャレット位置。
 	WCHAR szText[64];
 	StringCchPrintfW(szText, _countof(szText), L"(%d, %d)", m_caret_pos.m_j + 1, m_caret_pos.m_i + 1);
-	::SendMessageW(m_hStatusBar, SB_SETTEXT, 2, LPARAM(szText));
+	XgSetStatusText(m_hStatusBar, 2, szText);
 
 	// 盤のサイズ。
 	const INT nColumns = m_board.Columns(), nRows = m_board.Rows();
 	StringCchPrintfW(szText, _countof(szText), L"%d x %d = %d", nColumns, nRows, nColumns * nRows);
-	::SendMessageW(m_hStatusBar, SB_SETTEXT, 3, LPARAM(szText));
+	XgSetStatusText(m_hStatusBar, 3, szText);
 }
 
 // ステータスバーの表示切替。
@@ -2117,6 +2129,14 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 	}
 	rcClient.bottom -= cyStatus;
 
+	// ペインの移動先を集めて、後でまとめて移動する(ちらつき防止)。
+	struct MoveItem { HWND hwnd; INT x, y, cx, cy; };
+	std::vector<MoveItem> moves;
+	auto addMove = [&moves](HWND hwndChild, INT x, INT y, INT width, INT height) {
+		if (hwndChild)
+			moves.push_back({ hwndChild, x, y, width, height });
+	};
+
 	// ヒントの左右ドッキングを先に行い、全高を確保する（AIヘルパーの横幅より優先）。
 	if (m_hCluesWnd && m_hCluesWnd.m_bDocked) {
 		const INT splitterWidth = (std::min)(XG_CLUES_DOCK_SPLITTER_WIDTH,
@@ -2124,19 +2144,19 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 		const INT dockWidth = (std::min)(m_hCluesWnd.m_nDockWidth,
 			(std::max)(0, rcClient.Width() - 128 - splitterWidth));
 		if (m_hCluesWnd.m_bDockLeft) {
-			::MoveWindow(m_hCluesWnd, rcClient.left, rcClient.top,
-				dockWidth, rcClient.Height(), TRUE);
+			addMove(m_hCluesWnd, rcClient.left, rcClient.top,
+				dockWidth, rcClient.Height());
 			rcClient.left += dockWidth;
-			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.left, rcClient.top,
-				splitterWidth, rcClient.Height(), TRUE);
+			addMove(m_hCluesWnd.m_hwndDockSplitter, rcClient.left, rcClient.top,
+				splitterWidth, rcClient.Height());
 			rcClient.left += splitterWidth;
 		} else {
 			rcClient.right -= dockWidth;
-			::MoveWindow(m_hCluesWnd, rcClient.right, rcClient.top,
-				dockWidth, rcClient.Height(), TRUE);
+			addMove(m_hCluesWnd, rcClient.right, rcClient.top,
+				dockWidth, rcClient.Height());
 			rcClient.right -= splitterWidth;
-			::MoveWindow(m_hCluesWnd.m_hwndDockSplitter, rcClient.right, rcClient.top,
-				splitterWidth, rcClient.Height(), TRUE);
+			addMove(m_hCluesWnd.m_hwndDockSplitter, rcClient.right, rcClient.top,
+				splitterWidth, rcClient.Height());
 		}
 	}
 
@@ -2147,28 +2167,41 @@ void MMainWnd::OnSize(HWND hwnd, UINT state, INT cx, INT cy) {
 		const INT dockHeight = (std::min)(m_ai_helper.m_nDockHeight,
 			(std::max)(0, rcClient.Height() - 128 - splitterHeight));
 		if (m_ai_helper.m_bDockTop) {
-			::MoveWindow(m_ai_helper.GetWindow(), rcClient.left, rcClient.top,
-				rcClient.Width(), dockHeight, TRUE);
+			addMove(m_ai_helper.GetWindow(), rcClient.left, rcClient.top,
+				rcClient.Width(), dockHeight);
 			rcClient.top += dockHeight;
 			if (m_ai_helper.m_hwndDockSplitter) {
-				::MoveWindow(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.top,
-					rcClient.Width(), splitterHeight, TRUE);
+				addMove(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.top,
+					rcClient.Width(), splitterHeight);
 			}
 			rcClient.top += splitterHeight;
 		} else {
 			rcClient.bottom -= dockHeight;
-			::MoveWindow(m_ai_helper.GetWindow(), rcClient.left, rcClient.bottom,
-				rcClient.Width(), dockHeight, TRUE);
+			addMove(m_ai_helper.GetWindow(), rcClient.left, rcClient.bottom,
+				rcClient.Width(), dockHeight);
 			rcClient.bottom -= splitterHeight;
 			if (m_ai_helper.m_hwndDockSplitter) {
-				::MoveWindow(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.bottom,
-					rcClient.Width(), splitterHeight, TRUE);
+				addMove(m_ai_helper.m_hwndDockSplitter, rcClient.left, rcClient.bottom,
+					rcClient.Width(), splitterHeight);
 			}
 		}
 	}
 
 	// キャンバスを動かす。
-	::MoveWindow(m_hCanvasWnd, rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height(), TRUE);
+	addMove(m_hCanvasWnd, rcClient.left, rcClient.top, rcClient.Width(), rcClient.Height());
+	// 一括で移動する。失敗した場合は1つずつ移動する。
+	HDWP hdwp = ::BeginDeferWindowPos(INT(moves.size()));
+	for (const auto& m : moves) {
+		if (!hdwp)
+			break;
+		hdwp = ::DeferWindowPos(hdwp, m.hwnd, nullptr, m.x, m.y, m.cx, m.cy,
+			SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	if (!hdwp || !::EndDeferWindowPos(hdwp)) {
+		for (const auto& m : moves)
+			::MoveWindow(m.hwnd, m.x, m.y, m.cx, m.cy, TRUE);
+	}
+
 	// 位置とサイズを覚えておく。
 	m_rcCanvas = rcClient;
 	if (m_hStatusBar)
