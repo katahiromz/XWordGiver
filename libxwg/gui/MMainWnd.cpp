@@ -2717,6 +2717,9 @@ void MMainWnd::OnCommand(HWND hwnd, INT id, HWND hwndCtl, UINT codeNotify) {
 			DestroyWindow(hwnd);
 		}
 		break;
+	case ID_SAVEDBLFRAMEIMAGE: // 二重マス画像を保存
+		OnSaveDblFrameImage(hwnd);
+		break;
 	default: // その他
 		if (ID_DICTIONARY00 <= id && id <= ID_DICTIONARY63) { // 辞書選択？
 			size_t index = id - ID_DICTIONARY00;
@@ -4697,6 +4700,12 @@ void MMainWnd::OnInitMenuPopup(HWND hwnd, HMENU hMenu, UINT item, BOOL fSystemMe
 	::EnableMenuItem(hMenu, ID_SWAP_LEFT_RIGHT, m_bSolved ? MF_GRAYED : MF_ENABLED);
 	::EnableMenuItem(hMenu, ID_SWAP_TOP_BOTTOM, m_bSolved ? MF_GRAYED : MF_ENABLED);
 	::EnableMenuItem(hMenu, ID_REFLECTBLOCKS, m_bSolved ? MF_GRAYED : MF_ENABLED);
+
+	// 二重マスを画像として保存。
+	if (!m_bSolved || m_vMarks.empty())
+		::EnableMenuItem(hMenu, ID_SAVEDBLFRAMEIMAGE, MF_GRAYED);
+	else
+		::EnableMenuItem(hMenu, ID_SAVEDBLFRAMEIMAGE, MF_ENABLED);
 }
 
 // ID_COPYWORDHORZ, ID_COPYWORDVERT
@@ -5257,6 +5266,44 @@ void MMainWnd::OnDebugAction1(HWND hwnd) {
 // ID_DEBUGACTION2
 void MMainWnd::OnDebugAction2(HWND hwnd) {
 	assert(0);
+}
+
+// ID_SAVEDBLFRAMEIMAGE
+void MMainWnd::OnSaveDblFrameImage(HWND hwnd) {
+	if (!m_bSolved || m_vMarks.empty())
+		return;
+
+	// 「二重マスをファイルとして保存」ダイアログを表示。
+	WCHAR szFileName[MAX_PATH] = L"";
+	OPENFILENAMEW ofn = { sizeof(ofn), hwnd };
+	auto filter = XgLoadString(IDS_IMGFILTER);
+	ofn.lpstrFilter = XgMakeFilterString(&filter[0]);
+	ofn.lpstrFile = szFileName;
+	ofn.nMaxFile = _countof(szFileName);
+	auto title = XgLoadString(IDS_SAVEDBLFRAMEIMAGE);
+	ofn.lpstrTitle = &title[0];
+	ofn.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT;
+	ofn.lpstrDefExt = L"png";
+	ofn.nFilterIndex = 2;
+	if (!::GetSaveFileNameW(&ofn))
+		return;
+
+	if (lstrcmpiW(PathFindExtensionW(szFileName), L".emf") == 0) { // EMF?
+		// EMFを保存する。
+		if (!XgSaveDoubleFrameEMF(m_display, hwnd, szFileName, m_bShowAnswer))
+			ErrorBoxDx(IDS_CANTSAVE2);
+	} else { // BMP?
+		// ビットマップを保存する。
+		HBITMAP hbm = XgBitmapFromDoubleFrame(m_display, nullptr, m_bShowAnswer);
+		if (hbm) {
+			BOOL ret = XgSavePictureToFile(szFileName, hbm);
+			::DeleteObject(hbm);
+			if (!ret)
+				ErrorBoxDx(IDS_CANTSAVE2);
+		} else {
+			ErrorBoxDx(IDS_CANTSAVE2);
+		}
+	}
 }
 
 // ID_OPENAIHELPER

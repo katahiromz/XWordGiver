@@ -384,4 +384,5 @@ public:
 	void OnDebugAction1(HWND hwnd);
 	void OnDebugAction2(HWND hwnd);
 	void OnOpenAIHelper(HWND hwnd);
+	void OnSaveDblFrameImage(HWND hwnd);
 };

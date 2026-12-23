@@ -178,3 +178,6 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 
 MStringW XgGetMonoFont(void);
 MStringW XgGetDefaultUIFont(void);
+
+HBITMAP __fastcall XgBitmapFromDoubleFrame(MBoardDisplay& display, const SIZE *psiz, BOOL bShowAnswer);
+BOOL __fastcall XgSaveDoubleFrameEMF(MBoardDisplay& display, HWND hwnd, LPCWSTR pszFileName, BOOL bShowAnswer);

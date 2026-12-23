@@ -2018,3 +2018,63 @@ void __fastcall XgDrawMarkWord(MBoardDisplay& display, HDC hdc, const SIZE *psiz
 	::DeleteObject(hbrWhite);
 	::DeleteObject(hbrMarked);
 }
+
+// 二重マスのイメージを作成する。
+HBITMAP __fastcall XgBitmapFromDoubleFrame(MBoardDisplay& display, const SIZE *psiz, BOOL bShowAnswer) {
+	auto nCount = INT(display.m_vMarks.size());
+	if (nCount == 0)
+		return nullptr;
+
+	SIZE siz;
+	if (!psiz) {
+		siz = XgGetMarkWordExtent(display, nCount);
+		psiz = &siz;
+	}
+
+	// 互換DCを作成する。
+	HDC hdc = ::CreateCompatibleDC(nullptr);
+	if (!hdc)
+		return nullptr;
+
+	// DIBを作成する。
+	HBITMAP hbm = XgCreate24BppBitmap(hdc, psiz->cx, psiz->cy);
+	if (hbm == nullptr) {
+		DeleteDC(hdc);
+		return nullptr;
+	}
+
+	// 描画する。
+	HGDIOBJ hbmOld = ::SelectObject(hdc, hbm);
+	XgDrawMarkWord(display, hdc, psiz, bShowAnswer);
+	::SelectObject(hdc, hbmOld);
+
+	// 互換DCを破棄する。
+	::DeleteDC(hdc);
+	return hbm;
+}
+
+// 二重マスのEMFを保存する。
+BOOL __fastcall XgSaveDoubleFrameEMF(MBoardDisplay& display, HWND hwnd, LPCWSTR pszFileName, BOOL bShowAnswer) {
+	auto nCount = INT(display.m_vMarks.size());
+	if (nCount == 0)
+		return FALSE;
+
+	SIZE siz = XgGetMarkWordExtent(display, nCount);
+
+	HDC hdcRef = ::GetDC(hwnd);
+	if (!hdcRef)
+		return FALSE;
+	HDC hdc = ::CreateEnhMetaFileW(hdcRef, pszFileName, nullptr, L"XWordGiver");
+	if (!hdc) {
+		::ReleaseDC(hwnd, hdcRef);
+		return FALSE;
+	}
+
+	XgDrawMarkWord(display, hdc, &siz, bShowAnswer);
+	HENHMETAFILE hEMF = ::CloseEnhMetaFile(hdc);
+	::ReleaseDC(hwnd, hdcRef);
+	if (!hEMF)
+		return FALSE;
+	::DeleteEnhMetaFile(hEMF);
+	return TRUE;
+}

@@ -555,6 +555,7 @@
     - Fixed a critical issue with loading prompt settings.
 - 20XX-YY-ZZ ver.5.5.5
     - Sorted the word list in "Copy word list" by word length.
+    - Implemented "Save &double-frame word image".
 
 # 開発履歴 (Japanese)
 
@@ -1457,3 +1458,4 @@
     - プロンプト設定読み込みの致命的な不具合を修正。
 - 20XX-YY-ZZ ver.5.5.5
     - 「単語リストをコピー」の単語リストを単語の長さでソート。
+    - 「二重マス単語の画像を保存」を実装。
